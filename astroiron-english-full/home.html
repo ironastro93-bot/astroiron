@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASTRO IRON · Real-Time US Stocks & AI Analysis (Free)</title>
+<meta name="description" content="The US stock market at a glance. Real-time S&P 500, Nasdaq and Dow, stock analysis, an economic calendar and AI market insights — free.">
+<meta name="theme-color" content="#0f1115">
+<meta property="og:title" content="ASTRO IRON · Real-Time US Stocks & AI Analysis">
+<meta property="og:description" content="The US market at a glance. Real-time indices, stock analysis, economic calendar and AI insights. Free.">
+<meta property="og:image" content="https://astroiron.com/og.png">
+<meta property="og:url" content="https://astroiron.com/">
+<style>
+  :root{
+    --bg:#0f1115;--card:#161922;--soft:#1d212b;--line:#272d39;--ink:#e9edf4;--sub:#99a4b4;--faint:#6b7480;
+    --up:#16b364;--down:#e5484d;--accent:#4da3ff;--teal:#35d0ba;--amber:#f5a623;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:960px;margin:0 auto;padding:0 18px}
+  /* header */
+  header{position:sticky;top:0;z-index:50;background:rgba(15,17,21,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .hin{display:flex;align-items:center;gap:14px;height:56px;max-width:960px;margin:0 auto;padding:0 18px}
+  .logo{font-weight:900;font-size:17px;letter-spacing:.3px}.logo b{color:var(--accent)}
+  nav.top{margin-left:auto;display:flex;gap:4px;overflow-x:auto}
+  nav.top a{color:var(--sub);font-size:13.5px;font-weight:600;padding:7px 11px;border-radius:8px;white-space:nowrap}
+  nav.top a:hover{color:var(--ink);background:var(--soft)}
+  .openapp{background:linear-gradient(90deg,var(--accent),var(--teal));color:#04121f!important;font-weight:800!important}
+  /* section */
+  section{padding:26px 0}
+  .shead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+  .shead h2{font-size:18px;font-weight:800;margin:0}
+  .shead a{font-size:13px;color:var(--accent);font-weight:700}
+  .muted{color:var(--faint);font-size:12px}
+  /* status + search */
+  .hero{padding-top:26px}
+  .mstat{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:6px 13px;margin-bottom:14px}
+  .mstat .dot{width:9px;height:9px;border-radius:50%}
+  .search{display:flex;gap:8px;margin:14px 0 6px}
+  .search input{flex:1;background:var(--soft);border:1px solid var(--line);border-radius:12px;color:var(--ink);font-size:15px;padding:13px 15px;outline:none}
+  .search input::placeholder{color:var(--faint)}
+  .search button{background:var(--accent);color:#04121f;font-weight:800;border:0;border-radius:12px;padding:0 18px;font-size:15px;cursor:pointer}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .chips a{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--sub)}
+  .chips a:hover{color:var(--ink);border-color:var(--accent)}
+  /* index cards */
+  .idx{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:4px}
+  .ic{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .ic .nm{font-size:12.5px;color:var(--sub);font-weight:600}
+  .ic .pv{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:4px;letter-spacing:-.02em}
+  .pct{display:inline-flex;align-items:center;gap:3px;margin-top:7px;padding:2px 8px;border-radius:8px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;background:color-mix(in srgb,currentColor 13%,transparent)}
+  /* summary */
+  .sumcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .sumcard li{list-style:none;display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+  .sumcard li:last-child{border-bottom:0}
+  .sumcard li .ico{flex:0 0 auto;font-size:16px;margin-top:1px}
+  .detailbtn{display:inline-flex;align-items:center;gap:6px;margin-top:12px;background:var(--soft);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:13.5px;border-radius:10px;padding:9px 14px;cursor:pointer}
+  .detailbtn:hover{border-color:var(--accent)}
+  /* feature cards */
+  .feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .fc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:block;transition:.15s}
+  .fc:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .fc .fi{font-size:22px}
+  .fc .ft{font-weight:800;font-size:15px;margin-top:8px}
+  .fc .fd{color:var(--sub);font-size:12.5px;margin-top:3px}
+  /* list rows */
+  .row{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+  .row .rk{width:22px;text-align:center;font-weight:800;color:var(--faint);font-variant-numeric:tabular-nums}
+  .row .main{min-width:0;flex:1}
+  .row .t1{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .t2{color:var(--faint);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .rt{text-align:right;flex:0 0 auto}
+  .row .px{font-weight:800;font-variant-numeric:tabular-nums;font-size:14px}
+  /* faq */
+  .faq details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden}
+  .faq summary{cursor:pointer;padding:14px 16px;font-weight:700;font-size:14.5px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary::after{content:"+";color:var(--faint);font-size:18px;font-weight:400}
+  .faq details[open] summary::after{content:"−"}
+  .faq .ans{padding:0 16px 15px;color:var(--sub);font-size:13.5px;line-height:1.7}
+  /* footer */
+  footer{border-top:1px solid var(--line);margin-top:20px;padding:28px 0 46px}
+  .fgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:22px}
+  footer h4{font-size:13px;color:var(--sub);margin:0 0 10px}
+  footer a{display:block;color:var(--faint);font-size:13px;padding:4px 0}
+  footer a:hover{color:var(--ink)}
+  .intro{color:var(--sub);font-size:13.5px;line-height:1.7}
+  .disc{color:var(--faint);font-size:11.5px;line-height:1.6;margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+  .cta{display:block;text-align:center;margin:30px 0 0;background:linear-gradient(90deg,var(--accent),var(--teal));color:#04121f;font-weight:800;border-radius:14px;padding:16px;font-size:16px}
+  @media (max-width:640px){
+    .idx{grid-template-columns:repeat(2,1fr)}
+    .fgrid{grid-template-columns:1fr 1fr}
+    nav.top a:not(.openapp){display:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hin">
+    <a class="logo" href="/">ASTRO <b>IRON</b></a>
+    <nav class="top">
+      <a href="#market">Markets</a>
+      <a href="#features">Features</a>
+      <a href="#news">News</a>
+      <a href="/market-hours">Hours</a>
+      <a href="/exchange">FX</a>
+      <a class="openapp" href="/">Open app</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- HERO: market at a glance -->
+  <section class="hero" id="market">
+    <div class="mstat"><span class="dot" id="msdot" style="background:var(--faint)"></span><span id="mstxt">Checking market status…</span></div>
+    <h1 style="font-size:24px;font-weight:800;margin:4px 0 2px">The US market at a glance 👀</h1>
+    <p class="muted" style="font-size:13.5px;color:var(--sub)">Essentials first — tap for more detail.</p>
+
+    <div class="search">
+      <input id="q" placeholder="Search a stock (e.g. Nvidia, TSLA, Apple)" autocomplete="off">
+      <button id="qbtn">Search</button>
+    </div>
+    <div class="chips">
+      <a href="/stock/NVDA">Nvidia</a><a href="/stock/TSLA">Tesla</a><a href="/stock/AAPL">Apple</a>
+      <a href="/stock/NVDA">NVDA</a><a href="/stock/MSFT">MSFT</a><a href="/stock/COIN">Coinbase</a><a href="/stock/CPNG">Coupang</a>
+    </div>
+
+    <div class="idx" id="idx">
+      <div class="ic"><div class="nm">S&P 500</div><div class="pv">—</div></div>
+      <div class="ic"><div class="nm">Nasdaq 100</div><div class="pv">—</div></div>
+      <div class="ic"><div class="nm">Dow Jones</div><div class="pv">—</div></div>
+      <div class="ic"><div class="nm">USD/KRW</div><div class="pv">—</div></div>
+    </div>
+    <p class="muted" id="idxAsOf" style="margin-top:10px">Checking timestamp · public data, up to 15-min delay</p>
+  </section>
+
+  <!-- Today's Market Summary -->
+  <section>
+    <div class="shead"><h2>Today's Market Summary</h2></div>
+    <div class="sumcard">
+      <ul style="margin:0;padding:0" id="sumList">
+        <li><span class="ico">📊</span><span>Loading index data…</span></li>
+      </ul>
+      <a class="detailbtn" href="/">🤖 See detailed AI analysis →</a>
+      <div class="muted" style="margin-top:9px">AI analysis and confirmed market data are shown separately · for reference, not investment advice</div>
+    </div>
+  </section>
+
+  <!-- Key features -->
+  <section id="features">
+    <div class="shead"><h2>Key features</h2></div>
+    <div class="feat">
+      <a class="fc" href="/"><div class="fi">📈</div><div class="ft">Stock analysis</div><div class="fd">Quotes, charts, financials & AI in one</div></a>
+      <a class="fc" href="/#watchlist"><div class="fi">⭐</div><div class="ft">Watchlist</div><div class="fd">Save & price alerts (no sign-in)</div></a>
+      <a class="fc" href="/#portfolio"><div class="fi">💼</div><div class="ft">Portfolio</div><div class="fd">Total value, P/L & diversification</div></a>
+      <a class="fc" href="/#cal"><div class="fi">📅</div><div class="ft">Economic calendar</div><div class="fd">FOMC, CPI & earnings dates</div></a>
+      <a class="fc" href="/#map"><div class="fi">🌍</div><div class="ft">World News Map</div><div class="fd">Market news by country</div></a>
+      <a class="fc" href="/"><div class="fi">🤖</div><div class="ft">AI market analysis</div><div class="fd">Summary, risk & scenarios</div></a>
+    </div>
+  </section>
+
+  <!-- Trending -->
+  <section>
+    <div class="shead"><h2>Trending Now</h2><a href="/">See all →</a></div>
+    <div id="rank">
+      <div class="row"><div class="rk">1</div><div class="main"><div class="t1">Loading…</div></div></div>
+    </div>
+    <p class="muted" style="margin-top:4px">By volume · up to 15-min delay</p>
+  </section>
+
+  <!-- Latest news -->
+  <section id="news">
+    <div class="shead"><h2>Latest Market News</h2><a href="/#news">More →</a></div>
+    <div id="newsList">
+      <div class="row"><div class="main"><div class="t1">Loading news…</div></div></div>
+    </div>
+  </section>
+
+  <a class="cta" href="/">Start all features free →</a>
+
+  <!-- FAQ -->
+  <section>
+    <div class="shead"><h2>FAQ</h2></div>
+    <div class="faq">
+      <details><summary>What is ASTRO IRON?</summary><div class="ans">A free financial-information platform that brings together real-time US stock quotes and charts, per-stock analysis, an economic calendar and AI-based market insights.</div></details>
+      <details><summary>How do I view per-stock analysis?</summary><div class="ans">Search by name or ticker (e.g. Nvidia / NVDA) in the top search box to see quotes, charts, financials, related news and AI analysis.</div></details>
+      <details><summary>How do I add to my watchlist?</summary><div class="ans">Without signing in, tap the ⭐ on a stock page and it is saved on this device. You can also set an alert at your target price.</div></details>
+      <details><summary>How often is market data updated?</summary><div class="ans">Near-real-time data based on public APIs; as a free service it may be delayed up to 15 minutes. Each screen shows its timestamp.</div></details>
+      <details><summary>How should I read the AI analysis?</summary><div class="ans">AI is an assistive feature that summarizes and interprets the provided data. It is not investment advice or solicitation and is for reference only. Investment decisions and their consequences are solely your own.</div></details>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div>
+        <h4>ASTRO IRON</h4>
+        <p class="intro">A financial-information platform that brings together US stock market info, per-stock analysis, an economic calendar and AI-based market insights. Free, no sign-in.</p>
+      </div>
+      <div>
+        <h4>Key features</h4>
+        <a href="/">Live quotes & charts</a>
+        <a href="/">Stock analysis & AI</a>
+        <a href="/market-hours">US market hours</a>
+        <a href="/exchange">Currency converter</a>
+        <a href="/blog/">Investing guide</a>
+      </div>
+      <div>
+        <h4>Info</h4>
+        <a href="/about.html">About</a>
+        <a href="/faq.html">FAQ</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/contact.html">Contact</a>
+      </div>
+    </div>
+    <p class="disc">Real-time financial data comes from official public APIs (Finnhub, Yahoo Finance, SEC EDGAR, FRED), and AI is an assistive feature that helps summarize and interpret. This information is not investment advice or solicitation and is for reference only. Quotes may be delayed or inaccurate and do not guarantee returns. Investment decisions and their consequences are solely your own. · Contact: ironastro93@gmail.com</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  // ---- sample fallback (renders immediately; real site overwrites via fetch) ----
+  var SAMPLE_IDX=[{name:"S&P 500",v:5763.25,p:-1.11},{name:"Nasdaq 100",v:19709.8,p:-2.5},{name:"Dow Jones",v:42110.4,p:-0.78},{name:"USD/KRW",v:1330,p:null,krw:true}];
+  var SAMPLE_RANK=[["INTC","Intel",-5.8],["NVDA","NVIDIA",-1.4],["TSLA","Tesla",-2.1],["AAPL","Apple",0.4],["SOFI","SoFi",-3.6]];
+  var SAMPLE_NEWS=[["Fed signals caution on further hikes; Treasury yields near 2007 highs","CNBC"],["Nvidia rebounds intraday on data-center demand","SeekingAlpha"],["Oil rises as the dollar stays strong","Reuters"]];
+  function fmt(n,d){if(n==null||isNaN(n))return "—";return Number(n).toLocaleString("ko-KR",{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
+  function pctHtml(p){if(p==null)return "";var up=p>=0,c=up?"var(--up)":"var(--down)";return '<span class="pct" style="color:'+c+'">'+(up?"▲":"▼")+" "+fmt(Math.abs(p),2)+'%</span>'}
+  function go(t){if(t)location.href="/stock/"+encodeURIComponent(String(t).toUpperCase().replace(/[^A-Z0-9.\-]/g,""))}
+
+  // ---- market status badge ----
+  function etH(){try{var f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',weekday:'short',hour12:false});var o={};f.formatToParts(new Date()).forEach(function(p){o[p.type]=p.value});return o}catch(e){return null}}
+  function paintStatus(){var p=etH();var el=document.getElementById("mstxt"),dot=document.getElementById("msdot");if(!p){return}
+    var wd=p.weekday,mins=(+p.hour)*60+(+p.minute),open=wd!=="Sat"&&wd!=="Sun";var s,c;
+    if(open&&mins>=240&&mins<570){s="Pre-market";c="var(--amber)"}
+    else if(open&&mins>=570&&mins<960){s="Market open";c="var(--up)"}
+    else if(open&&mins>=960&&mins<1200){s="After-hours";c="var(--amber)"}
+    else{s="Market closed";c="var(--down)"}
+    el.textContent=s;dot.style.background=c;}
+
+  function renderIdx(arr){
+    document.getElementById("idx").innerHTML=arr.map(function(x){
+      return '<div class="ic"><div class="nm">'+x.name+'</div><div class="pv">'+(x.krw?"₩":"")+fmt(x.v,x.krw?0:2)+'</div>'+pctHtml(x.p)+'</div>';
+    }).join("");
+  }
+  function renderSummary(idx){
+    var withp=idx.filter(function(x){return x.p!=null});
+    var downs=withp.filter(function(x){return x.p<0}).length, ups=withp.length-downs;
+    var biggest=withp.slice().sort(function(a,b){return Math.abs(b.p)-Math.abs(a.p)})[0];
+    var tone=downs>ups?"Decliners lead":ups>downs?"Gainers lead":"Mixed";
+    var li=[];
+    li.push(['📊',"Major indices: "+withp.length+" tracked, "+(downs>=ups?downs+" down":ups+" up")+" — today <b>"+tone+"</b>"]);
+    if(biggest)li.push([biggest.p>=0?'🟢':'🔴',"Biggest move: <b>"+biggest.name+" "+(biggest.p>=0?"+":"")+fmt(biggest.p,2)+"%</b>"]);
+    li.push(['📅',"See this week's key events in the <b>Economic calendar</b> — FOMC, CPI, earnings"]);
+    document.getElementById("sumList").innerHTML=li.map(function(x){return '<li><span class="ico">'+x[0]+'</span><span>'+x[1]+'</span></li>'}).join("");
+  }
+  function renderRank(rows){
+    document.getElementById("rank").innerHTML=rows.slice(0,5).map(function(r,i){
+      var t=r[0],nm=r[1],p=r[2];
+      return '<a class="row" href="/stock/'+t+'"><div class="rk">'+(i+1)+'</div><div class="main"><div class="t1">'+t+' <span style="color:var(--faint);font-weight:600">'+nm+'</span></div></div><div class="rt">'+pctHtml(p)+'</div></a>';
+    }).join("");
+  }
+  function renderNews(rows){
+    document.getElementById("newsList").innerHTML=rows.slice(0,3).map(function(r){
+      var title=r[0],src=r[1],url=r[2]||"/app";
+      return '<a class="row" href="'+url+'" target="_blank" rel="noopener"><div class="main"><div class="t1" style="white-space:normal">'+title+'</div><div class="t2">'+src+'</div></div></a>';
+    }).join("");
+  }
+
+  // immediate sample render
+  paintStatus();setInterval(paintStatus,30000);
+  renderIdx(SAMPLE_IDX);renderSummary(SAMPLE_IDX);renderRank(SAMPLE_RANK);renderNews(SAMPLE_NEWS);
+
+  // search
+  document.getElementById("qbtn").onclick=function(){go(document.getElementById("q").value)};
+  document.getElementById("q").addEventListener("keydown",function(e){if(e.key==="Enter")go(this.value)});
+
+  // ---- live data (active when deployed on astroiron.com) ----
+  async function live(){
+    try{
+      var r=await fetch("/api/finance?type=indices",{cache:"no-store"});var j=await r.json();
+      var map={"SPY":"S&P 500","QQQ":"Nasdaq 100","DIA":"Dow Jones"};
+      var want=["SPY","QQQ","DIA"];var out=[];
+      (j.indices||[]).forEach(function(x){if(want.indexOf(x.symbol)>=0)out[want.indexOf(x.symbol)]={name:map[x.symbol],v:x.price,p:x.changePercent}});
+      out=out.filter(Boolean);
+      try{var fx=await (await fetch("/api/finance?type=fx",{cache:"no-store"})).json();if(fx&&fx.usdkrw)out.push({name:"USD/KRW",v:Math.round(fx.usdkrw),p:null,krw:true})}catch(e){}
+      if(out.length){renderIdx(out);renderSummary(out);document.getElementById("idxAsOf").textContent="As of "+new Date().toLocaleString("ko-KR")+" · public data, up to 15-min delay"}
+    }catch(e){}
+    try{
+      var rk=await (await fetch("/api/finance?type=ranking",{cache:"no-store"})).json();
+      if(rk&&rk.ranking&&rk.ranking.length){renderRank(rk.ranking.map(function(x){return [x.symbol,x.name,x.changePercent]}))}
+    }catch(e){}
+    try{
+      var nw=await (await fetch("/api/finance?type=market_news",{cache:"no-store"})).json();
+      if(nw&&nw.news&&nw.news.length){renderNews(nw.news.map(function(x){return [x.title,x.source,x.url]}))}
+    }catch(e){}
+  }
+  if(location.hostname.indexOf("astroiron")>=0)live();
+})();
+</script>
+</body>
+</html>
