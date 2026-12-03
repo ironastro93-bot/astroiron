@@ -1,0 +1,8 @@
+# 사이트에 배포하지 않는 폴더/파일 (GitHub에는 남아 있음)
+/docs
+/marketing
+/drafts
+/_archive
+/README.md
+/firestore.rules
+/.vercelignore
