@@ -16,7 +16,7 @@
 | `firestore.rules` | Firebase 보안 규칙 (Firebase 콘솔에 따로 적용) | 아니오 |
 | `docs/` | 설계서·배포 가이드 등 문서 | 아니오 |
 | `marketing/` | 홍보 영상·배너·SNS 이미지 | 아니오 |
-| `drafts/` | 아직 사이트에 반영 안 된 작업 (영어판, 새 `ai.js`) | 아니오 |
+| `drafts/` | 아직 사이트에 반영 안 된 작업 (영어판) | 아니오 |
 | `_archive/` | 예전 버전·안 쓰는 파일 보관 | 아니오 |
 
 배포 제외 목록은 `.vercelignore`에 있습니다.

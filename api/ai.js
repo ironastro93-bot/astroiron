@@ -8,7 +8,16 @@
 //   AI_PROVIDER_ORDER(선택, 예: "nvidia,anthropic" — 우선순위 재정의)
 // 어떤 키도 코드에 하드코딩하지 않는다.
 
-import { verifyToken, verifyTokenPayload } from "./redeem.js";
+import { verifyToken } from "./redeem.js";
+// 토큰에서 sub(uid) 추출 — redeem.js 버전과 무관하게 자체 구현(크래시 방지)
+function _tokenSub(tok) {
+  try {
+    if (!verifyToken(tok)) return null;
+    const p = String(tok).split(".")[0];
+    const o = JSON.parse(Buffer.from(p.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString());
+    return (o && o.sub) ? o.sub : null;
+  } catch (e) { return null; }
+}
 const KEY = process.env.ANTHROPIC_API_KEY;
 const NVIDIA_KEY = process.env.NVIDIA_API_KEY;
 // EOL 대비: 후보 모델을 순서대로 시도하고, 살아있는 첫 모델을 캐시(goodNvModel)한다.
@@ -56,7 +65,7 @@ const FREE_DAILY = +(process.env.FREE_AI_DAILY || 5);    // 무료: 하루 N회(
 const PRO_DAILY  = +(process.env.PRO_AI_DAILY  || 120);  // Premium 공정사용 소프트캡
 const AI_BURST   = +(process.env.AI_BURST || 12);        // 10초당 최대 요청(버스트/중복/동시 폭주 방지)
 // 사용자가 '분석'으로 소비하는 작업만 일일 한도에 집계(번역·시세요약 등 배경 작업은 제외)
-const COUNTED = new Set(["summary","risk","scenario","stock_deep","portfolio_deep","compare","recommend","chat","portfolio","order_assist","board_qa"]);
+const COUNTED = new Set(["summary","risk","scenario","stock_deep","portfolio_deep","compare","recommend","chat","portfolio","order_assist","board_qa","filing_summary"]);
 async function uq(cmd) {
   const r = await fetch(Q_URL, { method: "POST", headers: { Authorization: "Bearer " + Q_TOK, "Content-Type": "application/json" }, body: JSON.stringify(cmd) });
   if (!r.ok) throw new Error("upstash " + r.status);
@@ -246,7 +255,7 @@ const PROVIDERS = {
 };
 function providerOrder() {
   const envOrder = (process.env.AI_PROVIDER_ORDER || "").split(",").map((s) => s.trim()).filter(Boolean);
-  const base = envOrder.length ? envOrder : ["nvidia", "anthropic"]; // 기본: NVIDIA 우선
+  const base = envOrder.length ? envOrder : ["nvidia", "anthropic"]; // 기본: NVIDIA 우선, Anthropic은 폴백
   return base.filter((n) => PROVIDERS[n] && PROVIDERS[n].available());
 }
 // 우선 Provider부터 시도 → 실패하면 다음 Provider로 자동 폴백
@@ -309,12 +318,15 @@ export default async function handler(req, res) {
     if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
     const { task, context, question, premium } = body || {};
     const FAST_TASK = ["translate_news","news_summary","news_sentiment","market_summary","watch_brief","news_explain","board_qa"].includes(task);
-    const _tp = verifyTokenPayload(body && body.proToken);
-    const isPremium = !!_tp || (!process.env.PRO_SECRET && !!premium);
-    const _q = await quotaCheck(ip, isPremium, _tp && _tp.sub, task);
+    const isPremium = verifyToken(body && body.proToken) || (!process.env.PRO_SECRET && !!premium);
+    const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task);
     if (!_q.ok) return res.status(429).json({ error: _q.msg, aiUnavailable: true, limited: true });
     const ctxStr = JSON.stringify(context || {}).slice(0, 4500);
     const depth = isPremium ? "심층적으로 (기업 개요·성장성·경쟁 환경 포함)" : "간결하게 (핵심만)";
+
+    // 캐시(챗 제외) — 비싼 작업(공시 원문 fetch 등) 전에 먼저 확인
+    const ckey = task !== "chat" ? (task + "|" + (isPremium ? 1 : 0) + "|" + ctxStr) : null;
+    if (ckey) { const hit = cacheGet(ckey); if (hit) return res.status(200).json(hit); }
 
     let prompt, maxTokens = isPremium ? 1400 : 800, wantJson = true;
     if (task === "summary") {
@@ -383,10 +395,14 @@ ONLY raw JSON, 한국어: {"valuation":"현재가 밸류에이션 한줄(데이�
 ONLY raw JSON, 한국어: {"summary":"3문장 시장 요약"}`;
       maxTokens = 400;
     } else if (task === "watch_brief") {
-      prompt = `다음은 사용자의 관심종목 실시간 시세 목록입니다(가격·등락률 %). 이 데이터만 근거로 오늘 관심종목 전반을 간결히 브리핑하세요. 특정 종목 매매 지시·목표가 단정 금지, 수치 날조 금지, 데이터에 없는 종목 언급 금지.
+      prompt = `당신은 서학개미(미국주식에 투자하는 한국인)를 위한 아침 비서입니다. 아래는 사용자의 관심종목 데이터입니다.
+- holdings: 관심종목별 현재가와 간밤 등락률(%). 미국장이 밤사이 열렸으므로 이 등락은 '밤사이 움직임'입니다.
+- news: 관련 뉴스 제목(있을 때만, 움직임의 '이유'를 추론하는 근거)
+- agenda: 오늘 예정된 실적·경제지표 일정(있을 때만)
 데이터: ${ctxStr}
-ONLY raw JSON, 한국어: {"tone":"positive|neutral|negative","headline":"관심종목 전반 한줄 요약(등락률 근거)","mover":"오늘 눈에 띄는 종목 1~2개와 이유 1문장","watch":"오늘 지켜볼 포인트 1문장(중립)"}`;
-      maxTokens = 500;
+규칙: 데이터에 있는 종목·뉴스·일정만 사용. 수치 날조·없는 종목 언급 금지. 특정 종목 매매 지시·목표가 단정 금지. 뉴스가 없으면 why는 등락 흐름만 담백하게 설명. agenda가 비어 있으면 "오늘은 예정된 주요 일정이 없어요"로. 과장 없이 따뜻하고 간결하게, 각 항목 한국어 1문장(45자 내외).
+ONLY raw JSON, 한국어: {"tone":"positive|neutral|negative","headline":"밤사이 내 관심종목 전반 흐름 한 줄(등락 근거)","why":"가장 크게 움직인 종목과 그 이유 한 줄","agenda":"오늘 지켜볼 일정 한 줄"}`;
+      maxTokens = 550;
     } else if (task === "translate_news") {
       prompt = `다음 뉴스 제목들을 한국어로 번역하세요. 원문이 영어·중국어·일본어·러시아어·독일어·프랑스어·스페인어 등 어떤 언어든 자연스러운 한국어로 옮기고, 이미 한국어인 항목은 그대로 두세요. 회사명·티커·인명·지명 등 고유명사와 숫자·단위는 그대로 두고, 직역투가 아니라 한국 경제뉴스 헤드라인처럼 간결하고 자연스럽게 옮기세요. 과장·의역·추측 금지.
 제목 목록(JSON): ${ctxStr}
@@ -400,13 +416,47 @@ ONLY raw JSON, 한국어: {"tone":"positive|neutral|negative","headline":"관심
 ${history ? "이전 대화:\n" + history + "\n" : ""}질문: ${String(question || "").slice(0, 500)}
 ${isPremium ? "4~6문장" : "2~3문장"} 한국어. 일반 텍스트.`;
       wantJson = false; maxTokens = isPremium ? 900 : 500;
+    } else if (task === "earnings_brief") {
+      prompt = `다음은 ${(context && context.company) || "한 미국 기업"}의 최근 분기별 EPS 실적(실제 vs 예상, 서프라이즈%)입니다. 이 데이터만 근거로 서학개미(미국주식 투자 한국인)에게 실적 흐름을 한국어로 쉽게 설명하세요. 수치 날조 금지, 투자권유·목표가 단정 금지, 중립적으로.
+데이터: ${ctxStr}
+ONLY raw JSON, 한국어: {"headline":"최근 실적 흐름 한 줄","detail":"직전 분기 중심 2~3문장(예상 상회/하회와 추세)","impact":"참고 관점 1문장(중립)"}`;
+      maxTokens = 500;
+    } else if (task === "filing_summary") {
+      // 서학개미가 못 읽는 영문 SEC 공시를 한글로 요약 — 서버가 원문을 직접 가져옴(본문 크기 제한 회피)
+      const url = String((context && context.url) || "");
+      // SSRF 방지: SEC EDGAR 도메인만 허용
+      if (!/^https:\/\/(www\.sec\.gov|data\.sec\.gov|sec\.gov)\//i.test(url)) {
+        return res.status(400).json({ error: "SEC 공시 원문(sec.gov) 링크만 요약할 수 있어요.", aiUnavailable: true });
+      }
+      const ftype = String((context && context.filingType) || "").slice(0, 16);
+      const company = String((context && context.company) || "").slice(0, 80);
+      let doc = "";
+      try {
+        const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 12000);
+        const rr = await fetch(url, { signal: ctrl.signal, headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com", "Accept": "text/html,application/xhtml+xml" } });
+        clearTimeout(to);
+        if (rr.ok) doc = await rr.text();
+      } catch (e) { /* 아래에서 처리 */ }
+      if (!doc) return res.status(200).json({ error: "공시 원문을 가져오지 못했어요. 원문 링크를 확인해 주세요.", aiUnavailable: true });
+      // 태그·공백 제거 → 평문 → 길이 제한
+      const text = String(doc)
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&#\d+;|&[a-z]+;/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 14000);
+      if (text.length < 80) return res.status(200).json({ error: "요약할 본문이 충분하지 않아요.", aiUnavailable: true });
+      prompt = `당신은 서학개미(미국주식 투자 한국인)를 위해 영문 SEC 공시를 한국어로 쉽게 요약합니다.
+회사: ${company || "(미상)"} · 공시유형: ${ftype || "(미상)"}
+아래는 공시 원문에서 추출한 텍스트입니다(길이 제한으로 일부만 포함될 수 있음). 이 내용만 근거로 요약하세요. 원문에 없는 수치·사실 날조 금지, 투자 권유·목표가 단정 금지, 과장 없이 중립적으로.
+원문: ${text}
+ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what":"이 공시가 무엇인지 1~2문장(공시유형이 어떤 서류인지 설명 포함)","keys":["핵심 내용 3~5개, 각 한 줄(수치는 원문 그대로)"],"impact":"투자자 관점에서의 의미 1문장(중립, 주가 방향 단정 금지)"}`;
+      maxTokens = isPremium ? 1000 : 700;
     } else {
       return res.status(400).json({ error: "지원하지 않는 AI 작업입니다." });
     }
-
-    // 캐시(챗 제외 — 대화는 매번 신선하게)
-    const ckey = task !== "chat" ? (task + "|" + (isPremium ? 1 : 0) + "|" + ctxStr) : null;
-    if (ckey) { const hit = cacheGet(ckey); if (hit) return res.status(200).json(hit); }
 
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
