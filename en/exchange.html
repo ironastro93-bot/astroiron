@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USD↔KRW Currency Converter (Live) · ASTRO IRON</title>
+<meta name="description" content="Live USD/KRW currency converter. Convert dollars (USD) to Korean won (KRW) and back instantly. Calculate your exchange amount free before investing in US stocks.">
+<meta name="keywords" content="currency converter, USD KRW, dollar to won, won to dollar, US stock exchange, live exchange rate">
+<link rel="canonical" href="https://astroiron.com/en/exchange">
+<link rel="alternate" hreflang="ko" href="https://astroiron.com/en/exchange">
+<link rel="alternate" hreflang="en" href="https://astroiron.com/en/exchange">
+<link rel="alternate" hreflang="x-default" href="https://astroiron.com/en/exchange">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#0f1115">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ASTRO IRON">
+<meta property="og:title" content="USD↔KRW Currency Converter (Live)">
+<meta property="og:description" content="Instantly convert USD↔KRW at the live rate. Calculate your US-stock exchange amount free.">
+<meta property="og:url" content="https://astroiron.com/en/exchange">
+<meta property="og:image" content="https://astroiron.com/og.png">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="USD↔KRW Currency Converter (Live) · ASTRO IRON">
+<meta name="twitter:description" content="Instantly convert USD↔KRW at the live rate. Free.">
+<meta name="twitter:image" content="https://astroiron.com/og.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"USD↔KRW Currency Converter","url":"https://astroiron.com/en/exchange","applicationCategory":"FinanceApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"inLanguage":"ko","publisher":{"@type":"Organization","name":"ASTRO IRON","url":"https://astroiron.com"}}
+</script>
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--soft:#1e222c;--line:#272d39;--ink:#e9edf4;--sub:#98a3b4;--faint:#6b7480;--up:#16b364;--accent:#4da3ff;--teal:#35d0ba}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#121a2b 0%,var(--bg) 55%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:560px;margin:0 auto;padding:20px 18px 60px}
+  header{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 20px}
+  .logo{font-weight:900;letter-spacing:.5px;font-size:16px}
+  .logo b{color:var(--accent)}
+  .nav a{color:var(--sub);font-size:13px;margin-left:14px}
+  .nav a:hover{color:var(--ink)}
+  h1{font-size:26px;line-height:1.3;margin:8px 0 4px;font-weight:800}
+  .lede{color:var(--sub);font-size:14px;margin:0 0 18px}
+  .rate{display:flex;align-items:center;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:14px}
+  .rate .dot{width:8px;height:8px;border-radius:50%;background:var(--up);box-shadow:0 0 0 4px rgba(22,179,100,.18);flex:0 0 auto}
+  .rate b{font-weight:800}
+  .rate button{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--sub);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer}
+  .rate button:hover{color:var(--ink);border-color:var(--accent)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+  .field{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+  .field label{display:block;font-size:12px;color:var(--faint);margin-bottom:6px}
+  .field .row{display:flex;align-items:center;gap:10px}
+  .field input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--ink);font-size:26px;font-weight:800;font-family:inherit}
+  .field .cur{font-size:15px;font-weight:800;color:var(--sub);white-space:nowrap}
+  .swap{display:flex;justify-content:center;margin:-4px 0 6px}
+  .swap button{width:40px;height:40px;border-radius:50%;background:var(--soft);border:1px solid var(--line);color:var(--accent);font-size:18px;cursor:pointer;transition:.15s}
+  .swap button:hover{transform:rotate(180deg);border-color:var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+  .chips button{background:var(--soft);border:1px solid var(--line);color:var(--sub);border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer}
+  .chips button:hover{color:var(--ink);border-color:var(--accent)}
+  .note{color:var(--faint);font-size:12px;line-height:1.6;margin:16px 2px 0}
+  .rel{margin-top:26px}
+  .rel h2{font-size:15px;margin:0 0 10px;color:var(--sub);font-weight:700}
+  .rel a{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:9px 13px;font-size:13px;margin:0 8px 8px 0;color:var(--ink)}
+  .rel a:hover{border-color:var(--accent)}
+  .cta{display:block;text-align:center;margin-top:24px;background:linear-gradient(90deg,var(--accent),var(--teal));color:#04121f;font-weight:800;border-radius:12px;padding:14px;font-size:15px}
+  footer{color:var(--faint);font-size:12px;text-align:center;margin-top:30px;line-height:1.7}
+  footer a{color:var(--sub);text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="logo" href="https://astroiron.com/en/">ASTRO <b>IRON</b></a>
+    <nav class="nav"><a href="https://astroiron.com/en/">Live quotes</a><a href="https://astroiron.com/en/blog/">Blog</a></nav>
+  </header>
+
+  <h1>💵 USD↔KRW Converter</h1>
+  <p class="lede">Instantly convert between dollars (USD) and Korean won (KRW) at the live rate. Check your exchange amount before buying US stocks.</p>
+
+  <div class="rate">
+    <span class="dot"></span>
+    <span>Live rate <b id="rateTxt">Loading…</b></span>
+    <button id="refresh" type="button">↻ Refresh</button>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <label id="topLabel">Dollars (USD)</label>
+      <div class="row">
+        <input id="top" inputmode="decimal" value="100" aria-label="Top amount">
+        <span class="cur" id="topCur">USD $</span>
+      </div>
+    </div>
+    <div class="swap"><button id="swapBtn" type="button" title="Swap USD↔KRW" aria-label="Swap currency">⇅</button></div>
+    <div class="field">
+      <label id="botLabel">Korean won (KRW)</label>
+      <div class="row">
+        <input id="bot" inputmode="decimal" readonly value="—" aria-label="Bottom result">
+        <span class="cur" id="botCur">KRW ₩</span>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <p class="note" id="asOf"></p>
+  <p class="note">* The shown rate is a near-real-time reference value based on public market data and may differ from the base rate, preferential rates and fees applied by banks and brokerages. Exchange and investment decisions and their consequences are your own.</p>
+
+  <div class="rel">
+    <h2>You might also like</h2>
+    <a href="https://astroiron.com/en/">📈 Live US stock quotes & charts</a>
+    <a href="https://astroiron.com/en/blog/us-stock-tax-korea.html">🧾 US stock taxes explained</a>
+    <a href="https://astroiron.com/en/blog/seohak-ant-start.html">🐜 How to start investing in US stocks</a>
+    <a href="https://astroiron.com/en/blog/">📚 Full investing guide</a>
+  </div>
+
+  <a class="cta" href="https://astroiron.com/en/">See live US stock quotes & AI analysis →</a>
+
+  <footer>
+    ASTRO IRON · Free real-time US stock dashboard<br>
+    FX data: near-real-time via public APIs · <a href="https://astroiron.com/en/">astroiron.com</a>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var rate=null, dir="USD2KRW";
+  var top=document.getElementById("top"), bot=document.getElementById("bot");
+  var topLabel=document.getElementById("topLabel"), botLabel=document.getElementById("botLabel");
+  var topCur=document.getElementById("topCur"), botCur=document.getElementById("botCur");
+  var rateTxt=document.getElementById("rateTxt"), asOf=document.getElementById("asOf");
+  function fmt(n,d){ if(n==null||isNaN(n))return "—"; return Number(n).toLocaleString("ko-KR",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+  function num(v){ v=String(v).replace(/[^0-9.]/g,""); var n=parseFloat(v); return isNaN(n)?0:n; }
+  function calc(){
+    if(rate==null){ bot.value="—"; return; }
+    var v=num(top.value);
+    if(dir==="USD2KRW") bot.value=fmt(v*rate,0);
+    else bot.value=fmt(v/rate,2);
+  }
+  function applyDir(){
+    if(dir==="USD2KRW"){ topLabel.textContent="Dollars (USD)"; botLabel.textContent="Korean won (KRW)"; topCur.textContent="USD $"; botCur.textContent="KRW ₩"; }
+    else { topLabel.textContent="Korean won (KRW)"; botLabel.textContent="Dollars (USD)"; topCur.textContent="KRW ₩"; botCur.textContent="USD $"; }
+    buildChips(); calc();
+  }
+  function buildChips(){
+    var box=document.getElementById("chips"); box.innerHTML="";
+    var vals = dir==="USD2KRW" ? [["$10",10],["$100",100],["$1,000",1000],["$10,000",10000]] : [["₩100K",100000],["₩500K",500000],["₩1M",1000000],["₩5M",5000000]];
+    vals.forEach(function(x){ var b=document.createElement("button"); b.type="button"; b.textContent=x[0]; b.onclick=function(){ top.value=x[1]; calc(); }; box.appendChild(b); });
+  }
+  async function load(){
+    rateTxt.textContent="Loading…";
+    try{
+      var r=await fetch("/api/finance?type=fx",{cache:"no-store"});
+      var j=await r.json();
+      if(j&&j.usdkrw){ rate=j.usdkrw; rateTxt.textContent="1 USD = "+fmt(rate,2)+" KRW"; var d=new Date(); asOf.textContent="As of: "+d.toLocaleString("en-US")+" (near-real-time)"; }
+      else throw 0;
+    }catch(e){ rateTxt.textContent="Could not load the rate (tap refresh)"; }
+    calc();
+  }
+  top.addEventListener("input",calc);
+  document.getElementById("swapBtn").onclick=function(){ dir=(dir==="USD2KRW")?"KRW2USD":"USD2KRW"; var keep=top.value; top.value = num(bot.value)||keep; applyDir(); };
+  document.getElementById("refresh").onclick=load;
+  applyDir(); load();
+})();
+</script>
+</body>
+</html>

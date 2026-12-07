@@ -2,7 +2,10 @@
   "rewrites": [
     { "source": "/stock/(.*)", "destination": "/index.html" },
     { "source": "/exchange", "destination": "/exchange.html" },
-    { "source": "/market-hours", "destination": "/market-hours.html" }
+    { "source": "/market-hours", "destination": "/market-hours.html" },
+    { "source": "/en/stock/(.*)", "destination": "/en/index.html" },
+    { "source": "/en/exchange", "destination": "/en/exchange.html" },
+    { "source": "/en/market-hours", "destination": "/en/market-hours.html" }
   ],
   "redirects": [
     { "source": "/aapl.html", "destination": "/stocks/aapl.html", "permanent": true },

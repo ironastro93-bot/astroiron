@@ -317,6 +317,7 @@ export default async function handler(req, res) {
     let body = req.body;
     if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
     const { task, context, question, premium } = body || {};
+    const lang = (body && body.lang === "en") ? "en" : "ko"; // 영어판(/en/)은 lang:"en"
     const FAST_TASK = ["translate_news","news_summary","news_sentiment","market_summary","watch_brief","news_explain","board_qa"].includes(task);
     const isPremium = verifyToken(body && body.proToken) || (!process.env.PRO_SECRET && !!premium);
     const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task);
@@ -325,7 +326,7 @@ export default async function handler(req, res) {
     const depth = isPremium ? "심층적으로 (기업 개요·성장성·경쟁 환경 포함)" : "간결하게 (핵심만)";
 
     // 캐시(챗 제외) — 비싼 작업(공시 원문 fetch 등) 전에 먼저 확인
-    const ckey = task !== "chat" ? (task + "|" + (isPremium ? 1 : 0) + "|" + ctxStr) : null;
+    const ckey = task !== "chat" ? (task + "|" + lang + "|" + (isPremium ? 1 : 0) + "|" + ctxStr) : null;
     if (ckey) { const hit = cacheGet(ckey); if (hit) return res.status(200).json(hit); }
 
     let prompt, maxTokens = isPremium ? 1400 : 800, wantJson = true;
@@ -456,6 +457,10 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
       maxTokens = isPremium ? 1000 : 700;
     } else {
       return res.status(400).json({ error: "지원하지 않는 AI 작업입니다." });
+    }
+
+    if (lang === "en") {
+      prompt += "\n\nLANGUAGE OVERRIDE: The reader is an American retail investor. Ignore every instruction above to write in Korean: write every text value in clear, natural US English. Keep the exact JSON keys and format required above. Prices in USD; do not mention KRW or Korea unless the data does.";
     }
 
     for (let attempt = 1; attempt <= 2; attempt++) {
