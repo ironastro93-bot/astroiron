@@ -1,0 +1,268 @@
+/* ASTRO IRON v3 — new home screen + interactive price chart, shared by the Korean (/) and English (/en/) apps.
+   Loaded after the main app script and before it boots, so it replaces renderHome and adds the chart
+   to the stock overview. Data, caching and live polling still come from the main script
+   (finApi, loadDashboard, pollHome, renderRank, renderMarketScore, paintPulse …). */
+(function () {
+  "use strict";
+  var EN = !!window.EN_SITE;
+  function T(ko, en) { return EN ? en : ko; }
+  var LOCALE = EN ? "en-US" : "ko-KR";
+  var TZ = EN ? "America/New_York" : "Asia/Seoul";
+  function money(v) { return v == null || isNaN(v) ? "—" : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pct(v) { return v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "") + Number(v).toFixed(2) + "%"; }
+  function sgn(v) { return v >= 0 ? "up" : "down"; }
+  function e(s) { return typeof esc === "function" ? esc(s) : String(s == null ? "" : s); }
+
+  /* ---------- logo with letter fallback ---------- */
+  function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
+  function logo(sym, size) {
+    sym = String(sym || "?").toUpperCase(); size = size || 36;
+    return '<span class="lg" style="width:' + size + "px;height:" + size + "px;background:hsl(" + hue(sym) + ',45%,42%)"><b>' + e(sym.charAt(0)) +
+      '</b><img src="https://financialmodelingprep.com/image-stock/' + encodeURIComponent(sym) + '.png" alt="" loading="lazy" decoding="async" onload="this.parentNode.classList.add(\'ok\')" onerror="this.remove()"></span>';
+  }
+  window.aiLogo = logo;
+
+  /* ---------- price series for the chart ---------- */
+  var PER = [["1D", T("1일", "1D")], ["1W", T("1주", "1W")], ["1M", T("1개월", "1M")], ["3M", T("3개월", "3M")], ["1Y", T("1년", "1Y")], ["5Y", T("5년", "5Y")]];
+  var PER_NAME = { "1D": T("오늘", "Today"), "1W": T("1주", "Past week"), "1M": T("1개월", "Past month"), "3M": T("3개월", "Past 3 months"), "1Y": T("1년", "Past year"), "5Y": T("5년", "Past 5 years") };
+  var RES = { "1D": "5m", "1W": "1h", "1M": "1d", "3M": "1d", "1Y": "1d", "5Y": "1w" };
+  var memo = {};
+  function tod(s) { var m = String(s).match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : -1; }
+  function label(s) {
+    s = String(s || "");
+    var m = s.match(/^(\d{1,2}):(\d{2})$/);
+    if (m) { // intraday labels are UTC
+      var d = new Date(); d.setUTCHours(+m[1], +m[2], 0, 0);
+      return d.toLocaleTimeString(LOCALE, { timeZone: TZ, hour: "numeric", minute: "2-digit" }) + (EN ? " ET" : "");
+    }
+    return s.replace(/(\d+)시$/, "$1:00");
+  }
+  function series(sym, per) {
+    var key = sym + "|" + per, m = memo[key];
+    if (m && Date.now() - m.t < 60000) return Promise.resolve(m.d);
+    return finApi("candle", { symbol: sym, resolution: RES[per] }).then(function (r) {
+      var c = (r && r.candles) || [];
+      if (per === "1D") { var st = 0; for (var i = 1; i < c.length; i++) if (tod(c[i].d) < tod(c[i - 1].d)) st = i; c = c.slice(st); }
+      else if (per === "1W") c = c.slice(-35); else if (per === "1M") c = c.slice(-22); else if (per === "3M") c = c.slice(-63);
+      var d = c.filter(function (x) { return x && x.c != null; }).map(function (x) { return { l: label(x.d), v: +x.c }; });
+      memo[key] = { t: Date.now(), d: d }; return d;
+    });
+  }
+
+  /* ---------- interactive area chart ---------- */
+  function draw(plot, d, base, onHover) {
+    if (!d || d.length < 2) { plot.innerHTML = '<div class="hc-empty">' + T("차트 데이터가 없어요", "No chart data yet") + "</div>"; return; }
+    var W = 600, H = 200, P = 10, vals = d.map(function (p) { return p.v; });
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+    if (base != null) { mn = Math.min(mn, base); mx = Math.max(mx, base); }
+    var pad = (mx - mn) * 0.08 || mx * 0.01 || 1; mn -= pad; mx += pad;
+    function X(i) { return i / (d.length - 1) * W; }
+    function Y(v) { return P + (1 - (v - mn) / (mx - mn)) * (H - 2 * P); }
+    var ref = base != null ? base : d[0].v, up = d[d.length - 1].v >= ref, col = up ? "var(--up)" : "var(--down)";
+    var line = d.map(function (p, i) { return X(i).toFixed(1) + "," + Y(p.v).toFixed(1); }).join(" ");
+    var gid = "hg" + Math.random().toString(36).slice(2, 8);
+    plot.innerHTML = '<svg class="hc-svg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:' + col + ';stop-opacity:.26"/><stop offset="1" style="stop-color:' + col + ';stop-opacity:0"/></linearGradient></defs>' +
+      (base != null ? '<line class="hc-base" x1="0" x2="' + W + '" y1="' + Y(base).toFixed(1) + '" y2="' + Y(base).toFixed(1) + '"/>' : "") +
+      '<polygon points="0,' + H + " " + line + " " + W + "," + H + '" style="fill:url(#' + gid + ')"/><polyline class="hc-line" points="' + line + '" style="stroke:' + col + '"/></svg>' +
+      '<div class="hc-x"></div><div class="hc-dot" style="background:' + col + '"></div><div class="hc-tip"></div><div class="hc-end" style="background:' + col + ";left:100%;top:" + (Y(d[d.length - 1].v) / H * 100).toFixed(2) + '%"></div>';
+    var x = plot.querySelector(".hc-x"), dot = plot.querySelector(".hc-dot"), tip = plot.querySelector(".hc-tip");
+    function at(ev) {
+      var r = plot.getBoundingClientRect(), f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+      var i = Math.round(f * (d.length - 1)), xp = i / (d.length - 1) * 100, yp = Y(d[i].v) / H * 100;
+      x.style.left = dot.style.left = xp + "%"; dot.style.top = yp + "%";
+      tip.textContent = d[i].l; tip.style.left = Math.max(8, Math.min(92, xp)) + "%";
+      plot.classList.add("hov"); if (onHover) onHover(d[i]);
+    }
+    plot.onpointermove = at; plot.onpointerdown = at;
+    plot.onpointerleave = plot.onpointercancel = function () { plot.classList.remove("hov"); if (onHover) onHover(null); };
+  }
+
+  /* mountChart(id, sym, {name, live, prev, compact}) — header (price/change follow the cursor), plot, period pills */
+  var perOf = {};
+  function mountChart(id, sym, o) {
+    var box = document.getElementById(id); if (!box) return;
+    o = o || {}; var per = perOf[id + sym] || perOf[id] || "1D";
+    box.dataset.sym = sym;
+    box.innerHTML = (o.compact ? "" : '<div class="hc-head"><div class="hc-name">' + e(o.name || sym) + (o.tag ? ' <span class="hc-sym">' + e(o.tag) + "</span>" : "") + '</div><div class="hc-px num" data-r="px">' + money(o.live) + '</div><div class="hc-ch" data-r="ch"></div></div>') +
+      '<div class="hc-plot" data-r="plot"><div class="skel" style="height:100%"></div></div>' +
+      '<div class="hc-pers" role="tablist">' + PER.map(function (p) { return '<button type="button" role="tab" aria-selected="' + (p[0] === per) + '" class="hc-per' + (p[0] === per ? " on" : "") + '" data-p="' + p[0] + '">' + p[1] + "</button>"; }).join("") + "</div>";
+    box.querySelectorAll(".hc-per").forEach(function (b) { b.onclick = function () { perOf[id + sym] = perOf[id] = b.dataset.p; mountChart(id, sym, o); }; });
+    var px = box.querySelector('[data-r="px"]'), ch = box.querySelector('[data-r="ch"]'), plot = box.querySelector('[data-r="plot"]');
+    box._state = { per: per, o: o };
+    series(sym, per).then(function (d) {
+      if (box.dataset.sym !== sym || !document.body.contains(plot)) return;
+      var base = per === "1D" ? (o.prev != null ? o.prev : (d[0] && d[0].v)) : (d[0] && d[0].v);
+      var last = (per === "1D" && o.live != null) ? o.live : (d.length ? d[d.length - 1].v : o.live);
+      box._state.base = base;
+      function head(v, lab) {
+        if (!px || v == null || base == null) return;
+        var diff = v - base, p = base ? diff / base * 100 : 0;
+        px.textContent = money(v);
+        ch.className = "hc-ch " + sgn(diff);
+        ch.innerHTML = (diff >= 0 ? "▲ " : "▼ ") + money(Math.abs(diff)).replace("$", "$") + " (" + pct(p) + ') <span class="hc-per-l">' + e(lab || PER_NAME[per]) + "</span>";
+      }
+      box._head = head;
+      head(last);
+      draw(plot, d, per === "1D" ? base : null, function (pt) { if (pt) head(pt.v, pt.l); else head(box._live != null && per === "1D" ? box._live : last); });
+      if (o.compact) plot.querySelector(".hc-tip") && (plot.onpointermove = (function (prev) { return function (ev) { prev(ev); var t = plot.querySelector(".hc-tip"); var i = Math.round(Math.max(0, Math.min(1, (ev.clientX - plot.getBoundingClientRect().left) / plot.getBoundingClientRect().width)) * (d.length - 1)); t.textContent = d[i].l + " · " + money(d[i].v); }; })(plot.onpointermove));
+    }).catch(function () { plot.innerHTML = '<div class="hc-empty">' + T("차트를 불러오지 못했어요", "Couldn't load the chart") + "</div>"; });
+  }
+  window.mountChart = mountChart;
+
+  /* ---------- home: index selector (replaces paintIdxBoard) ---------- */
+  var IDX = [["SPY", "S&P 500"], ["QQQ", T("나스닥 100", "Nasdaq 100")], ["DIA", T("다우존스", "Dow Jones")], ["IWM", T("러셀 2000", "Russell 2000")]];
+  function heroSym() { return window._heroSym || "SPY"; }
+  function idxName(s) { for (var i = 0; i < IDX.length; i++) if (IDX[i][0] === s) return IDX[i][1]; return s; }
+  function findIdx(s) { var c = window._collected, a = (c && c.indices) || []; for (var i = 0; i < a.length; i++) if (a[i].symbol === s) return a[i]; return null; }
+  function mountHero() {
+    var s = heroSym(), q = findIdx(s);
+    mountChart("homeHero", s, { name: idxName(s), tag: s, live: q && q.price, prev: q && q.price != null && q.changePercent != null ? q.price / (1 + q.changePercent / 100) : null });
+  }
+  window.heroSet = function (s) { window._heroSym = s; document.querySelectorAll("#idxBoard .idxc").forEach(function (c) { c.classList.toggle("sel", c.dataset.sym === s); c.setAttribute("aria-pressed", c.dataset.sym === s); }); mountHero(); };
+  window.paintIdxBoard = function (idx) {
+    var el = document.getElementById("idxBoard"); if (!el || !idx || !idx.length) return;
+    var list = IDX.map(function (p) { for (var i = 0; i < idx.length; i++) if (idx[i].symbol === p[0]) return idx[i]; return null; }).filter(Boolean);
+    if (!list.length) return;
+    if (!el.dataset.ready) {
+      el.innerHTML = list.map(function (x) {
+        return '<button type="button" class="qcell idxc' + (x.symbol === heroSym() ? " sel" : "") + '" aria-pressed="' + (x.symbol === heroSym()) + '" data-sym="' + e(x.symbol) + '" onclick="heroSet(\'' + e(x.symbol) + '\')"><span class="idx-n">' + e(idxName(x.symbol)) + '</span><span class="qp"></span><span class="qc"></span><span class="idx-sp"></span></button>';
+      }).join("");
+      el.dataset.ready = "1";
+    }
+    list.forEach(function (x) {
+      var c = el.querySelector('.idxc[data-sym="' + x.symbol + '"]'); if (!c) return;
+      var has = x.changePercent != null, up = has && x.changePercent >= 0;
+      c.querySelector(".qp").textContent = money(x.price);
+      var q = c.querySelector(".qc"); q.textContent = has ? pct(x.changePercent) : "—"; q.className = "qc " + (has ? sgn(x.changePercent) : "");
+      c.querySelector(".idx-sp").innerHTML = typeof idxSpark === "function" ? idxSpark(x.spark, !has || up) : "";
+    });
+    // keep the hero header live (1D view, not while the user is scrubbing)
+    var hb = document.getElementById("homeHero"), hq = findIdx(heroSym());
+    if (hb && hq && hq.price != null) {
+      if (!hb.dataset.sym || (hb._state && hb._state.o && hb._state.o.prev == null && hb.dataset.sym === heroSym())) mountHero();
+      else if (hb._state && hb._state.per === "1D" && hb._head) { hb._live = hq.price; var plot = hb.querySelector(".hc-plot"); if (!plot || !plot.classList.contains("hov")) hb._head(hq.price); }
+    }
+  };
+
+  /* ---------- market mood gauge (wraps renderMarketScore) ---------- */
+  var _rms = window.renderMarketScore;
+  if (_rms) window.renderMarketScore = function (c) {
+    _rms(c);
+    var sc = document.getElementById("mktScore"), nd = document.getElementById("hNeedle");
+    if (sc && nd) { var v = +sc.textContent; if (!isNaN(v)) { nd.style.transform = "rotate(" + (v / 100 * 180 - 90) + "deg)"; var g = document.getElementById("hGaugeV"); if (g) g.textContent = v; } }
+  };
+  function gauge() {
+    var segs = ["var(--down)", "color-mix(in srgb,var(--down) 55%,var(--hold))", "var(--hold)", "color-mix(in srgb,var(--up) 55%,var(--hold))", "var(--up)"];
+    var arcs = segs.map(function (c, i) {
+      var a0 = Math.PI * (1 - i / 5) - 0.02, a1 = Math.PI * (1 - (i + 1) / 5) + 0.02, r = 80;
+      var x0 = 100 + r * Math.cos(a0), y0 = 100 - r * Math.sin(a0), x1 = 100 + r * Math.cos(a1), y1 = 100 - r * Math.sin(a1);
+      return '<path d="M' + x0.toFixed(1) + " " + y0.toFixed(1) + " A" + r + " " + r + " 0 0 1 " + x1.toFixed(1) + " " + y1.toFixed(1) + '" style="stroke:' + c + '" class="g-arc"/>';
+    }).join("");
+    return '<div class="gauge"><svg viewBox="0 0 200 112" aria-hidden="true">' + arcs + '<g id="hNeedle" class="g-needle"><line x1="100" y1="100" x2="100" y2="34"/><circle cx="100" cy="100" r="7"/></g></svg><div class="g-val num" id="hGaugeV">–</div></div>';
+  }
+
+  /* ---------- movers & sectors (wrap renderHeat) ---------- */
+  function spark(v, up) { if (!v || v.length < 2) return ""; var W = 80, H = 28, mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), rg = mx - mn || 1; return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + v.map(function (x, i) { return (i / (v.length - 1) * W).toFixed(1) + "," + (2 + (1 - (x - mn) / rg) * (H - 4)).toFixed(1); }).join(" ") + '" style="fill:none;stroke:' + (up ? "var(--up)" : "var(--down)") + ';stroke-width:1.6;vector-effect:non-scaling-stroke"/></svg>'; }
+  window.mvTab = function (t) { window._mvTab = t; document.querySelectorAll(".mv-tab").forEach(function (b) { b.classList.toggle("on", b.dataset.t === t); b.setAttribute("aria-selected", b.dataset.t === t); }); paintMovers(); };
+  function paintMovers(items) {
+    if (items) window._movers = items;
+    var el = document.getElementById("hMovers"), all = (window._movers || []).filter(function (x) { return x && x.changePercent != null; });
+    if (!el) return;
+    if (!all.length) { el.innerHTML = '<div class="h-empty">' + T("데이터를 불러오지 못했어요", "Couldn't load data") + "</div>"; return; }
+    var up = (window._mvTab || "up") === "up";
+    var list = all.slice().sort(function (a, b) { return up ? b.changePercent - a.changePercent : a.changePercent - b.changePercent; }).slice(0, 8);
+    el.innerHTML = list.map(function (x) {
+      return '<button type="button" class="mv" onclick="loadStock(\'' + e(x.symbol) + '\')">' + logo(x.symbol, 34) + '<span class="mv-sym">' + e(x.symbol) + '</span><span class="mv-nm">' + e(x.name) + '</span><span class="mv-sp">' + spark(x.spark, x.changePercent >= 0) + '</span><span class="mv-px num">' + money(x.price) + '</span><span class="chg ' + sgn(x.changePercent) + '">' + pct(x.changePercent) + "</span></button>";
+    }).join("");
+  }
+  function paintSectors(items) {
+    var el = document.getElementById("dashSectors"); if (!el) return;
+    var a = (items || []).filter(function (x) { return x; }).sort(function (p, q) { return (q.changePercent || 0) - (p.changePercent || 0); });
+    if (!a.length) { el.innerHTML = '<div class="h-empty">' + T("데이터를 불러오지 못했어요", "Couldn't load data") + "</div>"; return; }
+    el.innerHTML = '<div class="sec-grid">' + a.map(function (x) {
+      var p = x.changePercent, has = p != null, k = has ? Math.min(1, Math.abs(p) / 3) : 0, pc = Math.round(k * 70 + 10);
+      var bg = has ? "color-mix(in srgb," + (p >= 0 ? "var(--up)" : "var(--down)") + " " + pc + "%,var(--card))" : "var(--soft)";
+      return '<button type="button" class="sec" style="background:' + bg + (k > 0.55 ? ";color:#fff" : "") + '" onclick="loadStock(\'' + e(x.symbol) + '\')"><span class="sec-n">' + e(x.name) + '</span><span class="sec-p num">' + (has ? pct(p) : "—") + '</span><span class="sec-s">' + e(x.symbol) + "</span></button>";
+    }).join("") + "</div>";
+  }
+  var _rh = window.renderHeat;
+  window.renderHeat = function (id, items) {
+    if (id === "dashMovers") return paintMovers(items);
+    if (id === "dashSectors") return paintSectors(items);
+    return _rh && _rh(id, items);
+  };
+
+  /* ---------- trending list rows (replaces rankRow) ---------- */
+  window.rankRow = function (x, i) {
+    var has = x.changePercent != null;
+    var vol = typeof volFmt === "function" ? volFmt(x.volume) : "";
+    return '<button type="button" class="rk-row" onclick="loadStock(\'' + e(x.symbol) + '\')"><span class="rk-n num">' + (i + 1) + "</span>" + logo(x.symbol, 36) + '<span class="rk-id"><span class="rk-sym">' + e(x.symbol) + '</span><span class="rk-nm">' + e(x.name) + '</span></span><span class="rk-r"><span class="rk-px num">' + money(x.price) + '</span><span class="chg ' + (has ? sgn(x.changePercent) : "") + '">' + (has ? pct(x.changePercent) : "—") + '</span></span><span class="rk-vol">' + T("거래량 ", "Vol ") + e(vol) + "</span></button>";
+  };
+
+  /* ---------- home news ---------- */
+  function rel(t) { return typeof relTime === "function" ? relTime(t) : ""; }
+  function loadHomeNews() {
+    var el = document.getElementById("hNews"); if (!el) return;
+    var c = typeof cGet === "function" ? cGet("h_news") : null;
+    (c ? Promise.resolve(c) : finApi("market_news")).then(function (r) {
+      if (typeof cSet === "function" && !c) cSet("h_news", r);
+      var n = ((r && r.news) || []).filter(function (x) { return x && x.title && x.url; }).slice(0, 5);
+      if (!document.getElementById("hNews")) return;
+      if (!n.length) { el.innerHTML = '<div class="h-empty">' + T("뉴스를 불러오지 못했어요", "Couldn't load news") + "</div>"; return; }
+      var top = n[0];
+      el.innerHTML = '<a class="nw-top" href="' + e(top.url) + '" target="_blank" rel="noreferrer">' + (top.image ? '<img src="' + e(top.image) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : "") + '<span class="nw-meta">' + e(top.source || "") + " · " + rel(top.datetime) + '</span><span class="nw-t">' + e(top.title) + "</span></a>" +
+        n.slice(1).map(function (x) { return '<a class="nw-row" href="' + e(x.url) + '" target="_blank" rel="noreferrer"><span class="nw-txt"><span class="nw-t2">' + e(x.title) + '</span><span class="nw-meta">' + e(x.source || "") + " · " + rel(x.datetime) + "</span></span>" + (x.image ? '<img src="' + e(x.image) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : "") + "</a>"; }).join("");
+    }).catch(function () { el.innerHTML = '<div class="h-empty">' + T("뉴스를 불러오지 못했어요", "Couldn't load news") + "</div>"; });
+  }
+
+  /* ---------- the home screen ---------- */
+  function sec(title, id, extra, body) { return '<section class="card h-sec"><div class="sec-h"><h2>' + title + "</h2>" + (extra || "") + '</div><div id="' + id + '">' + (body || '<div class="h-pad"><div class="skel" style="height:120px"></div></div>') + "</div></section>"; }
+  window.renderHome = function () {
+    state.homeMore = true;
+    var recent = getList("recent"), watch = getList("watchlist");
+    var skelIdx = new Array(5).join('<div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:12px;width:60%"></span><span class="skel" style="height:18px;width:80%;margin-top:8px"></span></div>');
+    var pc = '<div class="pcell"><div class="skel" style="height:12px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div>';
+    document.getElementById("app").innerHTML =
+      '<div class="h-top"><div class="h-greet"><h1>' + T("오늘의 미국 증시", "US markets today") + "</h1>" + (typeof mktSessionBadge === "function" ? mktSessionBadge() : "") + "</div>" +
+      '<div class="srow h-search" id="searchWrap"><svg class="h-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="tin" placeholder="' + T("종목·티커 검색 (예: 엔비디아, TSLA)", "Search stocks (e.g. NVDA, Apple)") + '" value="' + e(state.symbol || "") + '" autocomplete="off" aria-label="' + T("종목 검색", "Search stocks") + '"/><button class="btn" onclick="loadStock()">' + T("검색", "Search") + "</button></div></div>" +
+      '<section class="card h-hero"><div id="homeHero" class="hc"><div class="hc-head"><div class="skel" style="height:14px;width:120px"></div><div class="skel" style="height:40px;width:220px;margin-top:10px"></div></div><div class="hc-plot"><div class="skel" style="height:100%"></div></div></div>' +
+      '<div id="idxBoard" class="idxgrid h-idx" role="group" aria-label="' + T("지수 선택", "Choose index") + '">' + skelIdx + "</div></section>" +
+      '<div id="pulseStrip" class="pstrip">' + pc + pc + pc + "</div>" +
+      '<div id="pulseStatus" onclick="pollHome()" title="' + T("지금 새로고침", "Refresh now") + '" class="h-status"><span class="live-dot" style="background:var(--faint)"></span> ' + T("실시간 연결 준비 중…", "Connecting to live data…") + "</div>" +
+      '<div class="h-grid">' +
+      '<section class="card h-sec h-mood"><div class="sec-h"><h2>' + T("시장 분위기", "Market mood") + '</h2><span class="sec-note">' + T("상승 종목 비율", "Share of stocks up") + "</span></div>" + gauge() +
+      '<div class="mood-l"><span id="mktSentiment">' + T("집계 중", "Calculating") + '</span><span id="mktScore" class="mood-pill">–</span></div><div id="mktSummary" class="mood-s"></div></section>' +
+      '<section class="card h-sec"><div class="sec-h"><h2>' + T("급등락 종목", "Top movers") + '</h2><div class="seg" role="tablist"><button type="button" role="tab" class="mv-tab' + ((window._mvTab || "up") === "up" ? " on" : "") + '" data-t="up" onclick="mvTab(\'up\')">' + T("상승", "Gainers") + '</button><button type="button" role="tab" class="mv-tab' + (window._mvTab === "down" ? " on" : "") + '" data-t="down" onclick="mvTab(\'down\')">' + T("하락", "Losers") + '</button></div></div><div id="hMovers" class="mv-row"><div class="skel" style="height:150px;flex:1"></div></div></section>' +
+      "</div>" +
+      (typeof morningBriefCardHtml === "function" ? morningBriefCardHtml() : "") +
+      (watch.length ? '<section class="card h-sec"><div class="sec-h"><h2>' + T("내 관심종목", "My watchlist") + '</h2><button class="sec-link" onclick="switchView(\'watchlist\')">' + T("전체 보기", "See all") + ' →</button></div><div class="wl-row">' +
+        watch.slice(0, 8).map(function (w) { return '<button type="button" class="wl" onclick="loadStock(\'' + e(w.ticker) + '\')">' + logo(w.ticker, 30) + '<span class="wl-sym">' + e(w.ticker) + '</span><span id="hwq_' + e(w.ticker) + '" class="wl-q">·</span></button>'; }).join("") + "</div></section>" : "") +
+      '<div class="h-grid">' +
+      sec(T("실시간 인기 종목", "Trending now") + ' <span class="live"><span class="live-dot"></span>LIVE</span>', "dashRank", '<span class="sec-note">' + T("거래량 순", "By volume") + "</span>") +
+      sec(T("오늘의 뉴스", "Top stories"), "hNews", '<button class="sec-link" onclick="switchView(\'news\')">' + T("더보기", "More") + " →</button>") +
+      "</div>" +
+      sec(T("섹터 히트맵", "Sector heatmap"), "dashSectors", '<span class="sec-note">' + T("SPDR 섹터 ETF", "SPDR sector ETFs") + "</span>") +
+      '<section class="card h-sec"><div class="sec-h"><h2>' + T("금리 · 달러 · 원자재", "Rates, dollar & commodities") + '</h2></div><div id="dashTreasury"></div><div id="dashMacro"></div></section>' +
+      (recent.length ? '<section class="h-recent"><h2>' + T("최근 본 종목", "Recently viewed") + '</h2><div class="wl-row">' + recent.map(function (r) { return '<button type="button" class="wl" onclick="loadStock(\'' + e(r.ticker) + '\')">' + logo(r.ticker, 26) + '<span class="wl-sym">' + e(r.ticker) + "</span></button>"; }).join("") + "</div></section>" : "");
+    bindSearch(); paintPulse(); loadDashboard(); startHomePoll();
+    try { fillHomeWatch(); } catch (x) {}
+    try { loadMorningBrief(); } catch (x) {}
+    loadHomeNews();
+    var cached = typeof cGet === "function" && cGet("dash_idx");
+    if (cached && cached.indices) { window._collected = window._collected || {}; window._collected.indices = window._collected.indices || cached.indices; window.paintIdxBoard(cached.indices); }
+    if (!document.getElementById("homeHero").dataset.sym) mountHero();
+  };
+
+  /* ---------- stock overview: add the interactive chart on top ---------- */
+  var _render = window.render;
+  if (_render) window.render = function () {
+    var r = _render.apply(this, arguments);
+    try {
+      if (state.view === "stock" && state.tab === "overview" && state.data && state.data.quote) {
+        var el = document.getElementById("sdChart"), q = state.data.quote;
+        if (el && el.dataset.sym !== state.data.symbol) mountChart("sdChart", state.data.symbol, { compact: true, live: q.price, prev: q.prevClose });
+      }
+    } catch (x) {}
+    return r;
+  };
+})();

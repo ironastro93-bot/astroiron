@@ -10,7 +10,7 @@
 <meta name="robots" content="index,follow"/>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"/><meta name="theme-color" content="#14161A" media="(prefers-color-scheme: dark)"/>
 <script>window.EN_SITE=true;</script>
-<script>(function(){try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark")t=(window.matchMedia&&matchMedia("(prefers-color-scheme:dark)").matches)?"dark":"light";document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
+<script>(function(){try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark")t="dark";document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
 <link rel="manifest" href="/en/manifest.webmanifest"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="mobile-web-app-capable" content="yes"/>
@@ -653,7 +653,7 @@ function renderStockResult(){
   const d=state.data;const q=d.quote;const cc=q.changePercent>=0?"var(--up)":"var(--down)";const wl=inWatch(d.symbol);const name=d.profile?.name||d.symbol;
   let t="";
   if(state.tab==="overview"){
-    t=moveReasonCard(d,q)+`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+    t=`<div id="sdChart" class="hc hc-compact"></div>`+moveReasonCard(d,q)+`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
       <div class="met"><div class="k">Current is <span id="ovLive" style="font-size:10px;color:var(--faint);font-weight:700;letter-spacing:0"></span></div><div class="v" id="ovPx">$${fmt(q.price)}</div></div>
       <div class="met"><div class="k">Change vs. prior close</div><div class="v" id="ovCh" style="color:${cc}">${q.changePercent>=0?"+":""}${fmt(q.changePercent)}%</div></div>
       <div class="met"><div class="k">High / Low</div><div class="v" style="font-size:15px">$${fmt(q.high)} / $${fmt(q.low)}</div></div>
@@ -2870,5 +2870,6 @@ window.openAcct=openAcct; window.closeAcct=closeAcct; window.syncPremiumFromServ
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
 </script>
+<script src="/home.js"></script>
 </body>
 </html>
