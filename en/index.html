@@ -10,7 +10,7 @@
 <meta name="robots" content="index,follow"/>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"/><meta name="theme-color" content="#14161A" media="(prefers-color-scheme: dark)"/>
 <script>window.EN_SITE=true;</script>
-<script>(function(){try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark")t="dark";document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>
+<script>(function(){try{var d=document.documentElement,p=localStorage.getItem("themePref")||localStorage.getItem("theme")||"dark";var b=p==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):(p==="light"||p==="mono-light")?"light":"dark";d.setAttribute("data-theme",b);if(p==="oled")d.setAttribute("data-skin","oled");else if(p.indexOf("mono")===0)d.setAttribute("data-skin","mono");var a=localStorage.getItem("accent");if(a&&a!=="blue")d.setAttribute("data-accent",a);var z=localStorage.getItem("textSize");if(z&&z!=="md")d.setAttribute("data-size",z)}catch(e){}})();</script>
 <link rel="manifest" href="/en/manifest.webmanifest"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="mobile-web-app-capable" content="yes"/>
@@ -2871,5 +2871,6 @@ window.openAcct=openAcct; window.closeAcct=closeAcct; window.syncPremiumFromServ
 })();
 </script>
 <script src="/home.js"></script>
+<script src="/account.js"></script>
 </body>
 </html>
