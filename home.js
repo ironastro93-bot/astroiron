@@ -253,10 +253,82 @@
     if (!document.getElementById("homeHero").dataset.sym) mountHero();
   };
 
+  /* ---------- AI analysis tab (replaces renderAiTab) ---------- */
+  var _ai = window.renderAiTab;
+  function li(a) { return (a || []).map(function (p) { return "<li>" + e(p) + "</li>"; }).join(""); }
+  function ring(score, col) {
+    var v = Math.max(-100, Math.min(100, +score || 0)), p = (v + 100) / 200, C = 2 * Math.PI * 34;
+    return '<div class="ai-ring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="ai-ring-bg"/><circle cx="40" cy="40" r="34" class="ai-ring-fg" style="stroke:' + col + ";stroke-dasharray:" + (p * C).toFixed(1) + " " + C.toFixed(1) + '"/></svg><div class="ai-ring-v num">' + (v > 0 ? "+" : "") + v + "</div></div>";
+  }
+  window.renderAiTab = function (d) {
+    var pro = typeof isPro === "function" && isPro();
+    if (d.aiState === "idle") {
+      var left = typeof FREE !== "undefined" && typeof getUsage === "function" ? Math.max(0, FREE - getUsage()) : null;
+      return '<div class="ai-hero"><div class="ai-orb" aria-hidden="true">✦</div><h3>' + T("AI가 이 종목을 분석해 드려요", "Let AI break down this stock") + "</h3><p>" +
+        T("실시간 시세·재무·뉴스를 근거로 오른 이유, 리스크, 앞으로의 시나리오를 한눈에 정리해요.", "Using the live price, financials and news, AI sums up why it moved, the risks and what could happen next.") +
+        '</p><div class="ai-feats"><span>' + T("핵심 이유", "Key reasons") + "</span><span>" + T("리스크", "Risks") + "</span><span>" + T("AI 점수", "AI score") + "</span><span>" + T("시나리오", "Scenarios") + (pro ? "" : " · PRO") + '</span></div><button class="btn ai-go" onclick="runAiAnalysis()">✦ ' + T("AI 분석 시작", "Run AI analysis") + '</button><div class="ai-quota">' +
+        (pro ? "PRO · " + T("심층 분석", "In-depth analysis") : left != null ? T("무료 " + left + "회 남음", left + " free analyses left") : "") + "</div></div>";
+    }
+    if (d.aiState === "loading") {
+      return '<div class="ai-hero ai-loading"><div class="ai-orb spin" aria-hidden="true">✦</div><h3>' + T("AI가 분석하고 있어요…", "AI is analyzing…") + '</h3><div class="ai-steps"><span>' + T("시세·차트 확인", "Reading price & chart") + "</span><span>" + T("재무·뉴스 검토", "Checking financials & news") + "</span><span>" + T("리포트 작성", "Writing the report") + '</span></div><div class="skel" style="height:14px;width:70%;margin:16px auto 8px"></div><div class="skel" style="height:14px;width:50%;margin:0 auto"></div></div>';
+    }
+    if (d.aiState === "unavailable" || !d.ai) return _ai ? _ai(d) : "";
+    var ai = d.ai, s = ai.summary, r = ai.risk, sc = ai.scenario, t = "";
+    if (s && !s.aiUnavailable) {
+      var rc = (typeof REC !== "undefined" && (REC[s.signal] || REC.hold)) || ["—", "var(--hold)"];
+      t += '<div class="ai-top">' + ring(s.score, rc[1]) + '<div class="ai-top-r"><div class="ai-lab">' + T("AI 의견", "AI view") + (pro ? ' <span class="ai-pro">PRO</span>' : "") + '</div><div class="ai-sig" style="color:' + rc[1] + '">' + e(rc[0]) + "</div>" + (s.overview ? '<p class="ai-ov">' + e(s.overview) + "</p>" : "") + "</div></div>";
+      t += '<div class="ai-cols"><div class="ai-col bull"><h4>▲ ' + T("핵심 이유", "Key reasons") + "</h4><ul>" + li(s.bullPoints) + '</ul></div><div class="ai-col bear"><h4>▼ ' + T("리스크", "Risks") + "</h4><ul>" + li(s.bearPoints) + "</ul></div></div>";
+      if (s.growth) t += '<div class="ai-note"><b>' + T("성장성", "Growth") + "</b>" + e(s.growth) + "</div>";
+      if (s.summary) t += '<blockquote class="ai-quote" style="border-color:' + rc[1] + '">' + e(s.summary) + "</blockquote>";
+    }
+    if (r && !r.aiUnavailable) {
+      t += '<h4 class="ai-h">' + T("리스크 분석", "Risk analysis") + '</h4><div class="ai-tiles">' +
+        [[T("단기 변동성", "Short-term volatility"), r.shortTermVolatility], [T("성장 가능성", "Growth potential"), r.growthPotential], [T("장기 전망", "Long-term outlook"), r.longTermOutlook], [T("현재 위험", "Current risks"), (r.currentRisks || []).join(", ")]]
+          .map(function (x) { return '<div class="ai-tile"><span>' + x[0] + "</span><p>" + e(x[1] || "—") + "</p></div>"; }).join("") + "</div>";
+    }
+    var scH = '<h4 class="ai-h">' + T("투자 시나리오", "Scenarios") + ' <span class="ai-pro">PRO</span></h4>';
+    if (sc && !sc.aiUnavailable) {
+      t += scH + '<div class="ai-scn"><div class="up"><span>' + T("강세", "Bull") + "</span><p>" + e(sc.bull) + '</p></div><div class="mid"><span>' + T("중립", "Base") + "</span><p>" + e(sc.neutral) + '</p></div><div class="dn"><span>' + T("약세", "Bear") + "</span><p>" + e(sc.bear) + "</p></div></div>";
+    } else if (!pro && typeof paywallBox === "function") {
+      t += scH + paywallBox(T("투자 시나리오 (강세·중립·약세)", "Scenarios (bull, base, bear)"), '<div class="ai-scn"><div class="up"><span>' + T("강세", "Bull") + '</span><p>●●●● ●●● ●●</p></div><div class="mid"><span>' + T("중립", "Base") + '</span><p>●●● ●●●●</p></div><div class="dn"><span>' + T("약세", "Bear") + "</span><p>●● ●●●● ●</p></div></div>");
+    }
+    if (typeof renderStockDeep === "function") t += renderStockDeep(d);
+    if (typeof contextualAffiliate === "function") t += contextualAffiliate(d.symbol, JSON.stringify(d.ai || {}));
+    t += '<p class="ai-disc">' + T("AI 해석은 위 실시간 데이터를 근거로 하며, 투자 권유가 아닌 참고용입니다.", "AI insights are based on the live data above and are for information only, not investment advice.") + "</p>";
+    return '<div class="ai-v3" onmouseenter="aiDwellStart()" onmouseleave="aiDwellStop()">' + t + "</div>";
+  };
+
+  /* ---------- discussion board: messenger look ---------- */
+  /* (the .v3-board class is toggled in the render wrapper below) */
+
+  /* ---------- paper trading: equity chart + logos ---------- */
+  var _rp = window.renderPaper;
+  if (_rp) window.renderPaper = function () {
+    var r = _rp.apply(this, arguments);
+    try {
+      var h1 = document.querySelector("#app h1");
+      if (h1 && h1.parentElement && h1.parentElement.parentElement) h1.parentElement.parentElement.classList.add("pp-head");
+      var hero = document.querySelector("#app .ppHero");
+      var h = (typeof getList === "function" ? getList("paperEquityHist") : []) || [];
+      if (hero && h.length >= 2 && !hero.querySelector(".pp-eq")) {
+        var box = document.createElement("div"); box.className = "pp-eq"; hero.insertBefore(box, hero.querySelector(".ppHeroGrid"));
+        var start = typeof paperStartAmt === "function" ? paperStartAmt() : null;
+        draw(box, h.slice(-120).map(function (x) { return { l: new Date(x.t).toLocaleString(LOCALE, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " · " + money(x.eq), v: +x.eq }; }), start);
+      }
+      document.querySelectorAll('#app .ppRow [onclick^="loadStock("]').forEach(function (el) {
+        if (el.parentNode.querySelector(".lg")) return;
+        var m = el.getAttribute("onclick").match(/loadStock\('([^']+)'\)/); if (!m) return;
+        el.insertAdjacentHTML("beforebegin", logo(m[1], 38));
+      });
+    } catch (x) {}
+    return r;
+  };
+
   /* ---------- stock overview: add the interactive chart on top ---------- */
   var _render = window.render;
   if (_render) window.render = function () {
     var r = _render.apply(this, arguments);
+    try { var appEl = document.getElementById("app"); if (appEl) appEl.classList.toggle("v3-board", state.view === "board"); } catch (x) {}
     try {
       if (state.view === "stock" && state.tab === "overview" && state.data && state.data.quote) {
         var el = document.getElementById("sdChart"), q = state.data.quote;
