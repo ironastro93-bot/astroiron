@@ -337,4 +337,115 @@
     } catch (x) {}
     return r;
   };
+
+  // ═══ v3 · Calendar ═══
+  if (typeof window.renderMyCal === "function") (function () {
+    var WD = T(["일", "월", "화", "수", "목", "금", "토"], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
+    var WDL = T(["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"], ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]);
+    function pad(n) { return String(n).padStart(2, "0"); }
+    function localStr(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+    function dt(ds) { return new Date(ds + "T00:00:00"); }
+    function dLabel(ds, long) {
+      var d = dt(ds);
+      if (EN) return d.toLocaleDateString("en-US", long ? { weekday: "long", month: "long", day: "numeric" } : { weekday: "short", month: "short", day: "numeric" });
+      return (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + (long ? WDL[d.getDay()] : "(" + WD[d.getDay()] + ")");
+    }
+    function dday(ds) {
+      var n = typeof econDday === "function" ? econDday(ds) : Math.round((dt(ds) - new Date(new Date().setHours(0, 0, 0, 0))) / 864e5);
+      return n === 0 ? T("오늘", "Today") : n === 1 ? T("내일", "Tomorrow") : n > 1 ? "D-" + n : "";
+    }
+    function econ() { return typeof ECON_EVENTS !== "undefined" ? ECON_EVENTS : []; }
+    function evOf(ds) {
+      return {
+        econ: econ().filter(function (e) { return e.d === ds; }),
+        earn: (window._earnCal && window._earnCal[ds]) || [],
+        mine: getList("mycal").filter(function (e) { return e.d === ds; })
+      };
+    }
+    function stripFlag(t) { return String(t || "").replace(/^[^가-힣A-Za-z0-9]+/, "").trim(); }
+    function flag(t) { var m = String(t || "").match(/^\s*([\uD83C][\uDDE6-\uDDFF][\uD83C][\uDDE6-\uDDFF])/); return m ? m[1] : ""; }
+    function q(s) { return esc(s).replace(/'/g, "&#39;"); }
+
+    // one event row (used by the day panel and the upcoming list)
+    function item(kind, e) {
+      if (kind === "econ") return '<button class="cv-it econ" data-ev="' + esc(e.t) + '" onclick="evInfo(this.dataset.ev)"><span class="cv-fl">' + (flag(e.t) || "🌐") + '</span><span class="cv-tx"><b>' + esc(stripFlag(e.t)) + '</b><small>' + esc([e.c, e.note].filter(Boolean).join(" · ")) + '</small></span><span class="cv-go">' + T("설명", "Explain") + ' ›</span></button>';
+      if (kind === "earn") return '<button class="cv-it earn" onclick="loadStock(\'' + q(e) + '\')"><span class="cv-fl">' + logoImg(e) + '</span><span class="cv-tx"><b>' + esc(e) + ' ' + T("실적 발표", "earnings") + '</b><small>' + T("관심종목", "Watchlist") + '</small></span><span class="cv-go">' + T("종목", "Stock") + ' ›</span></button>';
+      return '<div class="cv-it mine"><span class="cv-fl">📝</span><span class="cv-tx"><b>' + (e.t ? '<span class="cv-tm">' + esc(e.t) + '</span>' : "") + esc(e.title) + '</b>' + (e.note ? '<small>' + esc(e.note) + '</small>' : '<small>' + T("내 일정", "My event") + '</small>') + '</span><button class="cv-del" onclick="delMyCal(' + (+e.id) + ')" aria-label="' + T("삭제", "Delete") + '">✕</button></div>';
+    }
+    function logoImg(sym) {
+      return logo(sym, 28);
+    }
+
+    window.calToday = function () { var n = new Date(); window._calYM = { y: n.getFullYear(), m: n.getMonth() }; window._calSel = localStr(n); render(); };
+
+    window.renderMyCal = function () {
+      var app = document.getElementById("app"); if (!app) return;
+      var now = new Date(), todayStr = localStr(now);
+      if (!window._calYM) window._calYM = { y: now.getFullYear(), m: now.getMonth() };
+      if (window._calSel === undefined) window._calSel = todayStr;
+      var y = window._calYM.y, m = window._calYM.m;
+      var startWd = new Date(y, m, 1).getDay(), dim = new Date(y, m + 1, 0).getDate();
+      var total = Math.ceil((startWd + dim) / 7) * 7, cells = "";
+      for (var i = 0; i < total; i++) {
+        var dn = i - startWd + 1;
+        if (dn < 1 || dn > dim) { cells += '<div class="cv-c out"></div>'; continue; }
+        var ds = y + "-" + pad(m + 1) + "-" + pad(dn), o = evOf(ds), dow = i % 7;
+        var labs = "", dots = "";
+        o.econ.slice(0, 2).forEach(function (e) { labs += '<span class="cv-l econ">' + esc(stripFlag(e.t).replace(/\s*\(.*\)/, "")) + '</span>'; });
+        o.earn.slice(0, 2).forEach(function (t) { labs += '<span class="cv-l earn">' + esc(t) + '</span>'; });
+        o.mine.slice(0, 2).forEach(function (e) { labs += '<span class="cv-l mine">' + esc(e.title) + '</span>'; });
+        if (o.econ.length) dots += '<i class="econ"></i>';
+        if (o.earn.length) dots += '<i class="earn"></i>';
+        if (o.mine.length) dots += '<i class="mine"></i>';
+        var cnt = o.econ.length + o.earn.length + o.mine.length, shown = Math.min(o.econ.length, 2) + Math.min(o.earn.length, 2) + Math.min(o.mine.length, 2);
+        var cls = "cv-c" + (ds === todayStr ? " today" : "") + (window._calSel === ds ? " sel" : "") + (ds < todayStr ? " past" : "") + (dow === 0 ? " sun" : dow === 6 ? " sat" : "");
+        cells += '<button class="' + cls + '" onclick="calPick(\'' + ds + '\')" aria-label="' + esc(dLabel(ds)) + (cnt ? " · " + cnt : "") + '"><span class="cv-n">' + dn + '</span><span class="cv-ls">' + labs + (cnt > shown ? '<span class="cv-more">+' + (cnt - shown) + '</span>' : "") + '</span><span class="cv-dots">' + dots + '</span></button>';
+      }
+
+      // next key economic event
+      var next = econ().filter(function (e) { return e.d >= todayStr; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; })[0];
+      var hero = next ? '<button class="cv-next" data-ev="' + esc(next.t) + '" onclick="evInfo(this.dataset.ev)"><span class="cv-dd">' + dday(next.d) + '</span><span class="cv-nx"><small>' + T("다음 주요 일정", "Next key event") + ' · ' + esc(dLabel(next.d)) + '</small><b>' + esc(next.t) + '</b>' + (next.note ? '<em>' + esc(next.note) + '</em>' : "") + '</span><span class="cv-arr">›</span></button>' : "";
+
+      // selected day panel
+      var panel = "";
+      if (window._calSel) {
+        var sd = window._calSel, so = evOf(sd), n = so.econ.length + so.earn.length + so.mine.length;
+        panel = '<section class="cv-day"><div class="cv-day-h"><div><h2>' + esc(dLabel(sd, true)) + '</h2><small>' + (n ? T("일정 " + n + "개", n + (n > 1 ? " events" : " event")) : T("예정된 일정이 없어요", "Nothing scheduled")) + (dday(sd) ? ' · ' + dday(sd) : "") + '</small></div><button class="cv-x" onclick="calPick(\'' + sd + '\')" aria-label="' + T("닫기", "Close") + '">✕</button></div>' +
+          '<div class="cv-list">' + so.econ.map(function (e) { return item("econ", e); }).join("") + so.earn.map(function (t) { return item("earn", t); }).join("") + so.mine.map(function (e) { return item("mine", e); }).join("") + '</div>' +
+          '<div class="cv-add"><div class="cv-add-h">' + T("내 일정 추가", "Add an event") + '</div><div class="cv-add-r"><input id="calT" type="time" aria-label="' + T("시간", "Time") + '"><input id="calTitle" maxlength="60" placeholder="' + T("예: 엔비디아 실적 확인", "e.g. Check NVDA earnings") + '"></div><div class="cv-add-r"><input id="calNote" maxlength="200" placeholder="' + T("메모 (선택)", "Note (optional)") + '"><button class="cv-btn" onclick="addMyCal()">' + T("추가", "Add") + '</button></div></div></section>';
+      }
+
+      // upcoming (next 8, grouped by date)
+      var up = [];
+      econ().forEach(function (e) { if (e.d >= todayStr) up.push({ d: e.d, k: "econ", e: e }); });
+      var em = window._earnCal || {}; Object.keys(em).forEach(function (d) { if (d >= todayStr) em[d].forEach(function (t) { up.push({ d: d, k: "earn", e: t }); }); });
+      getList("mycal").forEach(function (e) { if (e.d >= todayStr) up.push({ d: e.d, k: "mine", e: e }); });
+      up.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; }); up = up.slice(0, 8);
+      var groups = "", last = "";
+      up.forEach(function (u) {
+        if (u.d !== last) {
+          if (last) groups += '</div></div>';
+          var d = dt(u.d);
+          groups += '<div class="cv-g"><div class="cv-db"><b>' + d.getDate() + '</b><small>' + (EN ? d.toLocaleDateString("en-US", { month: "short" }) : (d.getMonth() + 1) + "월") + ' · ' + WD[d.getDay()] + '</small><em>' + dday(u.d) + '</em></div><div class="cv-gl">';
+          last = u.d;
+        }
+        groups += item(u.k, u.e);
+      });
+      if (last) groups += '</div></div>';
+      var upcoming = '<section class="cv-up"><div class="sec-h"><h2>' + T("다가오는 일정", "Coming up") + '</h2></div>' + (groups || '<div class="cv-empty">' + T("다가오는 일정이 없어요. 날짜를 눌러 내 일정을 추가해 보세요.", "Nothing coming up. Tap a date to add your own event.") + '</div>') + '</section>';
+
+      var title = EN ? new Date(y, m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : y + "년 " + (m + 1) + "월";
+      var isNow = y === now.getFullYear() && m === now.getMonth();
+      app.innerHTML = '<div class="cv">' +
+        '<div class="cv-top"><div><div class="cv-kick">' + T("경제 캘린더", "Economic calendar") + '</div><h1>' + title + '</h1><p>' + T("금리 결정·물가·고용 같은 주요 지표와 관심종목 실적을 한눈에 확인하세요.", "Rate decisions, inflation, jobs data and your watchlist earnings — all in one place.") + '</p></div>' +
+        '<div class="cv-nav"><button onclick="calNav(-1)" aria-label="' + T("이전 달", "Previous month") + '">‹</button>' + (isNow ? "" : '<button class="cv-tod" onclick="calToday()">' + T("오늘", "Today") + '</button>') + '<button onclick="calNav(1)" aria-label="' + T("다음 달", "Next month") + '">›</button></div></div>' +
+        hero +
+        '<div class="cv-legend"><span><i class="econ"></i>' + T("경제지표·금리", "Macro & rates") + '</span><span><i class="earn"></i>' + T("관심종목 실적", "Watchlist earnings") + '</span><span><i class="mine"></i>' + T("내 일정", "My events") + '</span></div>' +
+        '<div class="cv-cal"><div class="cv-wd">' + WD.map(function (w, i) { return '<span class="' + (i === 0 ? "sun" : i === 6 ? "sat" : "") + '">' + w + '</span>'; }).join("") + '</div><div class="cv-grid">' + cells + '</div></div>' +
+        panel + upcoming + '</div>';
+
+      var ek = y + "|" + m + "|" + getList("watchlist").length;
+      if (window._earnCalKey !== ek && typeof loadEarningsCal === "function") { window._earnCalKey = ek; setTimeout(loadEarningsCal, 20); }
+    };
+  })();
 })();
