@@ -703,15 +703,15 @@ function renderStockResult(){
   else if(state.tab==="ai")t=renderAiTab(d);
   else if(state.tab==="discuss")t=renderDiscuss(d.symbol);
 
-  return `<div class="card" style="margin-bottom:36px;box-shadow:0 2px 14px rgba(20,25,40,.06);overflow:visible">
-    <div style="padding:18px 26px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;border-bottom:1px solid var(--line);position:sticky;top:var(--navh,90px);z-index:6;background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px 16px 0 0">
-      <div><div style="font-size:13px;font-weight:600;color:var(--faint);font-family:Inter">${esc(d.symbol)}</div><h1 style="font-size:20px;font-weight:700;margin:2px 0 0;font-family:Inter;letter-spacing:0">${esc(name)}</h1></div>
-      <div style="text-align:right"><div id="hdrPx" style="font-size:27px;font-weight:700;font-family:Inter">$${fmt(q.price)}</div>${window._usdkrw&&q.price!=null?`<div id="hdrKrw" style="font-size:11.5px;color:var(--faint);font-family:Inter;margin-top:1px">≈ ₩${fmt(q.price*window._usdkrw,0)}</div>`:`<div id="hdrKrw" style="display:none"></div>`}<div id="hdrCh" style="font-size:15px;color:${cc};font-weight:700;font-family:Inter">${q.changePercent>=0?"▲":"▼"} ${fmt(Math.abs(q.changePercent))}%</div>
-      <button onclick="toggleWatch('${d.symbol}','${esc(name)}')" style="margin-top:8px;font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px;border:1px solid ${wl?"var(--steel)":"var(--line)"};background:${wl?"var(--soft)":"var(--bg)"};color:${wl?"var(--steel)":"var(--sub)"}">${wl?"★ 관심종목":"☆ 관심 추가"}</button> <button onclick="shareStock('${d.symbol}')" style="margin-top:8px;font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--sub)">공유</button> <button onclick="paperTradeFrom('${d.symbol}')" style="margin-top:8px;font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px;border:1px solid var(--steel);background:var(--bg);color:var(--steel)">모의 매수</button></div>
+  return `<div class="card sd">
+    <div class="sd-head">
+      <div class="sd-id"><div class="sd-sym">${esc(d.symbol)}</div><h1 class="sd-name">${esc(name)}</h1></div>
+      <div class="sd-quote"><div id="hdrPx" class="sd-px">$${fmt(q.price)}</div>${window._usdkrw&&q.price!=null?`<div id="hdrKrw" style="font-size:11.5px;color:var(--faint);font-family:Inter;margin-top:1px">≈ ₩${fmt(q.price*window._usdkrw,0)}</div>`:`<div id="hdrKrw" style="display:none"></div>`}<div id="hdrCh" class="sd-ch" style="color:${cc}">${q.changePercent>=0?"▲":"▼"} ${fmt(Math.abs(q.changePercent))}%</div>
+      <div class="sd-actions"><button class="sbtn${wl?" on":""}" onclick="toggleWatch('${d.symbol}','${esc(name)}')">${wl?"★ 관심종목":"☆ 관심 추가"}</button> <button class="sbtn" onclick="shareStock('${d.symbol}')">공유</button> <button class="sbtn pri" onclick="paperTradeFrom('${d.symbol}')">모의 매수</button></div></div>
     </div>
-    <div style="display:flex;gap:2px;padding:0 14px;border-bottom:1px solid var(--line);overflow-x:auto">${TABS.map(x=>`<button class="tab ${state.tab===x[0]?"on":""}" onclick="stab('${x[0]}')">${x[1]}</button>`).join("")}</div>
-    <div style="padding:22px 26px">${t}</div>
-    ${!isPro()?`<div style="padding:0 26px 20px">${adUnit()}</div>`:""}
+    <div class="sd-tabs" role="tablist">${TABS.map(x=>`<button role="tab" aria-selected="${state.tab===x[0]}" class="tab ${state.tab===x[0]?"on":""}" onclick="stab('${x[0]}')">${x[1]}</button>`).join("")}</div>
+    <div class="sd-body">${t}</div>
+    ${!isPro()?`<div class="sd-ad">${adUnit()}</div>`:""}
   </div>`;
 }
 
@@ -1068,7 +1068,7 @@ function renderRank(list){
   const show=Math.min(window._rankShow,all.length);
   const parts=all.slice(0,show).map((x,i)=>rankRow(x,i));
   if(show>=6)parts.splice(5,0,rankAd()); // 5위와 6위 사이 네이티브 광고
-  const more=all.length>show?`<button onclick="rankMore()" style="width:100%;padding:12px;border-top:1px solid var(--line);background:none;color:var(--steel);font-size:13px;font-weight:700;cursor:pointer">더보기 (+${Math.min(10,all.length-show)})</button>`:"";
+  const more=all.length>show?`<button class="morebtn flat" onclick="rankMore()">더보기 (+${Math.min(10,all.length-show)})</button>`:"";
   el.innerHTML=parts.join("")+more;
 }
 window.rankMore=()=>{window._rankShow=(window._rankShow||10)+10;renderRank()};
@@ -1414,14 +1414,14 @@ function newsAiArea(it,idx){
   return `<button class="btn-g" onclick="event.stopPropagation();aiNews(${idx})">AI 요약·분석</button>`;
 }
 function newsCard(it,idx,big){
-  const rel=(it.related||[]).map(t=>`<button onclick="event.stopPropagation();loadStock('${esc(t)}')" style="font-size:10.5px;font-weight:700;font-family:Inter;color:var(--steel);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 7px;cursor:pointer">${esc(t)}</button>`).join(" ");
+  const rel=(it.related||[]).map(t=>`<button class="tkchip" onclick="event.stopPropagation();loadStock('${esc(t)}')">${esc(t)}</button>`).join(" ");
   const meta=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--faint);margin-top:7px"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel)">${esc(it.category)}</span>${(it._sent||it.sentiment)?newsSentBadge(it._sent||it.sentiment):""}${it._impact?newsImpactBadge(it._impact):""}<span style="font-weight:600;color:var(--sub)">${esc(it.source||"")}</span><span>·</span><span>${relTime(it.datetime)}</span></div>`;
-  const thumb=it.image?`<img src="${esc(it.image)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" style="${big?"width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-bottom:10px":"width:66px;height:66px;object-fit:cover;border-radius:9px;flex-shrink:0"}"/>`:"";
+  const thumb=it.image?`<img src="${esc(it.image)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" class="${big?"nthumb-big":"nthumb"}"/>`:"";
   const titleHtml=(state.newsKo&&it._ko)?`<div style="font-size:${big?"16.5px":"14.5px"};font-weight:700;line-height:1.4">${esc(it._ko)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:3px;line-height:1.4" class="clamp3">${esc(it.title)}</div>`:`<div style="font-size:${big?"17px":"14.5px"};font-weight:700;line-height:1.4" class="${big?"":"clamp3"}">${esc(it.title)}</div>`;
   const inner=`${big&&thumb?thumb:""}${titleHtml}${meta}`;
-  const bodyHtml=big?inner:`<div style="display:flex;gap:12px;align-items:flex-start">${thumb}<div style="flex:1;min-width:0">${inner}</div></div>`;
+  const bodyHtml=big?inner:`<div class="nrow"><div style="flex:1;min-width:0">${inner}</div>${thumb}</div>`;
   const foot=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;flex-wrap:wrap"><div style="display:flex;gap:6px;flex-wrap:wrap;min-width:0">${rel}</div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap"><span style="font-size:11px;font-weight:800;color:var(--steel)">AI 정리</span><a href="${esc(it.url)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()" style="font-size:11px;color:var(--faint)">원문 →</a></div></div>`;
-  return `<div class="card" style="margin-bottom:12px;cursor:pointer${big?";border-left:4px solid var(--steel)":""}" onclick="openNewsReader(${idx})"><div style="padding:${big?"18px 20px":"14px 18px"}">${big?'<div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--steel);margin-bottom:6px">TOP NEWS</div>':""}${bodyHtml}${foot}</div></div>`;
+  return `<div class="card ncard${big?" ncard-top":""}" role="link" tabindex="0" onkeydown="if(event.key==='Enter')openNewsReader(${idx})" onclick="openNewsReader(${idx})"><div class="ncard-in">${big?'<div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--steel);margin-bottom:6px">TOP NEWS</div>':""}${bodyHtml}${foot}</div></div>`;
 }
 window.openNewsReader=async function(idx){
   const it=(window._news||[])[idx];if(!it)return;window._readerIdx=idx;try{trackEvent("news_read",{source:it.source||"",cat:it.category||""})}catch(e){}
@@ -1638,22 +1638,22 @@ function renderNews(){
   const filtered=all?(cat==="전체"?all:all.filter(x=>x.category===cat)):null;
   let body;
   if(all===null)body=Array(5).fill('<div class="card" style="margin-bottom:12px"><div style="padding:16px 18px"><div class="skel" style="height:20px;width:80%;margin-bottom:10px"></div><div class="skel" style="height:14px;width:40%"></div></div></div>').join("");
-  else if(!filtered.length)body=(watch&&!getList("watchlist").length)?'<div style="border:1px dashed var(--line-d);border-radius:14px;padding:36px 20px;text-align:center;color:var(--faint)"><div style="font-size:34px">⭐</div><div style="margin-top:8px;font-size:14px;line-height:1.6">관심종목을 추가하면<br>관련 뉴스가 여기 모여요.<br><span style="font-size:12px">상단 <b>내 종목</b> 메뉴에서 추가하세요.</span></div></div>':'<div style="border:1px dashed var(--line-d);border-radius:14px;padding:40px;text-align:center;color:var(--faint)">표시할 뉴스가 없어요.</div>';
+  else if(!filtered.length)body=(watch&&!getList("watchlist").length)?'<div class="empty"><div style="font-size:34px">⭐</div><div style="margin-top:8px;font-size:14px;line-height:1.6">관심종목을 추가하면<br>관련 뉴스가 여기 모여요.<br><span style="font-size:12px">상단 <b>내 종목</b> 메뉴에서 추가하세요.</span></div></div>':'<div class="empty">표시할 뉴스가 없어요.</div>';
   else{const idxOf=it=>all.indexOf(it);const list=filtered.slice(0,show);
     const parts=[];
     if(cat==="전체"&&list.length){parts.push(newsCard(list[0],idxOf(list[0]),true));list.slice(1).forEach(it=>parts.push(newsCard(it,idxOf(it),false)))}
     else list.forEach(it=>parts.push(newsCard(it,idxOf(it),false)));
-    if(filtered.length>show)parts.push(`<button onclick="newsMore()" style="width:100%;padding:12px;background:none;border:1px solid var(--line);border-radius:12px;color:var(--steel);font-weight:700;cursor:pointer">더보기 (+${Math.min(12,filtered.length-show)})</button>`);
+    if(filtered.length>show)parts.push(`<button class="morebtn" onclick="newsMore()">더보기 (+${Math.min(12,filtered.length-show)})</button>`);
     if(!isPro())parts.push(coupangBanner());
     body=parts.join("");
   }
   document.getElementById("app").innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h1 style="margin:0">뉴스</h1><span class="live"><span class="live-dot"></span>LIVE</span></div>
   <p class="lede" style="margin-bottom:12px">${watch?"내 관심종목 관련 뉴스만 모아서. 제목·출처·원문 링크만 표시합니다.":world?"선택한 나라의 정치·경제 뉴스를 실시간으로. 제목·출처·원문 링크만 표시합니다.":"미국 증시 헤드라인과 글로벌 뉴스. 제목·출처·원문 링크만 표시하고, 요약·감성 분석은 AI가 생성합니다."}</p>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
-    <select aria-label="나라 선택" onchange="setNewsCountry(this.value)" style="flex:1;min-width:0;max-width:230px;padding:9px 12px;font-size:13.5px;font-weight:700;border-radius:10px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink);cursor:pointer">${newsCountryOpts()}</select>
+    <select class="sel" aria-label="나라 선택" onchange="setNewsCountry(this.value)">${newsCountryOpts()}</select>
     <div style="display:flex;gap:6px"><button class="chip ${watch?"on":""}" style="white-space:nowrap" onclick="setNewsWatch(${watch?"false":"true"})">관심종목</button><button class="chip" style="white-space:nowrap" onclick="aiNewsSentiment()">감성분석</button><button class="chip ${state.newsKo?"on":""}" style="white-space:nowrap" onclick="toggleNewsKo()">${state.newsKo?"🇰🇷 한국어 ✓":"🇬🇧 원문(영어)"}</button></div>
   </div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;overflow-x:auto;margin-bottom:16px">${cats.map(c=>`<button class="chip ${cat===c?"on":""}" onclick="setNewsCat('${c}')">${c}</button>`).join("")}</div>
+  <div class="chiprow">${cats.map(c=>`<button class="chip ${cat===c?"on":""}" onclick="setNewsCat('${c}')">${c}</button>`).join("")}</div>
   ${newsSentBanner()}${body}`;
 }
 window.setNewsCat=(c)=>{state.newsCat=c;state.newsShow=12;renderNews();autoTransNews()};
@@ -1965,7 +1965,7 @@ function renderMyCal(){
   for(let idx=0;idx<total;idx++){
     const dn=idx-startWd+1;
     if(dn<1||dn>dim){cells+='<div class="calc-cell calc-out"></div>';continue}
-    const ds=y+"-"+pad(m+1)+"-"+pad(dn),o=evOf(ds),dow=idx%7,nc=dow===0?"color:var(--up)":dow===6?"color:#3B6FE0":"";
+    const ds=y+"-"+pad(m+1)+"-"+pad(dn),o=evOf(ds),dow=idx%7,nc=dow===0?"color:var(--wk-sun)":dow===6?"color:var(--wk-sat)":"";
     let lab="",shown=0;
     o.econ.slice(0,1).forEach(e=>{lab+='<div class="calc-ev calc-econ">'+esc(e.t.replace(/\s*\(.*\)/,""))+'</div>';shown++});
     (o.earn||[]).slice(0,2).forEach(t=>{lab+='<div class="calc-ev calc-earn">실적 '+esc(t)+'</div>';shown++});
@@ -1977,13 +1977,13 @@ function renderMyCal(){
   if(window._calSel){
     const ds=window._calSel,o=evOf(ds),dt=new Date(ds+"T00:00:00");
     panel='<div class="card" style="margin-top:16px"><div style="padding:14px 18px 4px"><h2 style="font-size:15px">'+(dt.getMonth()+1)+'월 '+dt.getDate()+'일 ('+"일월화수목금토"[dt.getDay()]+')</h2></div><div style="padding:2px 18px 8px">'+
-      o.econ.map(e=>'<div onclick="evInfo(this.dataset.ev)" data-ev="'+esc(e.t)+'" style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px;cursor:pointer"><span style="width:8px;height:8px;border-radius:2px;background:#3B6FE0;flex:0 0 auto"></span>'+esc(e.t)+'<span style="color:var(--steel);font-size:11px;margin-left:4px">ⓘ 설명</span></div>').join("")+
+      o.econ.map(e=>'<div onclick="evInfo(this.dataset.ev)" data-ev="'+esc(e.t)+'" style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px;cursor:pointer"><span style="width:8px;height:8px;border-radius:2px;background:var(--accent);flex:0 0 auto"></span>'+esc(e.t)+'<span style="color:var(--steel);font-size:11px;margin-left:4px">ⓘ 설명</span></div>').join("")+
       (o.earn||[]).map(t=>'<div style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px"><span style="width:8px;height:8px;border-radius:2px;background:var(--up);flex:0 0 auto"></span><b onclick="loadStock(\''+esc(t)+'\')" style="cursor:pointer">'+esc(t)+'</b> 실적 발표<span style="color:var(--faint);font-size:11px;margin-left:4px">· 관심종목</span></div>').join("")+
       o.mine.map(e=>'<div style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px"><span style="width:8px;height:8px;border-radius:2px;background:var(--steel);flex:0 0 auto"></span><span style="flex:1;min-width:0">'+(e.t?'<b>'+esc(e.t)+'</b> ':'')+esc(e.title)+(e.note?'<span style="color:var(--faint);font-size:11px"> · '+esc(e.note)+'</span>':'')+'</span><button onclick="delMyCal('+e.id+')" style="font-size:11px;color:var(--faint);background:none;border:none">삭제</button></div>').join("")+
       ((o.econ.length+o.mine.length+(o.earn?o.earn.length:0))===0?'<div style="font-size:12.5px;color:var(--faint);padding:6px 0">등록된 일정이 없어요.</div>':"")+
       '</div><div style="padding:8px 18px 16px;border-top:1px solid var(--line)"><div style="display:flex;gap:8px;margin:10px 0 8px"><input id="calT" type="time" style="padding:8px 10px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><input id="calTitle" maxlength="60" placeholder="일정 제목" style="flex:1;min-width:0;padding:9px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/></div><input id="calNote" maxlength="200" placeholder="메모 (선택)" style="width:100%;padding:9px 12px;margin-bottom:8px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><button class="btn-sm" onclick="addMyCal()">이 날짜에 일정 추가</button></div></div>';
   }
-  app.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><button class="btn-g" style="font-size:20px;padding:2px 12px" onclick="calNav(-1)">‹</button><h1 style="margin:0;font-size:20px">'+y+'. '+(m+1)+'.</h1><button class="btn-g" style="font-size:20px;padding:2px 12px" onclick="calNav(1)">›</button></div><p class="lede" style="margin-bottom:12px">파란=전세계 경제일정(🇺🇸미국·🇪🇺유럽·🇯🇵일본·🇰🇷한국·🇨🇳중국·🇬🇧영국), <span style="color:var(--up);font-weight:700">초록=관심종목 실적</span>, 회색=내 일정. 날짜를 눌러 개인 일정을 추가하세요.</p><div class="calc-grid calc-head">'+["일","월","화","수","목","금","토"].map((w,i)=>'<div class="calc-wd" style="'+(i===0?'color:var(--up)':i===6?'color:#3B6FE0':'')+'">'+w+'</div>').join("")+'</div><div class="calc-grid">'+cells+'</div>'+calUpcoming()+panel;var _ek=y+'|'+m+'|'+getList('watchlist').length;if(window._earnCalKey!==_ek){window._earnCalKey=_ek;setTimeout(loadEarningsCal,20)}
+  app.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><button class="btn-g" style="font-size:20px;padding:2px 12px" onclick="calNav(-1)">‹</button><h1 style="margin:0;font-size:20px">'+y+'. '+(m+1)+'.</h1><button class="btn-g" style="font-size:20px;padding:2px 12px" onclick="calNav(1)">›</button></div><p class="lede" style="margin-bottom:12px">파란=전세계 경제일정(🇺🇸미국·🇪🇺유럽·🇯🇵일본·🇰🇷한국·🇨🇳중국·🇬🇧영국), <span style="color:var(--up);font-weight:700">초록=관심종목 실적</span>, 회색=내 일정. 날짜를 눌러 개인 일정을 추가하세요.</p><div class="calc-grid calc-head">'+["일","월","화","수","목","금","토"].map((w,i)=>'<div class="calc-wd" style="'+(i===0?'color:var(--wk-sun)':i===6?'color:var(--wk-sat)':'')+'">'+w+'</div>').join("")+'</div><div class="calc-grid">'+cells+'</div>'+calUpcoming()+panel;var _ek=y+'|'+m+'|'+getList('watchlist').length;if(window._earnCalKey!==_ek){window._earnCalKey=_ek;setTimeout(loadEarningsCal,20)}
 }
 window.toggleHomeMore=()=>{state.homeMore=!state.homeMore;render()};
 window.calNav=(d)=>{let y=window._calYM.y,m=window._calYM.m+d;if(m<0){m=11;y--}if(m>11){m=0;y++}window._calYM={y,m};render()};

@@ -270,7 +270,7 @@ async function aiApi(task,context,question,history){
 
 let state={view:"home",symbol:"",tab:"overview",data:null,loading:false,error:null,period:"1d",ind:{vol:true,ma:false,ema:false,boll:false,vwap:false,rsi:false,macd:false}};
 window.state=state;
-try{state.newsKo=(localStorage.getItem("newsKo")===null)?true:localStorage.getItem("newsKo")==="1"}catch(e){state.newsKo=true}
+try{state.newsKo=localStorage.getItem("en_newsKo")==="1"}catch(e){state.newsKo=false}
 
 // ═══ 종목 로드 ═══
 async function loadStock(sym){
@@ -708,15 +708,15 @@ function renderStockResult(){
   else if(state.tab==="ai")t=renderAiTab(d);
   else if(state.tab==="discuss")t=renderDiscuss(d.symbol);
 
-  return `<div class="card" style="margin-bottom:36px;box-shadow:0 2px 14px rgba(20,25,40,.06);overflow:visible">
-    <div style="padding:18px 26px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;border-bottom:1px solid var(--line);position:sticky;top:var(--navh,90px);z-index:6;background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px 16px 0 0">
-      <div><div style="font-size:13px;font-weight:600;color:var(--faint);font-family:Inter">${esc(d.symbol)}</div><h1 style="font-size:20px;font-weight:700;margin:2px 0 0;font-family:Inter;letter-spacing:0">${esc(name)}</h1></div>
-      <div style="text-align:right"><div id="hdrPx" style="font-size:27px;font-weight:700;font-family:Inter">$${fmt(q.price)}</div>${window._usdkrw&&q.price!=null?`<div id="hdrKrw" style="font-size:11.5px;color:var(--faint);font-family:Inter;margin-top:1px">≈ ₩${fmt(q.price*window._usdkrw,0)}</div>`:`<div id="hdrKrw" style="display:none"></div>`}<div id="hdrCh" style="font-size:15px;color:${cc};font-weight:700;font-family:Inter">${q.changePercent>=0?"▲":"▼"} ${fmt(Math.abs(q.changePercent))}%</div>
-      <button onclick="toggleWatch('${d.symbol}','${esc(name)}')" style="margin-top:8px;font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px;border:1px solid ${wl?"var(--steel)":"var(--line)"};background:${wl?"var(--soft)":"var(--bg)"};color:${wl?"var(--steel)":"var(--sub)"}">${wl?"★ Watchlist":"☆ Add to watchlist"}</button> <button onclick="shareStock('${d.symbol}')" style="margin-top:8px;font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--sub)">Share</button> <button onclick="paperTradeFrom('${d.symbol}')" style="margin-top:8px;font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px;border:1px solid var(--steel);background:var(--bg);color:var(--steel)">Paper trade</button></div>
+  return `<div class="card sd">
+    <div class="sd-head">
+      <div class="sd-id"><div class="sd-sym">${esc(d.symbol)}</div><h1 class="sd-name">${esc(name)}</h1></div>
+      <div class="sd-quote"><div id="hdrPx" class="sd-px">$${fmt(q.price)}</div>${window._usdkrw&&q.price!=null?`<div id="hdrKrw" style="font-size:11.5px;color:var(--faint);font-family:Inter;margin-top:1px">≈ ₩${fmt(q.price*window._usdkrw,0)}</div>`:`<div id="hdrKrw" style="display:none"></div>`}<div id="hdrCh" class="sd-ch" style="color:${cc}">${q.changePercent>=0?"▲":"▼"} ${fmt(Math.abs(q.changePercent))}%</div>
+      <div class="sd-actions"><button class="sbtn${wl?" on":""}" onclick="toggleWatch('${d.symbol}','${esc(name)}')">${wl?"★ Watchlist":"☆ Add to watchlist"}</button> <button class="sbtn" onclick="shareStock('${d.symbol}')">Share</button> <button class="sbtn pri" onclick="paperTradeFrom('${d.symbol}')">Paper trade</button></div></div>
     </div>
-    <div style="display:flex;gap:2px;padding:0 14px;border-bottom:1px solid var(--line);overflow-x:auto">${TABS.map(x=>`<button class="tab ${state.tab===x[0]?"on":""}" onclick="stab('${x[0]}')">${x[1]}</button>`).join("")}</div>
-    <div style="padding:22px 26px">${t}</div>
-    ${!isPro()?`<div style="padding:0 26px 20px">${adUnit()}</div>`:""}
+    <div class="sd-tabs" role="tablist">${TABS.map(x=>`<button role="tab" aria-selected="${state.tab===x[0]}" class="tab ${state.tab===x[0]?"on":""}" onclick="stab('${x[0]}')">${x[1]}</button>`).join("")}</div>
+    <div class="sd-body">${t}</div>
+    ${!isPro()?`<div class="sd-ad">${adUnit()}</div>`:""}
   </div>`;
 }
 
@@ -916,7 +916,7 @@ function renderEconCal(){
   const cc={"Monetary policy":"var(--steel)","Inflation":"var(--up)","Employment":"#16a34a","Growth":"#7C3AED"};
   const rem=getList("econRemind");
   el.innerHTML='<div>'+up.map(e=>{
-    const dd=econDday(e.d),dt=new Date(e.d+"T00:00:00"),md=(dt.getMonth()+1)+"/en/"+dt.getDate(),wk="SunMonTueWedThuFriSat"[dt.getDay()];
+    const dd=econDday(e.d),dt=new Date(e.d+"T00:00:00"),md=(dt.getMonth()+1)+"/"+dt.getDate(),wk=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][dt.getDay()];
     const badge=dd===0?"D-DAY":("D-"+dd),on=rem.includes(e.d);
     return `<div style="display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line)"><div style="text-align:center;min-width:50px"><div style="font-size:13px;font-weight:800;font-family:Inter">${md}</div><div style="font-size:10px;color:var(--faint)">${wk} · ${badge}</div></div><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:700">${e.t}</div><div style="font-size:11px;color:var(--faint);margin-top:1px">${e.note}</div></div><span style="font-size:10px;font-weight:700;color:${cc[e.c]||"var(--faint)"};border:1px solid ${cc[e.c]||"var(--line)"};padding:2px 7px;border-radius:20px;white-space:nowrap">${e.c}</span><button onclick="toggleEconRemind('${e.d}')" title="Alerts" style="background:none;border:none;cursor:pointer;font-size:15px;line-height:1">${on?"🔔":"🔕"}</button></div>`;
   }).join("")+'</div><div style="padding:8px 16px 14px;font-size:9.5px;color:var(--faint)">Tentative schedule · may change based on official announcements (Fed · BLS · BEA)</div>';
@@ -1073,7 +1073,7 @@ function renderRank(list){
   const show=Math.min(window._rankShow,all.length);
   const parts=all.slice(0,show).map((x,i)=>rankRow(x,i));
   if(show>=6)parts.splice(5,0,rankAd()); // Native ad between ranks 5 and 6
-  const more=all.length>show?`<button onclick="rankMore()" style="width:100%;padding:12px;border-top:1px solid var(--line);background:none;color:var(--steel);font-size:13px;font-weight:700;cursor:pointer">Show more (+${Math.min(10,all.length-show)})</button>`:"";
+  const more=all.length>show?`<button class="morebtn flat" onclick="rankMore()">Show more (+${Math.min(10,all.length-show)})</button>`:"";
   el.innerHTML=parts.join("")+more;
 }
 window.rankMore=()=>{window._rankShow=(window._rankShow||10)+10;renderRank()};
@@ -1197,7 +1197,7 @@ async function gatherBriefInputs(){
 
 // ═══ 홈 아침 브리핑 히어로 카드 (리텐션 · "Why check every day") ═══
 function mbGreeting(){
-  const d=new Date();const h=d.getHours();const wd=["Day","Month","Tue","Wed","Thu","Fri","Sat"][d.getDay()];
+  const d=new Date();const h=d.getHours();const wd=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()];
   const date=(d.getMonth()+1)+"Mon "+d.getDate()+"day ("+wd+")";
   let g;
   if(h<6)g="Overnight market recap";
@@ -1419,14 +1419,14 @@ function newsAiArea(it,idx){
   return `<button class="btn-g" onclick="event.stopPropagation();aiNews(${idx})">AI summary · analysis</button>`;
 }
 function newsCard(it,idx,big){
-  const rel=(it.related||[]).map(t=>`<button onclick="event.stopPropagation();loadStock('${esc(t)}')" style="font-size:10.5px;font-weight:700;font-family:Inter;color:var(--steel);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 7px;cursor:pointer">${esc(t)}</button>`).join(" ");
+  const rel=(it.related||[]).map(t=>`<button class="tkchip" onclick="event.stopPropagation();loadStock('${esc(t)}')">${esc(t)}</button>`).join(" ");
   const meta=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--faint);margin-top:7px"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel)">${esc(it.category)}</span>${(it._sent||it.sentiment)?newsSentBadge(it._sent||it.sentiment):""}${it._impact?newsImpactBadge(it._impact):""}<span style="font-weight:600;color:var(--sub)">${esc(it.source||"")}</span><span>·</span><span>${relTime(it.datetime)}</span></div>`;
-  const thumb=it.image?`<img src="${esc(it.image)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" style="${big?"width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-bottom:10px":"width:66px;height:66px;object-fit:cover;border-radius:9px;flex-shrink:0"}"/>`:"";
+  const thumb=it.image?`<img src="${esc(it.image)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" class="${big?"nthumb-big":"nthumb"}"/>`:"";
   const titleHtml=(state.newsKo&&it._ko)?`<div style="font-size:${big?"16.5px":"14.5px"};font-weight:700;line-height:1.4">${esc(it._ko)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:3px;line-height:1.4" class="clamp3">${esc(it.title)}</div>`:`<div style="font-size:${big?"17px":"14.5px"};font-weight:700;line-height:1.4" class="${big?"":"clamp3"}">${esc(it.title)}</div>`;
   const inner=`${big&&thumb?thumb:""}${titleHtml}${meta}`;
-  const bodyHtml=big?inner:`<div style="display:flex;gap:12px;align-items:flex-start">${thumb}<div style="flex:1;min-width:0">${inner}</div></div>`;
+  const bodyHtml=big?inner:`<div class="nrow"><div style="flex:1;min-width:0">${inner}</div>${thumb}</div>`;
   const foot=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;flex-wrap:wrap"><div style="display:flex;gap:6px;flex-wrap:wrap;min-width:0">${rel}</div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap"><span style="font-size:11px;font-weight:800;color:var(--steel)">AI recap</span><a href="${esc(it.url)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()" style="font-size:11px;color:var(--faint)">Original →</a></div></div>`;
-  return `<div class="card" style="margin-bottom:12px;cursor:pointer${big?";border-left:4px solid var(--steel)":""}" onclick="openNewsReader(${idx})"><div style="padding:${big?"18px 20px":"14px 18px"}">${big?'<div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--steel);margin-bottom:6px">TOP NEWS</div>':""}${bodyHtml}${foot}</div></div>`;
+  return `<div class="card ncard${big?" ncard-top":""}" role="link" tabindex="0" onkeydown="if(event.key==='Enter')openNewsReader(${idx})" onclick="openNewsReader(${idx})"><div class="ncard-in">${big?'<div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--steel);margin-bottom:6px">TOP NEWS</div>':""}${bodyHtml}${foot}</div></div>`;
 }
 window.openNewsReader=async function(idx){
   const it=(window._news||[])[idx];if(!it)return;window._readerIdx=idx;try{trackEvent("news_read",{source:it.source||"",cat:it.category||""})}catch(e){}
@@ -1643,22 +1643,22 @@ function renderNews(){
   const filtered=all?(cat==="All"?all:all.filter(x=>x.category===cat)):null;
   let body;
   if(all===null)body=Array(5).fill('<div class="card" style="margin-bottom:12px"><div style="padding:16px 18px"><div class="skel" style="height:20px;width:80%;margin-bottom:10px"></div><div class="skel" style="height:14px;width:40%"></div></div></div>').join("");
-  else if(!filtered.length)body=(watch&&!getList("watchlist").length)?'<div style="border:1px dashed var(--line-d);border-radius:14px;padding:36px 20px;text-align:center;color:var(--faint)"><div style="font-size:34px">⭐</div><div style="margin-top:8px;font-size:14px;line-height:1.6">Add stocks to your watchlist to see<br>related news here.<br><span style="font-size:12px">Top <b>My Stocks</b> Add stocks from the menu.</span></div></div>':'<div style="border:1px dashed var(--line-d);border-radius:14px;padding:40px;text-align:center;color:var(--faint)">No news to display.</div>';
+  else if(!filtered.length)body=(watch&&!getList("watchlist").length)?'<div class="empty"><div style="font-size:34px">⭐</div><div style="margin-top:8px;font-size:14px;line-height:1.6">Add stocks to your watchlist to see<br>related news here.<br><span style="font-size:12px">Top <b>My Stocks</b> Add stocks from the menu.</span></div></div>':'<div class="empty">No news to display.</div>';
   else{const idxOf=it=>all.indexOf(it);const list=filtered.slice(0,show);
     const parts=[];
     if(cat==="All"&&list.length){parts.push(newsCard(list[0],idxOf(list[0]),true));list.slice(1).forEach(it=>parts.push(newsCard(it,idxOf(it),false)))}
     else list.forEach(it=>parts.push(newsCard(it,idxOf(it),false)));
-    if(filtered.length>show)parts.push(`<button onclick="newsMore()" style="width:100%;padding:12px;background:none;border:1px solid var(--line);border-radius:12px;color:var(--steel);font-weight:700;cursor:pointer">Show more (+${Math.min(12,filtered.length-show)})</button>`);
+    if(filtered.length>show)parts.push(`<button class="morebtn" onclick="newsMore()">Show more (+${Math.min(12,filtered.length-show)})</button>`);
     if(!isPro())parts.push(coupangBanner());
     body=parts.join("");
   }
   document.getElementById("app").innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h1 style="margin:0">News</h1><span class="live"><span class="live-dot"></span>LIVE</span></div>
   <p class="lede" style="margin-bottom:12px">${watch?"News about your watchlist only. Titles, sources, and original links are shown.":world?"Live political and economic news from the selected country. Titles, sources, and original links are shown.":"US market headlines and global news. Titles, sources, and original links are shown; AI generates summaries and sentiment analysis."}</p>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
-    <select aria-label="Select a country" onchange="setNewsCountry(this.value)" style="flex:1;min-width:0;max-width:230px;padding:9px 12px;font-size:13.5px;font-weight:700;border-radius:10px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink);cursor:pointer">${newsCountryOpts()}</select>
+    <select class="sel" aria-label="Select a country" onchange="setNewsCountry(this.value)">${newsCountryOpts()}</select>
     <div style="display:flex;gap:6px"><button class="chip ${watch?"on":""}" style="white-space:nowrap" onclick="setNewsWatch(${watch?"false":"true"})">Watchlist</button><button class="chip" style="white-space:nowrap" onclick="aiNewsSentiment()">Sentiment Analysis</button><button class="chip ${state.newsKo?"on":""}" style="white-space:nowrap" onclick="toggleNewsKo()">${state.newsKo?"🇰🇷 Korean ✓":"🇬🇧 Original (English)"}</button></div>
   </div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;overflow-x:auto;margin-bottom:16px">${cats.map(c=>`<button class="chip ${cat===c?"on":""}" onclick="setNewsCat('${c}')">${c}</button>`).join("")}</div>
+  <div class="chiprow">${cats.map(c=>`<button class="chip ${cat===c?"on":""}" onclick="setNewsCat('${c}')">${c}</button>`).join("")}</div>
   ${newsSentBanner()}${body}`;
 }
 window.setNewsCat=(c)=>{state.newsCat=c;state.newsShow=12;renderNews();autoTransNews()};
@@ -1698,7 +1698,7 @@ async function autoTransStock(withToast,_retry){
   koBusyBar(false);
   if(withToast)toast(changed?"Translation complete ✓":"Translation is taking a little longer. Please try again");
 }
-window.setNewsKo=function(on){on=!!on;state.newsKo=on;try{localStorage.setItem("newsKo",on?"1":"0")}catch(e){}
+window.setNewsKo=function(on){on=!!on;state.newsKo=on;try{localStorage.setItem("en_newsKo",on?"1":"0")}catch(e){}
   if(state.view==="news"){renderNews();if(on)autoTransNews(true);else toast("View original in English")}
   else{render();if(on)autoTransStock(true);else toast("View original in English")}
 };
@@ -1953,7 +1953,7 @@ function calUpcoming(){
   items.sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:0});items=items.slice(0,10);
   if(!items.length)return "";
   var col={econ:"#3B6FE0",earn:"var(--up)",mine:"var(--steel)"};
-  var rows=items.map(function(e){var dd=econDday(e.d);var dtxt=dd===0?"Today":dd===1?"Tomorrow":"D-"+dd;var attr=e.kind==="earn"?'onclick="loadStock(\''+e.tk+'\')"':e.kind==="econ"?'onclick="evInfo(this.dataset.ev)" data-ev="'+esc(e.t)+'"':'';var cur=attr?';cursor:pointer':'';return '<div '+attr+' style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line)'+cur+'"><span style="width:8px;height:8px;border-radius:2px;background:'+col[e.kind]+';flex:0 0 auto"></span><span style="flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.t)+(e.kind==="econ"?' <span style="color:var(--steel);font-size:11px">ⓘ</span>':'')+'</span><span style="font-size:11.5px;font-weight:700;color:var(--faint);white-space:nowrap">'+dtxt+' · '+e.d.slice(5).replace("-","/en/")+'</span></div>';}).join("");
+  var rows=items.map(function(e){var dd=econDday(e.d);var dtxt=dd===0?"Today":dd===1?"Tomorrow":"D-"+dd;var attr=e.kind==="earn"?'onclick="loadStock(\''+e.tk+'\')"':e.kind==="econ"?'onclick="evInfo(this.dataset.ev)" data-ev="'+esc(e.t)+'"':'';var cur=attr?';cursor:pointer':'';return '<div '+attr+' style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line)'+cur+'"><span style="width:8px;height:8px;border-radius:2px;background:'+col[e.kind]+';flex:0 0 auto"></span><span style="flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.t)+(e.kind==="econ"?' <span style="color:var(--steel);font-size:11px">ⓘ</span>':'')+'</span><span style="font-size:11.5px;font-weight:700;color:var(--faint);white-space:nowrap">'+dtxt+' · '+e.d.slice(5).replace("-","/")+'</span></div>';}).join("");
   return '<div class="card" style="margin-top:16px"><div style="padding:12px 16px 2px;font-size:13px;font-weight:800">Upcoming Events</div><div style="padding:0 14px 10px">'+rows+'</div></div>';
 }
 function renderMyCal(){
@@ -1970,7 +1970,7 @@ function renderMyCal(){
   for(let idx=0;idx<total;idx++){
     const dn=idx-startWd+1;
     if(dn<1||dn>dim){cells+='<div class="calc-cell calc-out"></div>';continue}
-    const ds=y+"-"+pad(m+1)+"-"+pad(dn),o=evOf(ds),dow=idx%7,nc=dow===0?"color:var(--up)":dow===6?"color:#3B6FE0":"";
+    const ds=y+"-"+pad(m+1)+"-"+pad(dn),o=evOf(ds),dow=idx%7,nc=dow===0?"color:var(--wk-sun)":dow===6?"color:var(--wk-sat)":"";
     let lab="",shown=0;
     o.econ.slice(0,1).forEach(e=>{lab+='<div class="calc-ev calc-econ">'+esc(e.t.replace(/\s*\(.*\)/,""))+'</div>';shown++});
     (o.earn||[]).slice(0,2).forEach(t=>{lab+='<div class="calc-ev calc-earn">Earnings '+esc(t)+'</div>';shown++});
@@ -1981,14 +1981,14 @@ function renderMyCal(){
   let panel="";
   if(window._calSel){
     const ds=window._calSel,o=evOf(ds),dt=new Date(ds+"T00:00:00");
-    panel='<div class="card" style="margin-top:16px"><div style="padding:14px 18px 4px"><h2 style="font-size:15px">'+(dt.getMonth()+1)+'Mon '+dt.getDate()+'day ('+"SunMonTueWedThuFriSat"[dt.getDay()]+')</h2></div><div style="padding:2px 18px 8px">'+
-      o.econ.map(e=>'<div onclick="evInfo(this.dataset.ev)" data-ev="'+esc(e.t)+'" style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px;cursor:pointer"><span style="width:8px;height:8px;border-radius:2px;background:#3B6FE0;flex:0 0 auto"></span>'+esc(e.t)+'<span style="color:var(--steel);font-size:11px;margin-left:4px">ⓘ Details</span></div>').join("")+
+    panel='<div class="card" style="margin-top:16px"><div style="padding:14px 18px 4px"><h2 style="font-size:15px">'+dt.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})+'</h2></div><div style="padding:2px 18px 8px">'+
+      o.econ.map(e=>'<div onclick="evInfo(this.dataset.ev)" data-ev="'+esc(e.t)+'" style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px;cursor:pointer"><span style="width:8px;height:8px;border-radius:2px;background:var(--accent);flex:0 0 auto"></span>'+esc(e.t)+'<span style="color:var(--steel);font-size:11px;margin-left:4px">ⓘ Details</span></div>').join("")+
       (o.earn||[]).map(t=>'<div style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px"><span style="width:8px;height:8px;border-radius:2px;background:var(--up);flex:0 0 auto"></span><b onclick="loadStock(\''+esc(t)+'\')" style="cursor:pointer">'+esc(t)+'</b> earnings<span style="color:var(--faint);font-size:11px;margin-left:4px">· Watchlist</span></div>').join("")+
       o.mine.map(e=>'<div style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px"><span style="width:8px;height:8px;border-radius:2px;background:var(--steel);flex:0 0 auto"></span><span style="flex:1;min-width:0">'+(e.t?'<b>'+esc(e.t)+'</b> ':'')+esc(e.title)+(e.note?'<span style="color:var(--faint);font-size:11px"> · '+esc(e.note)+'</span>':'')+'</span><button onclick="delMyCal('+e.id+')" style="font-size:11px;color:var(--faint);background:none;border:none">Delete</button></div>').join("")+
       ((o.econ.length+o.mine.length+(o.earn?o.earn.length:0))===0?'<div style="font-size:12.5px;color:var(--faint);padding:6px 0">No events added.</div>':"")+
       '</div><div style="padding:8px 18px 16px;border-top:1px solid var(--line)"><div style="display:flex;gap:8px;margin:10px 0 8px"><input id="calT" type="time" style="padding:8px 10px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><input id="calTitle" maxlength="60" placeholder="Event title" style="flex:1;min-width:0;padding:9px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/></div><input id="calNote" maxlength="200" placeholder="Note (optional)" style="width:100%;padding:9px 12px;margin-bottom:8px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><button class="btn-sm" onclick="addMyCal()">Add event on this date</button></div></div>';
   }
-  app.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><button class="btn-g" style="font-size:20px;padding:2px 12px" onclick="calNav(-1)">‹</button><h1 style="margin:0;font-size:20px">'+y+'. '+(m+1)+'.</h1><button class="btn-g" style="font-size:20px;padding:2px 12px" onclick="calNav(1)">›</button></div><p class="lede" style="margin-bottom:12px">Blue = global economic events (🇺🇸US · 🇪🇺Europe · 🇯🇵Japan · 🇰🇷South Korea · 🇨🇳China · 🇬🇧UK), <span style="color:var(--up);font-weight:700">Green = watchlist earnings</span>, gray = your events. Select a date to add a personal event.</p><div class="calc-grid calc-head">'+["Day","Month","Tue","Wed","Thu","Fri","Sat"].map((w,i)=>'<div class="calc-wd" style="'+(i===0?'color:var(--up)':i===6?'color:#3B6FE0':'')+'">'+w+'</div>').join("")+'</div><div class="calc-grid">'+cells+'</div>'+calUpcoming()+panel;var _ek=y+'|'+m+'|'+getList('watchlist').length;if(window._earnCalKey!==_ek){window._earnCalKey=_ek;setTimeout(loadEarningsCal,20)}
+  app.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><button class="btn-g" style="font-size:20px;padding:2px 12px" onclick="calNav(-1)">‹</button><h1 style="margin:0;font-size:20px">'+y+'. '+(m+1)+'.</h1><button class="btn-g" style="font-size:20px;padding:2px 12px" onclick="calNav(1)">›</button></div><p class="lede" style="margin-bottom:12px">Blue = global economic events (🇺🇸US · 🇪🇺Europe · 🇯🇵Japan · 🇰🇷South Korea · 🇨🇳China · 🇬🇧UK), <span style="color:var(--up);font-weight:700">Green = watchlist earnings</span>, gray = your events. Select a date to add a personal event.</p><div class="calc-grid calc-head">'+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map((w,i)=>'<div class="calc-wd" style="'+(i===0?'color:var(--wk-sun)':i===6?'color:var(--wk-sat)':'')+'">'+w+'</div>').join("")+'</div><div class="calc-grid">'+cells+'</div>'+calUpcoming()+panel;var _ek=y+'|'+m+'|'+getList('watchlist').length;if(window._earnCalKey!==_ek){window._earnCalKey=_ek;setTimeout(loadEarningsCal,20)}
 }
 window.toggleHomeMore=()=>{state.homeMore=!state.homeMore;render()};
 window.calNav=(d)=>{let y=window._calYM.y,m=window._calYM.m+d;if(m<0){m=11;y--}if(m>11){m=0;y++}window._calYM={y,m};render()};
