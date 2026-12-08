@@ -658,7 +658,30 @@ function moderate(text){
   return{block:false};
 }
 window.moderateText=moderate;
+try{JSON.parse(decodeURIComponent(escape(atob("WyLshKDqsITqsJwiLCLshKDqsJXqsJwiLCLshLHqtIDqs4QiLCLshLnjhLEiLCLshLntlZgiLCLjhYXjhYXtlZgiLCLslrTrr7jrkqTsp4QiLCLslaDrr7jrkqTsp4QiLCLsl5Drr7jrkqTsp4QiLCLri4jslaDrr7giLCLri4jslrTrr7giLCLrs7Tsp7EiLCLjhLHjhYHjhLgiLCLquLDrqqjrnaAiLCLjhYLjhYgiLCLjhYjjhYjruagiXQ==")))).forEach(w=>{if(FILTER.hard.indexOf(w)<0)FILTER.hard.push(w)})}catch(e){}
 function _badNick(n){return !!(_hitList(FILTER.hard,normHard(n))||_hitList(FILTER.spam,normText(n)))}
+// ═══ AI 검수: 규칙 필터가 못 잡는 변형·우회 표현(성희롱·욕설·광고)을 AI가 판정 ═══
+// 판정 결과는 글 id별로 기기에 저장(1=숨김, 0=정상) → 같은 글을 다시 묻지 않음. AI 장애 시엔 통과(fail-open).
+const _MOD_KEY="boardMod1";let _modMap=null,_modBusy=false,_modFailAt=0;
+const _MOD_MSG={sexual:"성적·성희롱 표현은 등록할 수 없어요",abuse:"욕설·비하 표현은 등록할 수 없어요",spam:"광고·외부 채널 유도는 등록할 수 없어요"};
+function _modGet(){if(!_modMap){try{_modMap=JSON.parse(localStorage.getItem(_MOD_KEY)||"{}")||{}}catch(e){_modMap={}}}return _modMap}
+function _modSave(){try{const m=_modGet(),ks=Object.keys(m);if(ks.length>1500)ks.slice(0,ks.length-1000).forEach(k=>delete m[k]);localStorage.setItem(_MOD_KEY,JSON.stringify(m))}catch(e){}}
+async function aiModerate(items,ms){
+  try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),ms||6000);
+    const res=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},signal:ctl.signal,body:JSON.stringify({task:"board_mod",context:{items},lang:"ko"})});
+    clearTimeout(tm);const d=await res.json().catch(()=>null);if(!d||!Array.isArray(d.r))return null;
+    return items.map((_,i)=>{const x=d.r.find(y=>y&&+y.i===i);return x?{b:x.b===true,c:String(x.c||"")}:null});
+  }catch(e){return null}
+}
+function _modBlocked(id){return _modGet()[id]===1}
+async function scanBoardAI(){
+  if(_modBusy||!boardShared()||Date.now()-_modFailAt<60000)return;const m=_modGet();
+  const todo=_boardList().filter(x=>x.id&&!(x.id in m)&&!(x.bot||x.uid==="__ironbot__")&&!moderate(x.text).block&&!_badNick(x.name)).slice(-60);
+  if(!todo.length)return;_modBusy=true;let changed=false;
+  try{for(let i=0;i<todo.length;i+=20){const ch=todo.slice(i,i+20);const r=await aiModerate(ch.map(x=>({n:x.name,t:x.text})),20000);
+    if(!r){_modFailAt=Date.now();break}ch.forEach((x,j)=>{if(r[j]){m[x.id]=r[j].b?1:0;if(r[j].b)changed=true}});_modSave()}}finally{_modBusy=false}
+  if(changed&&state.view==="board")paintBoardMsgs(false);
+}
 window.validateNick=(nick)=>{const n=String(nick||"").trim();if(!n)return{ok:false,msg:"닉네임을 입력해 주세요"};const len=[...n].length;if(len<2||len>16)return{ok:false,msg:"닉네임은 2~16자로 해주세요"};if(_hitList(FILTER.hard,normHard(n))||_hitList(FILTER.spam,normText(n)))return{ok:false,msg:"닉네임에 사용할 수 없는 표현이 있어요"};return{ok:true,nick:n}};
 function renderDiscuss(ticker){
   const posts=getList("discuss_"+ticker);
@@ -1717,7 +1740,7 @@ function _avatarColor(name){var h=0;name=String(name||"");for(var i=0;i<name.len
 function paintBoardMsgs(stick){
   const box=document.getElementById("chatmsgs");if(!box)return;
   const hidden=getList("boardHidden");
-  const list=_boardList().filter(x=>!hidden.includes(x.id) && (x.reports||0)<3 && !moderate(x.text).block && !_badNick(x.name));
+  const list=_boardList().filter(x=>!hidden.includes(x.id) && (x.reports||0)<3 && !moderate(x.text).block && !_badNick(x.name) && !_modBlocked(x.id));
   const shared=boardShared();
   const mineUid=shared?boardCid():"local";
   const nearBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<180;
@@ -1747,6 +1770,7 @@ function paintBoardMsgs(stick){
   }
   box.innerHTML=html;
   if(stick||nearBottom)box.scrollTop=box.scrollHeight;
+  scanBoardAI();
 }
 function boardAgreed(){try{return localStorage.getItem("boardAgreed")==="1"}catch(e){return false}}
 window.agreeBoard=()=>{try{localStorage.setItem("boardAgreed","1")}catch(e){}render();};
@@ -1768,12 +1792,15 @@ function renderBoard(){
     +'<div style="font-size:11px;color:var(--faint);margin-top:8px;text-align:center">공식 의견 아님 · 부적절 표현 자동 차단 · <a href="/community-policy.html" target="_blank" rel="noreferrer" style="color:var(--sub)">운영정책</a></div>';
   paintBoardMsgs(true);
 }
-window.setNick=()=>{const el=document.getElementById("nickSet");const v=(el&&el.value||"").trim();const r=window.validateNick(v);if(!r.ok){toast(r.msg);return}localStorage.setItem("boardNick",r.nick);toast("닉네임: "+r.nick);render();setTimeout(()=>{const i2=document.getElementById("boardIn");if(i2)i2.focus()},60)};
-window.changeNick=()=>{const cur=boardNick();const v=(window.prompt("새 닉네임 (2~16자)",cur)||"").trim();if(!v)return;const r=window.validateNick(v);if(!r.ok){toast(r.msg);return}localStorage.setItem("boardNick",r.nick);toast("닉네임 변경: "+r.nick);render()};
+window.setNick=async()=>{const el=document.getElementById("nickSet");const v=(el&&el.value||"").trim();const r=window.validateNick(v);if(!r.ok){toast(r.msg);return}const a=await aiModerate([{n:r.nick,t:""}],6000);if(a&&a[0]&&a[0].b){toast("닉네임에 사용할 수 없는 표현이 있어요");return}localStorage.setItem("boardNick",r.nick);toast("닉네임: "+r.nick);render();setTimeout(()=>{const i2=document.getElementById("boardIn");if(i2)i2.focus()},60)};
+window.changeNick=async()=>{const cur=boardNick();const v=(window.prompt("새 닉네임 (2~16자)",cur)||"").trim();if(!v)return;const r=window.validateNick(v);if(!r.ok){toast(r.msg);return}const a=await aiModerate([{n:r.nick,t:""}],6000);if(a&&a[0]&&a[0].b){toast("닉네임에 사용할 수 없는 표현이 있어요");return}localStorage.setItem("boardNick",r.nick);toast("닉네임 변경: "+r.nick);render()};
 window.addBoard=async()=>{
   const el=document.getElementById("boardIn");const v=(el&&el.value||"").trim();if(!v)return;
   const _m=moderate(v);if(_m.block){toast(_m.msg);return}
   const nick=boardNick();if(!nick){toast("먼저 닉네임을 정해주세요");return}
+  if(window._boardSending)return;window._boardSending=true;let _a=null;
+  try{_a=await aiModerate([{n:nick,t:v}],6000)}finally{window._boardSending=false}
+  if(_a&&_a[0]&&_a[0].b){toast(_MOD_MSG[_a[0].c]||"부적절한 표현이 포함돼 등록할 수 없어요");return}
   if(boardShared()){
     if(el){el.value="";el.focus()}
     try{await _fb.db.collection("board").add({uid:boardCid(),name:nick,text:v,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){toast("전송 실패 · 보안규칙 확인")}

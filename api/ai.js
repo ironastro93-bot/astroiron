@@ -318,7 +318,7 @@ export default async function handler(req, res) {
     if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
     const { task, context, question, premium } = body || {};
     const lang = (body && body.lang === "en") ? "en" : "ko"; // 영어판(/en/)은 lang:"en"
-    const FAST_TASK = ["translate_news","news_summary","news_sentiment","market_summary","watch_brief","news_explain","board_qa"].includes(task);
+    const FAST_TASK = ["translate_news","news_summary","news_sentiment","market_summary","watch_brief","news_explain","board_qa","board_mod"].includes(task);
     const isPremium = verifyToken(body && body.proToken) || (!process.env.PRO_SECRET && !!premium);
     const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task);
     if (!_q.ok) return res.status(429).json({ error: _q.msg, aiUnavailable: true, limited: true });
@@ -326,7 +326,8 @@ export default async function handler(req, res) {
     const depth = isPremium ? "심층적으로 (기업 개요·성장성·경쟁 환경 포함)" : "간결하게 (핵심만)";
 
     // 캐시(챗 제외) — 비싼 작업(공시 원문 fetch 등) 전에 먼저 확인
-    const ckey = task !== "chat" ? (task + "|" + lang + "|" + (isPremium ? 1 : 0) + "|" + ctxStr) : null;
+    // board_qa는 질문(question)이 본문이라 키에 넣어야 함 — 빠지면 다른 질문에도 같은 답이 반복됨
+    const ckey = task !== "chat" ? (task + "|" + lang + "|" + (isPremium ? 1 : 0) + "|" + ctxStr + (task === "board_qa" ? "|" + String(question || "").slice(0, 500) : "")) : null;
     if (ckey) { const hit = cacheGet(ckey); if (hit) return res.status(200).json(hit); }
 
     let prompt, maxTokens = isPremium ? 1400 : 800, wantJson = true;
@@ -355,6 +356,20 @@ ONLY raw JSON, 한국어: {"summary":"전체 요약","items":[{"title":"제목(�
 데이터: ${ctxStr}
 ONLY raw JSON, 한국어: {"summary":"이 뉴스의 배경·핵심 2~3문장","points":["핵심 포인트1","핵심 포인트2"],"impact":"시장·업종·관련 종목 관점의 의미 1문장(중립)"}`;
       maxTokens = 700;
+    } else if (task === "board_mod") {
+      // 토론방 AI 검수: 닉네임·메시지가 공개 게시에 부적절한지 판정 (확실한 것만 차단)
+      const items = ((context && context.items) || []).slice(0, 20).map((x, i) => ({ i, n: String(x.n || "").slice(0, 40), t: String(x.t || "").slice(0, 300) }));
+      if (!items.length) return res.status(200).json({ r: [] });
+      prompt = `당신은 한국 미국주식 커뮤니티 채팅방의 검수자입니다. 각 항목의 닉네임(n)과 메시지(t)를 보고 공개 게시해도 되는지 판정하세요.
+차단(b:true) 대상 — 명확한 경우만:
+- sexual: 성적 표현·성희롱·성관계 제안/유도, 성기·신체 성적 언급. 초성·오타·띄어쓰기·변형 표기 포함(예: 섹ㄱ, ㅅㅅ, 선간개/선강개=성관계, 보X 변형 닉네임).
+- abuse: 심한 욕설·패드립(부모 비하)·여성/남성/지역/장애 비하·특정인 모욕(예: ~년아, 어미뒤진).
+- spam: 광고·외부 채널/리딩방 유도·연락처 공개.
+허용(b:false): 일반 주식 대화와 커뮤니티 은어(가즈아, 떡상, 떡락, 존버, 물타기, 손절, 섹터, 망했다, ㅠㅠ, 짧은 인사·잡담), 가벼운 불만, 의미 없는 짧은 글.
+판단이 애매하면 허용하세요.
+항목: ${JSON.stringify(items)}
+ONLY raw JSON: {"r":[{"i":0,"b":false,"c":"ok|sexual|abuse|spam"}]}`;
+      maxTokens = 60 + items.length * 30; wantJson = true;
     } else if (task === "board_qa") {
       const qy = String((body && body.question) || "").slice(0, 500);
       prompt = `당신은 미국 주식 커뮤니티 도우미 '아이언봇'입니다. 사용자의 질문에 한국어로 친절하고 간결하게 답하세요. 미국 주식·ETF·시장·경제·투자 용어 위주로 돕고, 확실하지 않으면 모른다고 솔직히 말하세요. 특정 종목의 매수/매도 권유나 목표가 단정은 하지 말고, 판단에 필요한 일반적 근거·개념을 설명하세요. 실시간 시세·차트는 앱 상단 검색으로 확인하도록 안내하세요. 욕설·비방·정치 선동·불법·성적 내용에는 답하지 말고 정중히 거절하세요.
