@@ -455,7 +455,12 @@ async function releasePage(k, en) {
     if (diff) { addKo = diff.added.map(ko); delKo = diff.removed.map(ko); }
     pastKo = past.map((x) => ko(x.title));
   }
-  const now = Date.now(), next = cal.find((e) => cfg.cal.test(e.id) && e.at > now);
+  const now = Date.now(), mine = cal.filter((e) => cfg.cal.test(e.id)), next = mine.find((e) => e.at > now);
+  // 캐시 수명: 평소 6시간. 다음 발표 시각을 넘기지 않게 자르고, 발표 후 6시간은 짧게(반영 전 3분·반영 후 15분)
+  let ttl = 21600;
+  if (next) ttl = Math.min(ttl, Math.max(60, Math.round((next.at - now) / 1000) + 60));
+  const recent = mine.filter((e) => e.at <= now && now - e.at < 6 * 3600e3).pop();
+  if (recent) ttl = Math.min(ttl, latest && latest.datetime * 1000 >= recent.at - 12 * 3600e3 ? 900 : 180);
   const base = "https://astroiron.com", path = (en ? "/en/" : "/") + k, url = base + path;
   const relDate = latest ? fmtWhen(latest.datetime * 1000, en, false) : "";
   const title = L.title + (relDate ? (en ? " (" + relDate + ")" : " (" + relDate + " 발표)") : "") + " | ASTRO IRON";
@@ -493,7 +498,7 @@ async function releasePage(k, en) {
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: L.title, item: url }] },
   ];
   const ldS = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
-  return `<!doctype html><html lang="${en ? "en" : "ko"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return { ttl, html: `<!doctype html><html lang="${en ? "en" : "ko"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escH(title)}</title>
 <meta name="description" content="${escH(desc)}">
 <meta name="keywords" content="${escH(L.kw)}">
@@ -512,7 +517,7 @@ ${ld.map((o) => `<script type="application/ld+json">${ldS(o)}</script>`).join("\
 <p class="lead">${escH(L.lead)}</p>
 ${body}
 <div class="foot">${S.disc}</div>
-</div></body></html>`;
+</div></body></html>` };
 }
 
 async function keywordNews(q) {
@@ -725,9 +730,9 @@ export default async function handler(req, res) {
       case "release_page": {
         const k = String(req.query.k || ""), en = req.query.lang === "en";
         if (!REL_PAGES[k]) return res.status(404).send("Not found");
-        const html = await releasePage(k, en);
+        const { html, ttl } = await releasePage(k, en);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
-        res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=604800");
+        res.setHeader("Cache-Control", `public, s-maxage=${ttl}, stale-while-revalidate=${ttl < 21600 ? 60 : 604800}`);
         return res.status(200).send(html);
       }
       case "keyword_news":
