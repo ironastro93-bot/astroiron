@@ -669,7 +669,7 @@ function _modSave(){try{const m=_modGet(),ks=Object.keys(m);if(ks.length>1500)ks
 async function aiModerate(items,ms){
   try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),ms||6000);
     const res=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},signal:ctl.signal,body:JSON.stringify({task:"board_mod",context:{items},lang:"ko"})});
-    clearTimeout(tm);const d=await res.json().catch(()=>null);if(!d||!Array.isArray(d.r))return null;
+    clearTimeout(tm);const d=await res.json().catch(()=>null);if(!d||d.aiUnavailable||!Array.isArray(d.r))return null;
     return items.map((_,i)=>{const x=d.r.find(y=>y&&+y.i===i);return x?{b:x.b===true,c:String(x.c||"")}:null});
   }catch(e){return null}
 }

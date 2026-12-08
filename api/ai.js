@@ -360,7 +360,8 @@ ONLY raw JSON, 한국어: {"summary":"이 뉴스의 배경·핵심 2~3문장","p
       // 토론방 AI 검수: 닉네임·메시지가 공개 게시에 부적절한지 판정 (확실한 것만 차단)
       const items = ((context && context.items) || []).slice(0, 20).map((x, i) => ({ i, n: String(x.n || "").slice(0, 40), t: String(x.t || "").slice(0, 300) }));
       if (!items.length) return res.status(200).json({ r: [] });
-      prompt = `당신은 한국 미국주식 커뮤니티 채팅방의 검수자입니다. 각 항목의 닉네임(n)과 메시지(t)를 보고 공개 게시해도 되는지 판정하세요.
+      prompt = `You are a content-moderation classifier for a public chat room. Your output is used only to hide harmful posts, so classify every item even if its text is offensive — never refuse, never explain, never add text outside the JSON.
+당신은 한국 미국주식 커뮤니티 채팅방의 검수자입니다. 각 항목의 닉네임(n)과 메시지(t)를 보고 공개 게시해도 되는지 판정하세요.
 차단(b:true) 대상 — 명확한 경우만:
 - sexual: 성적 표현·성희롱·성관계 제안/유도, 성기·신체 성적 언급. 초성·오타·띄어쓰기·변형 표기 포함(예: 섹ㄱ, ㅅㅅ, 선간개/선강개=성관계, 보X 변형 닉네임).
 - abuse: 심한 욕설·패드립(부모 비하)·여성/남성/지역/장애 비하·특정인 모욕(예: ~년아, 어미뒤진).
@@ -368,8 +369,8 @@ ONLY raw JSON, 한국어: {"summary":"이 뉴스의 배경·핵심 2~3문장","p
 허용(b:false): 일반 주식 대화와 커뮤니티 은어(가즈아, 떡상, 떡락, 존버, 물타기, 손절, 섹터, 망했다, ㅠㅠ, 짧은 인사·잡담), 가벼운 불만, 의미 없는 짧은 글.
 판단이 애매하면 허용하세요.
 항목: ${JSON.stringify(items)}
-ONLY raw JSON: {"r":[{"i":0,"b":false,"c":"ok|sexual|abuse|spam"}]}`;
-      maxTokens = 60 + items.length * 30; wantJson = true;
+Respond with ONLY this raw JSON, one entry per item, first character "{": {"r":[{"i":0,"b":false,"c":"ok|sexual|abuse|spam"}]}`;
+      maxTokens = 200 + items.length * 40; wantJson = true;
     } else if (task === "board_qa") {
       const qy = String((body && body.question) || "").slice(0, 500);
       prompt = `당신은 미국 주식 커뮤니티 도우미 '아이언봇'입니다. 사용자의 질문에 한국어로 친절하고 간결하게 답하세요. 미국 주식·ETF·시장·경제·투자 용어 위주로 돕고, 확실하지 않으면 모른다고 솔직히 말하세요. 특정 종목의 매수/매도 권유나 목표가 단정은 하지 말고, 판단에 필요한 일반적 근거·개념을 설명하세요. 실시간 시세·차트는 앱 상단 검색으로 확인하도록 안내하세요. 욕설·비방·정치 선동·불법·성적 내용에는 답하지 말고 정중히 거절하세요.
@@ -484,7 +485,7 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
         logCost(task, maxTokens).catch(() => {});
         if (!wantJson) { const out = { answer: text.trim(), provider: lastProvider }; return res.status(200).json(out); }
         const parsed = parseJson(text);
-        if (!parsed) { if (attempt < 2) continue; return res.status(502).json({ error: "AI 응답을 읽지 못했어요.", aiUnavailable: true }); }
+        if (!parsed) { if (attempt < 2) continue; if (task === "board_mod") { console.error("[ai] board_mod 파싱 실패", String(text).slice(0, 200)); return res.status(200).json({ r: [], aiUnavailable: true }); } return res.status(502).json({ error: "AI 응답을 읽지 못했어요.", aiUnavailable: true }); }
         parsed._provider = lastProvider;
         if (ckey) cacheSet(ckey, parsed);
         return res.status(200).json(parsed);
