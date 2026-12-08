@@ -870,6 +870,7 @@ html[data-size="xl"] #app{zoom:1.17}
 .of-diff li.del::before{content:"−";color:#DC2626}
 .of-paras .of-orig,.of-diff .of-orig{font-size:11.5px}
 .of-dnote{margin:0;font-size:11.5px;color:var(--faint);line-height:1.5}
+.of-page{display:block;margin:2px 0 10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;text-decoration:none}
 /* v3 · release schedule strip + alert banner */
 .rel-strip{margin:0 0 var(--s4);padding:var(--s4) var(--s5);border-radius:var(--r-lg);border:1px solid var(--line);background:var(--card);box-shadow:var(--sh-1)}
 .rel-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}

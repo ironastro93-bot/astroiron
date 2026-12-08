@@ -535,6 +535,8 @@
         h += '<div class="of-dh">' + T("직전 성명 대비 바뀐 문장", "Changed vs. previous statement") + ' <a href="' + e(d.diff.prevUrl) + '" target="_blank" rel="noopener noreferrer">' + T("직전 성명", "Previous") + ' ↗</a></div><ul class="of-diff">' +
           lines(d.diff.added, d.koAdded || [], "add") + lines(d.diff.removed, d.koRemoved || [], "del") + '</ul>';
       }
+      var t = it.title || "", pg = /FOMC statement/i.test(t) ? "fomc" : it.kind === "bls" && /\bCPI\b|Consumer Price/i.test(t) ? "cpi" : it.kind === "bls" && /payroll|Employment Situation|jobless|unemployment/i.test(t) ? "jobs" : "";
+      if (pg) h += '<a class="of-page" href="' + (EN ? "/en/" : "/") + pg + '" onclick="axTrack&&axTrack(\'official_page\',{page:\'' + pg + '\'})">📤 ' + T("최신 발표 페이지에서 공유·이미지 카드", "Share / image card on the latest-release page") + ' →</a>';
       return h + '<p class="of-dnote">' + T("요약이 아닌 원문 발췌이며, 번역은 기계 번역입니다. 표·수치 전체는 원문에서 확인하세요.", "Verbatim excerpts, not a summary. See the source for full tables.") + '</p></div>';
     }
     function paintDetail(url) {
