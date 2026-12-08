@@ -26,6 +26,7 @@
   function escKey(e) { if (e.key === "Escape") closeSheet(); }
   function closeSheet() { var o = document.getElementById("axSheet"); if (o) o.remove(); document.removeEventListener("keydown", escKey); }
   window.axClose = closeSheet;
+  window.axSheet = sheet;
 
   // ───────────────────────── Firebase helpers ─────────────────────────
   async function ensureFb() {

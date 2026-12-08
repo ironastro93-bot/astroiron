@@ -35,6 +35,17 @@ service cloud.firestore {
       allow delete: if true;
     }
 
+    // ── 사용자 의견(feedback): 누구나 작성만 가능, 읽기는 콘솔에서만 ──
+    match /feedback/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['rating','uses','text','email','screen','lang','ua','uid','createdAt'])
+                    && request.resource.data.rating is int && request.resource.data.rating >= 0 && request.resource.data.rating <= 5
+                    && request.resource.data.uses is list && request.resource.data.uses.size() <= 10
+                    && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+                    && request.resource.data.email is string && request.resource.data.email.size() <= 120
+                    && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
     // 그 외 경로는 기본 거부(명시 안 함 = deny)
   }
 }
