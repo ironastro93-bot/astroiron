@@ -448,4 +448,103 @@
       if (window._earnCalKey !== ek && typeof loadEarningsCal === "function") { window._earnCalKey = ek; setTimeout(loadEarningsCal, 20); }
     };
   })();
+
+  // ═══ v3 · Official releases (Fed · BEA · BLS — public domain) + licensed translation ═══
+  (function () {
+    // translation: Azure Translator (/api/translate) when configured, otherwise the existing AI path
+    var _tr = window.translateTitles, _az = null;
+    function azureOn() {
+      if (_az !== null) return Promise.resolve(_az);
+      return fetch("/api/translate?config=1").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+        .then(function (j) { _az = !!(j && j.azure); return _az; });
+    }
+    async function viaAzure(list) {
+      var changed = false;
+      for (var i = 0; i < list.length; i += 20) {
+        var part = list.slice(i, i + 20);
+        try {
+          var r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titles: part.map(function (x) { return x.title; }) }) });
+          var j = await r.json();
+          (j.items || []).forEach(function (t, k) { if (t) { part[k]._ko = t; changed = true; } });
+        } catch (x) {}
+      }
+      return changed;
+    }
+    if (typeof _tr === "function") window.translateTitles = async function (items) {
+      var list = (items || []).filter(function (x) { return x && x.title && !x._ko; });
+      if (!list.length) return false;
+      if (await azureOn()) { var ok = await viaAzure(list); if (ok) return true; }
+      if (list.length <= 12) return _tr(list);
+      var any = false;
+      for (var i = 0; i < list.length; i += 12) { try { if (await _tr(list.slice(i, i + 12))) any = true; } catch (x) {} }
+      return any;
+    };
+
+    var SRC = { fed: T("연준", "Fed"), fed_speech: T("연준 연설", "Fed speech"), bea: T("美 경제분석국", "BEA"), bls: T("美 노동통계국", "BLS") };
+    var off = null, offBusy = false;
+    function dLabel(ts) { if (!ts) return ""; var d = new Date(ts * 1000); return EN ? d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : (d.getMonth() + 1) + "월 " + d.getDate() + "일"; }
+    async function loadOfficial() {
+      if (offBusy) return; offBusy = true;
+      try {
+        var d = await finApi("official_news");
+        off = (d && d.news) || [];
+        if (state.newsKo && !EN && off.length) {
+          await window.translateTitles(off);
+          var sums = off.filter(function (x) { return x.summary; }).map(function (x) { return { title: x.summary, ref: x }; });
+          if (sums.length && (await azureOn())) { await viaAzure(sums); sums.forEach(function (s) { if (s._ko) s.ref._koSum = s._ko; }); }
+        }
+      } catch (x) { off = []; }
+      offBusy = false;
+      if (state.view === "news" && state.newsOfficial) window.renderNews();
+    }
+    function card(it) {
+      var ko = state.newsKo && !EN && it._ko;
+      return '<a class="of-card" href="' + e(it.url) + '" target="_blank" rel="noopener noreferrer" onclick="axTrack&&axTrack(\'official_open\',{kind:\'' + e(it.kind) + '\'})">' +
+        '<div class="of-top"><span class="of-src ' + e(it.kind) + '">' + e(SRC[it.kind] || it.source) + '</span><span class="of-date">' + e(dLabel(it.datetime)) + '</span><span class="of-go">' + T("원문", "Source") + ' ↗</span></div>' +
+        '<b>' + e(ko || it.title) + '</b>' + (ko ? '<small class="of-orig">' + e(it.title) + '</small>' : "") +
+        (it.summary ? '<p>' + e((state.newsKo && !EN && it._koSum) || it.summary) + '</p>' : "") + '</a>';
+    }
+    function renderOfficial() {
+      var body;
+      if (off === null) { body = Array(5).fill('<div class="skel" style="height:96px;border-radius:16px;margin-bottom:10px"></div>').join(""); setTimeout(loadOfficial, 0); }
+      else if (!off.length) body = '<div class="empty">' + T("공식 발표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", "Couldn't load official releases. Please try again shortly.") + '</div>';
+      else body = off.map(card).join("");
+      document.getElementById("app").innerHTML =
+        '<div class="of-head"><div><div class="cv-kick">' + T("공식 발표", "Official releases") + '</div><h1>' + T("미국 정부·연준 발표", "U.S. government & Fed releases") + '</h1>' +
+        '<p>' + T("연준·경제분석국(BEA)·노동통계국(BLS)이 직접 낸 발표를 한국어로 빠르게. 제목을 누르면 원문으로 이동해요.", "Straight from the Federal Reserve, BEA and BLS. Tap a headline for the original release.") + '</p></div>' +
+        '<div class="of-act"><button class="chip" onclick="setNewsOfficial(false)">‹ ' + T("뉴스", "News") + '</button>' + (EN ? "" : '<button class="chip ' + (state.newsKo ? "on" : "") + '" onclick="toggleNewsKo()">' + (state.newsKo ? "🇰🇷 한국어 ✓" : "🇬🇧 원문") + '</button>') + '</div></div>' +
+        '<div class="of-list">' + body + '</div>' +
+        '<p class="of-note">' + T("번역은 기계 번역이며 원문이 우선합니다. 자료: Federal Reserve Board, U.S. Bureau of Economic Analysis, U.S. Bureau of Labor Statistics (미국 공공 자료).", "Sources: Federal Reserve Board, U.S. Bureau of Economic Analysis, U.S. Bureau of Labor Statistics (public domain).") + '</p>';
+    }
+    window.setNewsOfficial = function (on) {
+      state.newsOfficial = !!on;
+      if (on) { state.newsWatch = false; state.newsCountry = ""; try { axTrack && axTrack("news_official_tab", {}); } catch (x) {} }
+      window.renderNews();
+      if (!on && typeof loadNews === "function" && !window._news) loadNews(true);
+    };
+    var _rn = window.renderNews;
+    if (typeof _rn === "function") window.renderNews = function () {
+      if (state.newsOfficial) return renderOfficial();
+      var r = _rn.apply(this, arguments);
+      try {
+        var w = document.querySelector('#app button[onclick^="setNewsWatch"]');
+        if (w && !document.getElementById("ofChip")) {
+          var b = document.createElement("button");
+          b.id = "ofChip"; b.className = "chip of-chip"; b.style.whiteSpace = "nowrap";
+          b.textContent = T("🏛 공식 발표", "🏛 Official");
+          b.onclick = function () { window.setNewsOfficial(true); };
+          w.parentNode.insertBefore(b, w);
+        }
+      } catch (x) {}
+      return r;
+    };
+    ["setNewsWatch", "setNewsCountry"].forEach(function (n) {
+      var f = window[n]; if (typeof f === "function") window[n] = function () { state.newsOfficial = false; return f.apply(this, arguments); };
+    });
+    var _ko = window.setNewsKo;
+    if (typeof _ko === "function") window.setNewsKo = function (on) {
+      if (state.view === "news" && state.newsOfficial) { state.newsKo = !!on; try { localStorage.setItem("newsKo", on ? "1" : "0"); } catch (x) {} renderOfficial(); if (on) loadOfficial(); return; }
+      return _ko.apply(this, arguments);
+    };
+  })();
 })();

@@ -1,8 +1,9 @@
-// ASTRO IRON — 무료 번역 서버 (뉴스 제목 영→한)
-// 원칙: LLM(Anthropic/NVIDIA) 없이, 무료·무키 번역 서비스만 사용한다.
-//  1순위: Google 무료 엔드포인트(translate_a/single, 무키) — 한국어 품질 좋음
-//  2순위: MyMemory 무료 티어(무키) — 폴백
-// 키 불필요. 실패 시 빈 문자열 반환 → 프론트는 원문(영어) 유지.
+// ASTRO IRON — 번역 서버 (뉴스 제목 영→한)
+//  공식: Microsoft Azure AI Translator (F0 무료 플랜: 월 200만 자, 초과 시 과금 없이 403으로 멈춤)
+//    Vercel 환경변수: AZURE_TRANSLATOR_KEY, AZURE_TRANSLATOR_REGION (예: koreacentral)
+//    키가 설정되면 Azure만 사용한다(비공식 엔드포인트는 쓰지 않음).
+//  임시(키 미설정 시에만): Google 비공식 엔드포인트 → MyMemory. 상업 이용 근거가 없으므로 키 설정 후 자동 중단.
+// 실패 시 빈 문자열 반환 → 프론트는 원문(영어) 유지.
 
 const TIMEOUT = 7000;
 const UA = { "User-Agent": "Mozilla/5.0 ASTRO IRON" };
@@ -37,11 +38,41 @@ async function myMemory(text) {
   } catch { return ""; } finally { t.done(); }
 }
 
-async function translateOne(text) {
-  const s = String(text || "").slice(0, 500).trim();
-  if (!s) return "";
-  return (await gtx(s)) || (await myMemory(s)) || "";
+const AZ_KEY = process.env.AZURE_TRANSLATOR_KEY || "";
+const AZ_REGION = process.env.AZURE_TRANSLATOR_REGION || "";
+// per-instance cache to save the free quota (same headlines are requested by many visitors)
+const cache = new Map();
+function cGet(k) { return cache.get(k) || ""; }
+function cSet(k, v) { if (!v) return; if (cache.size > 3000) cache.delete(cache.keys().next().value); cache.set(k, v); }
+
+async function azureBatch(texts) {
+  const t = withTimeout();
+  try {
+    const h = { "Ocp-Apim-Subscription-Key": AZ_KEY, "Content-Type": "application/json" };
+    if (AZ_REGION) h["Ocp-Apim-Subscription-Region"] = AZ_REGION;
+    const r = await fetch("https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=ko", {
+      method: "POST", headers: h, signal: t.signal, body: JSON.stringify(texts.map((x) => ({ Text: x }))),
+    });
+    if (!r.ok) return texts.map(() => "");
+    const j = await r.json();
+    return texts.map((_, i) => { const o = j && j[i] && j[i].translations && j[i].translations[0]; return o && o.text ? String(o.text).trim() : ""; });
+  } catch { return texts.map(() => ""); } finally { t.done(); }
 }
+
+async function translateMany(list) {
+  const src = list.map((x) => String(x || "").slice(0, 500).trim());
+  const out = src.map((s) => (s ? cGet(s) : ""));
+  const need = [...new Set(src.filter((s, i) => s && !out[i]))];
+  if (need.length) {
+    let got;
+    if (AZ_KEY) got = await azureBatch(need);
+    else got = await Promise.all(need.map(async (s) => (await gtx(s)) || (await myMemory(s)) || ""));
+    need.forEach((s, i) => cSet(s, got[i]));
+    src.forEach((s, i) => { if (s && !out[i]) out[i] = cGet(s); });
+  }
+  return out;
+}
+async function translateOne(text) { return (await translateMany([text]))[0]; }
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -51,9 +82,13 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(204).end();
 
   try {
+    if (req.query && req.query.config) {
+      res.setHeader("Cache-Control", "public, s-maxage=300");
+      return res.status(200).json({ azure: !!AZ_KEY });
+    }
     if (req.query && req.query.health) {
       const sample = await translateOne("Market rallies on Fed decision");
-      return res.status(200).json({ ok: true, provider: "gtx+mymemory", sample });
+      return res.status(200).json({ ok: true, provider: AZ_KEY ? "azure" : "legacy(gtx+mymemory)", sample });
     }
 
     let titles = [];
@@ -67,7 +102,7 @@ export default async function handler(req, res) {
     }
 
     titles = titles.slice(0, 20).map((x) => String(x || ""));
-    const items = await Promise.all(titles.map((t) => translateOne(t)));
+    const items = await translateMany(titles);
     return res.status(200).json({ items });
   } catch (e) {
     // 절대 죽지 않게 — 실패해도 200 + 빈 배열

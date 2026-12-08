@@ -177,6 +177,49 @@ function newsSentiment(t) {
 function isClickbait(t) { return !t || t.length < 24 || /you won'?t believe|shocking|this one|click here|top \d+ stocks to buy now/i.test(t); }
 
 // ── 키워드 뉴스 (비상장 기업 등): Finnhub 일반뉴스 필터 → Yahoo 폴백 ──
+// ── 공식 발표 (미국 정부·연준 — 공공 저작물, 출처 표기) ─────────────
+// Federal Reserve Board: "information on Board's website is in the public domain" (federalreserve.gov/disclaimer.htm)
+// BEA · BLS: 미국 연방정부 저작물(17 U.S.C. §105). 원문 링크와 출처를 항상 함께 표시한다.
+const OFFICIAL_FEEDS = [
+  { url: "https://www.federalreserve.gov/feeds/press_all.xml", source: "Federal Reserve", kind: "fed" },
+  { url: "https://www.federalreserve.gov/feeds/speeches.xml", source: "Federal Reserve", kind: "fed_speech" },
+  { url: "https://apps.bea.gov/rss/rss.xml", source: "BEA", kind: "bea" },
+  { url: "https://www.bls.gov/feed/empsit.rss", source: "BLS", kind: "bls" },
+  { url: "https://www.bls.gov/feed/cpi.rss", source: "BLS", kind: "bls" },
+];
+const OFFICIAL_UA = { "User-Agent": "Mozilla/5.0 (compatible; ASTROIRON/1.0; +https://astroiron.com)" };
+function parseFeed(xml, f) {
+  const out = [];
+  const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>|<entry[\s>][\s\S]*?<\/entry>/g) || [];
+  for (const b of blocks) {
+    const ent = (x) => x.replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d)).replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+      .replace(/&reg;/g, "®").replace(/&trade;/g, "™").replace(/&copy;/g, "©").replace(/&mdash;/g, "—").replace(/&ndash;/g, "–").replace(/&rsquo;|&lsquo;/g, "'").replace(/&rdquo;|&ldquo;/g, '"').replace(/&hellip;/g, "…").replace(/&amp;/g, "&");
+    const tag = (n) => { const m = b.match(new RegExp("<" + n + "[^>]*>([\\s\\S]*?)<\\/" + n + ">")); return m ? ent(decodeEnt(m[1])) : ""; };
+    let link = tag("link"); if (!link) { const m = b.match(/<link[^>]*href="([^"]+)"/); link = m ? m[1] : ""; }
+    const title = tag("title").replace(/\s+/g, " ").trim();
+    const when = Date.parse(tag("pubDate") || tag("updated") || tag("published") || tag("dc:date"));
+    if (!title || !/^https:\/\//.test(link)) continue;
+    const sum = tag("description").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    out.push({ title, url: link, source: f.source, kind: f.kind, datetime: when ? Math.floor(when / 1000) : 0, summary: sum && sum !== title ? sum.slice(0, 280) : "" });
+  }
+  return out;
+}
+let _offCache = null, _offTs = 0;
+async function officialNews() {
+  if (_offCache && Date.now() - _offTs < 10 * 60 * 1000) return _offCache;
+  const lists = await Promise.all(OFFICIAL_FEEDS.map(async (f) => {
+    const t = withTimeout();
+    try { const r = await fetch(f.url, { signal: t.signal, headers: OFFICIAL_UA }); if (!r.ok) return []; return parseFeed(await r.text(), f); }
+    catch { return []; } finally { t.done(); }
+  }));
+  const seen = new Set(), items = [];
+  for (const it of [].concat(...lists)) { if (seen.has(it.url)) continue; seen.add(it.url); items.push(it); }
+  items.sort((a, b) => b.datetime - a.datetime);
+  const out = items.slice(0, 40);
+  if (out.length) { _offCache = out; _offTs = Date.now(); }
+  return out;
+}
+
 async function keywordNews(q) {
   const kw = (q || "").toLowerCase();
   const terms = kw.includes("spacex")
@@ -370,6 +413,9 @@ export default async function handler(req, res) {
         return res.status(200).json({ candles: await getCandles(sym, resolution) });
       case "sparkline":
         return res.status(200).json({ spark: (await getCandles(sym, "1M")).map((x) => x.c).slice(-20) });
+      case "official_news":
+        res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=1800");
+        return res.status(200).json({ news: await officialNews(), license: "Public domain (U.S. Government / Federal Reserve Board). Source links included." });
       case "keyword_news":
         return res.status(200).json({ news: await keywordNews(query || "SpaceX") });
       case "worldnews":
