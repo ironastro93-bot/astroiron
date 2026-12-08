@@ -187,6 +187,8 @@ const OFFICIAL_FEEDS = [
   { url: "https://apps.bea.gov/rss/rss.xml", source: "BEA", kind: "bea" },
   { url: "https://www.bls.gov/feed/empsit.rss", source: "BLS", kind: "bls" },
   { url: "https://www.bls.gov/feed/cpi.rss", source: "BLS", kind: "bls" },
+  { url: "https://www.bls.gov/feed/ppi.rss", source: "BLS", kind: "bls" },
+  { url: "https://www.bls.gov/feed/jolts.rss", source: "BLS", kind: "bls" },
 ];
 const OFFICIAL_UA = { "User-Agent": "Mozilla/5.0 (compatible; ASTROIRON/1.0; +https://astroiron.com)" };
 function parseFeed(xml, f) {
@@ -223,6 +225,86 @@ async function officialNews() {
   const out = items.slice(0, 40);
   if (out.length) { _offCache = out; _offTs = Date.now(); }
   return out;
+}
+
+// ── 주요 발표 일정 (BLS·BEA 공식 ICS + 연준 FOMC 일정 페이지) ──
+// 발표 시각은 미 동부시간 기준 → UTC ms로 변환해 내려주고, 화면에서 사용자 시간대로 표시한다.
+function etToMs(y, mo, d, h, mi) {
+  let guess = Date.UTC(y, mo - 1, d, h + 5, mi);
+  for (let k = 0; k < 2; k++) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+    const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+    guess += Date.UTC(y, mo - 1, d, h, mi) - shown;
+  }
+  return guess;
+}
+const REL_RULES = [
+  { src: "bls", re: /^Employment Situation$/i, id: "jobs", t: "🇺🇸 고용보고서 (비농업·실업률)", c: "고용", match: "Employment Situation|payroll" },
+  { src: "bls", re: /^Consumer Price Index$/i, id: "cpi", t: "🇺🇸 CPI 소비자물가", c: "물가", match: "\\bCPI\\b|Consumer Price" },
+  { src: "bls", re: /^Producer Price Index$/i, id: "ppi", t: "🇺🇸 PPI 생산자물가", c: "물가", match: "\\bPPI\\b|Producer Price" },
+  { src: "bls", re: /^Job Openings and Labor Turnover Survey$/i, id: "jolts", t: "🇺🇸 JOLTS 구인건수", c: "고용", match: "Job Openings|JOLTS" },
+  { src: "bea", re: /^Personal Income and Outlays/i, id: "pce", t: "🇺🇸 PCE 물가·개인소득지출", c: "물가", match: "Personal Income and Outlays" },
+  { src: "bea", re: /^GDP\b/i, id: "gdp", t: "🇺🇸 GDP 성장률", c: "성장", match: "^GDP" },
+];
+function parseIcs(txt, src) {
+  const out = [];
+  const s = txt.replace(/\r?\n[ \t]/g, "");
+  for (const ev of s.split("BEGIN:VEVENT").slice(1)) {
+    const sum = ((ev.match(/\nSUMMARY[^:]*:(.*)/) || [])[1] || "").replace(/\\,/g, ",").trim();
+    const dm = ev.match(/\nDTSTART([^:]*):(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})\d{0,2}(Z?)/);
+    if (!sum || !dm) continue;
+    const rule = REL_RULES.find((r) => r.src === src && r.re.test(sum));
+    if (!rule) continue;
+    const [, , y, mo, d, h, mi, z] = dm;
+    const at = z ? Date.UTC(+y, +mo - 1, +d, +h, +mi) : etToMs(+y, +mo, +d, +h, +mi);
+    let t = rule.t;
+    if (rule.id === "gdp") t += /Advance/i.test(sum) ? " (속보치)" : /Second/i.test(sum) ? " (잠정치)" : /Third/i.test(sum) ? " (확정치)" : "";
+    out.push({ id: src + "-" + rule.id + "-" + y + mo + d, at, t, c: rule.c, note: sum, src, match: rule.match });
+  }
+  return out;
+}
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+function parseFomcCalendar(html) {
+  const out = [];
+  const parts = html.split(/(\d{4}) FOMC Meetings/).slice(1);
+  for (let i = 0; i < parts.length; i += 2) {
+    const year = +parts[i], seg = parts[i + 1].split(/\d{4} FOMC Meetings/)[0];
+    const re = /fomc-meeting__month[^>]*>\s*<strong>([^<]+)<\/strong>[\s\S]*?fomc-meeting__date[^>]*>([^<]+)</g;
+    let m;
+    while ((m = re.exec(seg))) {
+      const mon = m[1].trim().toLowerCase(), dt = m[2].trim();
+      if (/notation|unscheduled|cancel/i.test(dt)) continue;
+      const days = dt.match(/\d+/g); if (!days) continue;
+      const months = mon.split("/").map((x) => MONTHS.indexOf(x.trim())).filter((x) => x >= 0);
+      if (!months.length) continue;
+      const endDay = +days[days.length - 1], startDay = +days[0];
+      const mi = months.length > 1 && endDay < startDay ? months[1] : months[0];
+      const yy = mi < months[0] ? year + 1 : year;
+      const at = etToMs(yy, mi + 1, endDay, 14, 0);
+      const sep = /\*/.test(dt);
+      out.push({ id: "fomc-" + yy + String(mi + 1).padStart(2, "0") + String(endDay).padStart(2, "0"), at, t: "🇺🇸 FOMC 기준금리 결정", c: "통화정책",
+        note: sep ? "성명 + 경제전망(SEP)·점도표" : "성명 발표 후 의장 기자회견", src: "fed", match: "FOMC statement" });
+    }
+  }
+  return out;
+}
+let _relCache = null, _relTs = 0;
+async function releaseCalendar() {
+  if (_relCache && Date.now() - _relTs < 6 * 60 * 60 * 1000) return _relCache;
+  const get = async (u) => { const t = withTimeout(); try { const r = await fetch(u, { signal: t.signal, headers: OFFICIAL_UA }); return r.ok ? await r.text() : ""; } catch { return ""; } finally { t.done(); } };
+  const [bls, bea, fomc] = await Promise.all([
+    get("https://www.bls.gov/schedule/news_release/bls.ics"),
+    get("https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics"),
+    get("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"),
+  ]);
+  const from = Date.now() - 3 * 86400000, to = Date.now() + 150 * 86400000;
+  const seen = new Set();
+  const all = [].concat(parseIcs(bls, "bls"), parseIcs(bea, "bea"), parseFomcCalendar(fomc))
+    .filter((e) => e.at >= from && e.at <= to && !seen.has(e.id) && seen.add(e.id))
+    .sort((a, b) => a.at - b.at);
+  if (all.length) { _relCache = all; _relTs = Date.now(); }
+  return all;
 }
 
 // ── 공식 발표 원문 → 핵심 문단 추출 (+ FOMC 성명은 직전 성명과 문장 단위 비교) ──
@@ -491,6 +573,9 @@ export default async function handler(req, res) {
       case "official_news":
         res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=1800");
         return res.status(200).json({ news: await officialNews(), license: "Public domain (U.S. Government / Federal Reserve Board). Source links included." });
+      case "release_cal":
+        res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
+        return res.status(200).json({ events: await releaseCalendar(), source: "BLS · BEA release schedules, Federal Reserve FOMC calendar" });
       case "official_detail": {
         const u = String(req.query.url || "");
         if (!OFFICIAL_HOST.test(u)) return res.status(400).json({ error: "허용되지 않은 주소" });

@@ -496,7 +496,24 @@
       } catch (x) { off = []; }
       offBusy = false;
       if (state.view === "news" && state.newsOfficial) window.renderNews();
+      openPending();
     }
+    function openPending() {
+      var p = window._ofPending; if (!p || !off || !off.length) return;
+      window._ofPending = null;
+      var it = p.url ? off.find(function (x) { return x.url === p.url; }) : null;
+      if (!it && p.match) { var re = new RegExp(p.match, "i"); it = off.find(function (x) { return re.test(x.title) && (!p.after || x.datetime * 1000 >= p.after); }); }
+      if (!it) return;
+      if (!detOpen[it.url]) window.ofToggle(it.url);
+      setTimeout(function () { var el = document.querySelector('.of-card[data-u="' + CSS.escape(it.url) + '"]'); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+    }
+    // 다른 화면(알림·캘린더)에서 특정 발표의 핵심 보기를 바로 연다
+    window.openOfficial = function (p) {
+      window._ofPending = p || null;
+      if (state.view !== "news" && typeof switchView === "function") switchView("news");
+      if (!state.newsOfficial) window.setNewsOfficial(true); else window.renderNews();
+      if (off === null) { if (!offBusy) loadOfficial(); } else { off = null; loadOfficial(); }
+    };
     // ── 핵심 문단 펼치기: 원문 문장을 그대로 뽑아(요약·왜곡 없음) 번역, FOMC 성명은 직전 성명과 비교 ──
     var det = {}, detOpen = {};
     var isFomc = function (it) { return /FOMC statement/i.test(it.title || ""); };
@@ -553,6 +570,16 @@
         '<button type="button" class="of-more" onclick="ofToggle(this.closest(\'.of-card\').dataset.u)">' + (detOpen[it.url] ? T("접기 ▴", "Hide ▴") : (fomc ? T("핵심·변화 보기 ▾", "Key points & changes ▾") : T("핵심 보기 ▾", "Key points ▾"))) + '</button>' +
         '<div class="of-slot">' + (detOpen[it.url] ? detailHtml(it) : "") + '</div></div>';
     }
+    function nextStrip() {
+      var nx = window._relNext ? window._relNext() : [];
+      var on = window._relOn && window._relOn();
+      var dd = function (ms) { var a = new Date(ms); a.setHours(0, 0, 0, 0); var b = new Date(); b.setHours(0, 0, 0, 0); var n = Math.round((a - b) / 864e5); return n === 0 ? T("오늘", "Today") : n === 1 ? T("내일", "Tomorrow") : (a.getMonth() + 1) + "/" + a.getDate(); };
+      return '<div class="rel-strip"><div class="rel-hd"><b>' + T("다가오는 주요 발표", "Upcoming releases") + '</b>' +
+        '<button type="button" class="chip' + (on ? " on" : "") + '" onclick="toggleRelAlert()">' + (on ? T("🔔 발표 알림 켜짐", "🔔 Alerts on") : T("🔕 발표 알림 켜기", "🔕 Turn on alerts")) + '</button></div>' +
+        (nx.length ? '<div class="rel-row">' + nx.map(function (x) { return '<div class="rel-it"><span class="rel-when">' + e(dd(x.at)) + ' · ' + e(window._relHm(x.at)) + '</span><b>' + e(window._relTitle(x).replace(/^🇺🇸\s*/, "")) + '</b></div>'; }).join("") + '</div>'
+          : '<div class="rel-empty">' + T("일정을 불러오는 중이에요…", "Loading schedule…") + '</div>') +
+        '<small>' + T("사이트를 열어두면 발표 15분 전 알림, 발표 직후 핵심 보기 알림을 보내요. 일정: BLS·BEA·연준 공식 발표 일정.", "Keep the site open: alert 15 min before and a key-points alert right after. Schedule: official BLS, BEA, Fed calendars.") + '</small></div>';
+    }
     function renderOfficial() {
       var body;
       if (off === null) { body = Array(5).fill('<div class="skel" style="height:96px;border-radius:16px;margin-bottom:10px"></div>').join(""); setTimeout(loadOfficial, 0); }
@@ -562,6 +589,7 @@
         '<div class="of-head"><div><div class="cv-kick">' + T("공식 발표", "Official releases") + '</div><h1>' + T("미국 정부·연준 발표", "U.S. government & Fed releases") + '</h1>' +
         '<p>' + T("연준·경제분석국(BEA)·노동통계국(BLS)이 직접 낸 발표를 한국어로 빠르게. 제목을 누르면 원문으로 이동해요.", "Straight from the Federal Reserve, BEA and BLS. Tap a headline for the original release.") + '</p></div>' +
         '<div class="of-act"><button class="chip" onclick="setNewsOfficial(false)">‹ ' + T("뉴스", "News") + '</button>' + (EN ? "" : '<button class="chip ' + (state.newsKo ? "on" : "") + '" onclick="toggleNewsKo()">' + (state.newsKo ? "🇰🇷 한국어 ✓" : "🇬🇧 원문") + '</button>') + '</div></div>' +
+        nextStrip() +
         '<div class="of-list">' + body + '</div>' +
         '<p class="of-note">' + T("번역은 기계 번역이며 원문이 우선합니다. 자료: Federal Reserve Board, U.S. Bureau of Economic Analysis, U.S. Bureau of Labor Statistics (미국 공공 자료).", "Sources: Federal Reserve Board, U.S. Bureau of Economic Analysis, U.S. Bureau of Labor Statistics (public domain).") + '</p>';
     }
@@ -595,5 +623,112 @@
       if (state.view === "news" && state.newsOfficial) { state.newsKo = !!on; try { localStorage.setItem("newsKo", on ? "1" : "0"); } catch (x) {} renderOfficial(); if (on) loadOfficial(); return; }
       return _ko.apply(this, arguments);
     };
+
+    // ═══ 주요 발표 일정(공식 BLS·BEA·FOMC) → 캘린더 반영 + 발표 알림 ═══
+    var REL = [], EN_T = { jobs: "🇺🇸 Jobs Report (NFP)", cpi: "🇺🇸 CPI", ppi: "🇺🇸 PPI", jolts: "🇺🇸 JOLTS Job Openings", pce: "🇺🇸 PCE / Personal Income", gdp: "🇺🇸 GDP", fomc: "🇺🇸 FOMC Rate Decision" };
+    function pad(n) { return String(n).padStart(2, "0"); }
+    function ymd(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+    function hm(ms) {
+      var d = new Date(ms);
+      if (EN) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+      var h = d.getHours(); return (h < 12 ? "오전 " : "오후 ") + ((h % 12) || 12) + ":" + pad(d.getMinutes());
+    }
+    function relKind(e) { return (e.id.match(/^(?:bls|bea)-(\w+)-|^(fomc)-/) || []).slice(1).filter(Boolean)[0] || ""; }
+    function relTitle(e) { if (!EN) return e.t; var k = relKind(e), base = EN_T[k] || e.t; return k === "gdp" ? base + (/Advance/i.test(e.note) ? " (Advance)" : /Second/i.test(e.note) ? " (Second)" : /Third/i.test(e.note) ? " (Third)" : "") : base; }
+    function mergeRel(list) {
+      if (typeof ECON_EVENTS === "undefined" || !list.length) return;
+      var today = ymd(Date.now());
+      // 공식 일정이 들어오면, 하드코딩된 미국 일정(오늘 이후)은 공식 일정으로 대체
+      for (var i = ECON_EVENTS.length - 1; i >= 0; i--) { var x = ECON_EVENTS[i]; if (!x.rid && x.d >= today && /^🇺🇸/.test(x.t)) ECON_EVENTS.splice(i, 1); }
+      list.forEach(function (e) {
+        if (ECON_EVENTS.some(function (x) { return x.rid === e.id; })) return;
+        ECON_EVENTS.push({ d: ymd(e.at), t: relTitle(e), c: EN ? ({ "고용": "Employment", "물가": "Inflation", "성장": "Growth", "통화정책": "Monetary policy" }[e.c] || e.c) : e.c,
+          note: T("한국시간 ", "") + hm(e.at) + T(" 발표", " release") + (relKind(e) === "fomc" ? " · " + T(e.note, /SEP/.test(e.note) ? "Statement + SEP/dot plot" : "Statement, then press conference") : ""),
+          rid: e.id, at: e.at, match: e.match });
+      });
+      ECON_EVENTS.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.at || 0) - (b.at || 0); });
+      try { if (typeof renderEconCal === "function") renderEconCal(); } catch (x) {}
+      try { if (state.view === "cal" && typeof render === "function") render(); } catch (x) {}
+      try { if (state.view === "news" && state.newsOfficial) renderOfficial(); } catch (x) {}
+    }
+    async function loadRel() {
+      var cached = null;
+      try { cached = JSON.parse(localStorage.getItem("relCal") || "null"); } catch (x) {}
+      if (cached && Date.now() - cached.ts < 6 * 3600e3 && cached.events) { REL = cached.events; mergeRel(REL); return; }
+      try {
+        var d = await finApi("release_cal");
+        REL = (d && d.events) || [];
+        if (REL.length) { try { localStorage.setItem("relCal", JSON.stringify({ ts: Date.now(), events: REL })); } catch (x) {} }
+        mergeRel(REL);
+      } catch (x) { if (cached && cached.events) { REL = cached.events; mergeRel(REL); } }
+    }
+
+    // 알림: '주요 발표 알림'을 켰거나, 캘린더에서 그 날짜에 🔔를 눌렀으면 대상
+    function relOn() { try { return localStorage.getItem("relAlert") === "1"; } catch (x) { return false; } }
+    function notified() { try { return JSON.parse(localStorage.getItem("relNotified") || "[]"); } catch (x) { return []; } }
+    function markNotified(k) { var l = notified(); l.push(k); try { localStorage.setItem("relNotified", JSON.stringify(l.slice(-200))); } catch (x) {} }
+    function alertable(e) { var rem = (typeof getList === "function" ? getList("econRemind") : []) || []; return relOn() || rem.indexOf(ymd(e.at)) >= 0; }
+    function notify(title, body, onClick) {
+      var shown = false;
+      try {
+        if (window.Notification && Notification.permission === "granted") {
+          var n = new Notification(title, { body: body, tag: title + body, icon: "/icon-192.png" });
+          n.onclick = function () { try { window.focus(); } catch (x) {} n.close(); onClick && onClick(); };
+          shown = true;
+        }
+      } catch (x) {}
+      if (typeof toast === "function") toast((shown ? "" : "🔔 ") + body);
+      if (!shown && onClick) showRelBanner(title, body, onClick);
+    }
+    function showRelBanner(title, body, onClick) {
+      var old = document.getElementById("relBanner"); if (old) old.remove();
+      var b = document.createElement("div"); b.id = "relBanner"; b.className = "rel-banner";
+      b.innerHTML = '<div><b>' + e(title) + '</b><span>' + e(body) + '</span></div><button type="button" class="rel-go">' + T("핵심 보기", "Key points") + ' ›</button><button type="button" class="rel-x" aria-label="' + T("닫기", "Close") + '">✕</button>';
+      b.querySelector(".rel-go").onclick = function () { b.remove(); onClick(); };
+      b.querySelector(".rel-x").onclick = function () { b.remove(); };
+      document.body.appendChild(b);
+    }
+    var lastPoll = 0;
+    async function tick() {
+      if (!REL.length) return;
+      var now = Date.now(), done = notified();
+      for (var i = 0; i < REL.length; i++) {
+        var ev = REL[i]; if (!alertable(ev)) continue;
+        var title = relTitle(ev);
+        if (now >= ev.at - 15 * 60e3 && now < ev.at && done.indexOf("pre:" + ev.id) < 0) {
+          markNotified("pre:" + ev.id);
+          notify(T("곧 발표돼요", "Releasing soon"), title + T(" · " + hm(ev.at) + " 발표", " at " + hm(ev.at)));
+        }
+        if (now >= ev.at + 2 * 60e3 && now < ev.at + 6 * 3600e3 && done.indexOf("post:" + ev.id) < 0 && now - lastPoll > 3 * 60e3) {
+          lastPoll = now;
+          try {
+            var d = await finApi("official_news", { b: String(Math.floor(now / 180e3)) });
+            var re = new RegExp(ev.match, "i");
+            var hit = ((d && d.news) || []).find(function (x) { return re.test(x.title) && x.datetime * 1000 >= ev.at - 3 * 3600e3; });
+            if (hit) {
+              markNotified("post:" + ev.id);
+              try { axTrack && axTrack("release_alert", { kind: relKind(ev) }); } catch (x) {}
+              (function (h, evx) {
+                notify(T("발표됐어요 · ", "Just released · ") + relTitle(evx), h.title, function () { window.openOfficial({ url: h.url }); try { axTrack && axTrack("release_alert_open", { kind: relKind(evx) }); } catch (x) {} });
+              })(hit, ev);
+            }
+          } catch (x) {}
+        }
+      }
+    }
+    window.toggleRelAlert = function () {
+      var on = !relOn();
+      try { localStorage.setItem("relAlert", on ? "1" : "0"); } catch (x) {}
+      if (on) {
+        try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (x) {}
+        if (typeof toast === "function") toast(T("주요 발표 알림을 켰어요 · 사이트를 열어두면 발표 15분 전과 발표 직후에 알려드려요", "Release alerts on · keep the site open to get alerts 15 min before and right after each release"));
+      }
+      try { axTrack && axTrack("release_alert_toggle", { on: on ? 1 : 0 }); } catch (x) {}
+      if (state.view === "news" && state.newsOfficial) renderOfficial();
+    };
+    window._relOn = relOn;
+    window._relNext = function () { var now = Date.now(); return REL.filter(function (x) { return x.at > now; }).slice(0, 3); };
+    window._relTitle = relTitle; window._relHm = hm;    setTimeout(function () { loadRel().then(tick); }, 1500);
+    setInterval(tick, 60e3);
   })();
 })();
