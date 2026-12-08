@@ -195,4 +195,10 @@
   <url><loc>https://astroiron.com/en/blog/dividend-us-stocks.html</loc></url>
   <url><loc>https://astroiron.com/en/blog/per-pbr-roe-guide.html</loc></url>
   <url><loc>https://astroiron.com/en/blog/tesla-stock-outlook.html</loc></url>
+  <url><loc>https://astroiron.com/fomc</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/fomc</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/cpi</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/cpi</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/jobs</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/jobs</loc><changefreq>daily</changefreq></url>
 </urlset>

@@ -331,7 +331,7 @@ function extractParas(html, url) {
     ? body.replace(/<[^>]+>/g, "").split(/\r?\n\s*\r?\n/).map(htmlText)
     : (body.match(/<p[\s>][\s\S]*?<\/p>/gi) || []).map((p) => { let t = htmlText(p); if (/^For release/i.test(t) && t.includes("-->")) t = t.slice(t.lastIndexOf("-->") + 3).trim(); return t; });
   return raw.filter((p) => p.length >= 60 && !/^(For release|For media inquiries|Note:|Implementation Note|Last Update|Share\b)/i.test(p)
-    && !/embargoed|Technical information|Media contact|This news release presents|\* {0,2}\w+@bls\.gov/i.test(p)).map((p) => p.slice(0, 900));
+    && !/embargoed|Technical information|Media contact|This news release presents|\* {0,2}\w+@bls\.gov|-{6,}/i.test(p)).map((p) => p.slice(0, 900));
 }
 const sentences = (paras) => [].concat(...paras.map((p) => p.split(/(?<=[.;])(?<!\b[A-Z]\.)\s+(?=[A-Z])/))).map((s) => s.trim()).filter((s) => s.length > 20);
 let _monCache = null, _monTs = 0;
@@ -375,6 +375,144 @@ async function officialDetail(url) {
   }
   if (out.paras.length) { if (_detailCache.size > 200) _detailCache.clear(); _detailCache.set(url, out); }
   return out;
+}
+
+// ── 발표별 검색용 페이지 (/fomc · /cpi · /jobs, /en/…) ──
+// 검색엔진이 바로 읽을 수 있게 서버에서 HTML을 완성해 내려준다. 원문 문장 그대로 + Azure 번역(한국어판만).
+const AZ_KEY = process.env.AZURE_TRANSLATOR_KEY || "", AZ_REGION = process.env.AZURE_TRANSLATOR_REGION || "";
+const _koMemo = new Map();
+async function toKo(texts) {
+  const src = texts.map((x) => String(x || "").slice(0, 1000).trim());
+  const need = [...new Set(src.filter((s) => s && !_koMemo.has(s)))];
+  if (need.length && AZ_KEY) {
+    for (let i = 0; i < need.length; i += 80) {
+      const part = need.slice(i, i + 80), t = withTimeout();
+      try {
+        const h = { "Ocp-Apim-Subscription-Key": AZ_KEY, "Content-Type": "application/json" };
+        if (AZ_REGION) h["Ocp-Apim-Subscription-Region"] = AZ_REGION;
+        const r = await fetch("https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&from=en&to=ko", { method: "POST", headers: h, signal: t.signal, body: JSON.stringify(part.map((x) => ({ Text: x }))) });
+        if (r.ok) { const j = await r.json(); part.forEach((s, k) => { const o = j?.[k]?.translations?.[0]?.text; if (o) _koMemo.set(s, String(o).trim()); }); }
+      } catch { /* 번역 실패 → 원문 유지 */ } finally { t.done(); }
+    }
+    if (_koMemo.size > 4000) _koMemo.clear();
+  }
+  return src.map((s) => _koMemo.get(s) || "");
+}
+const splitS = (p) => p.split(/(?<=[.;])(?<!\b[A-Z]\.)\s+(?=[A-Z])/).map((s) => s.trim()).filter(Boolean);
+const escH = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const REL_PAGES = {
+  fomc: {
+    feed: "https://www.federalreserve.gov/feeds/press_monetary.xml", src: { source: "Federal Reserve", kind: "fed" }, pick: /FOMC statement/i, cal: /^fomc-/,
+    ko: { h1: "FOMC 성명 한국어 번역 · 직전 성명과 달라진 문장", title: "FOMC 성명 한국어 번역·변화 비교", name: "FOMC 성명", kw: "FOMC 성명,FOMC 번역,연준 금리 결정,FOMC 결과,미국 기준금리,파월",
+      lead: "미국 연준(Fed)이 기준금리를 결정한 뒤 내는 FOMC 성명을 원문 그대로 한국어로 옮기고, 직전 성명과 비교해 새로 들어간 문장과 빠진 문장을 보여 줍니다.",
+      faq: [["FOMC는 언제 열리나요?", "1년에 8번 정례회의가 열리고, 마지막 날 미 동부시간 오후 2시(한국 시간 다음 날 새벽 3~4시)에 성명이 나옵니다."], ["성명에서 무엇을 봐야 하나요?", "금리 결정 자체보다 '직전 성명과 달라진 표현'이 시장을 움직입니다. 경기·물가 평가 문구, 향후 정책 방향, 반대표 여부를 확인하세요."], ["번역은 정확한가요?", "연준 원문 문장을 요약 없이 그대로 기계 번역(Microsoft Translator)했습니다. 중요한 판단 전에는 원문 링크를 함께 확인하세요."]] },
+    en: { h1: "FOMC Statement — What Changed vs. the Previous Statement", title: "FOMC Statement Changes, Line by Line", name: "FOMC statement", kw: "FOMC statement,FOMC statement changes,Fed rate decision,FOMC redline,Federal Reserve",
+      lead: "The latest Federal Reserve FOMC statement, quoted verbatim, with every sentence that was added or removed compared with the previous statement.",
+      faq: [["When does the FOMC meet?", "Eight scheduled meetings a year; the statement is released at 2:00 p.m. ET on the final day."], ["What matters most in the statement?", "Markets react to wording changes more than to the decision itself: the assessment of growth and inflation, forward guidance and dissents."], ["Where does the text come from?", "Directly from federalreserve.gov, quoted without summarisation. The source link is always shown."]] },
+  },
+  cpi: {
+    feed: "https://www.bls.gov/feed/cpi.rss", src: { source: "BLS", kind: "bls" }, pick: /./, cal: /-cpi-/,
+    ko: { h1: "미국 CPI(소비자물가) 발표 결과 한국어 정리", title: "미국 CPI 발표 결과 한국어 정리", name: "CPI", kw: "미국 CPI,CPI 발표,미국 소비자물가,CPI 결과,CPI 발표일,근원 CPI",
+      lead: "미국 노동통계국(BLS)이 매달 발표하는 소비자물가지수(CPI) 보도자료의 핵심 문단을 원문 그대로 한국어로 옮겼습니다. 다음 발표 일정과 지난 발표 결과도 함께 확인하세요.",
+      faq: [["CPI는 언제 발표되나요?", "보통 매달 둘째 주에 미 동부시간 오전 8시 30분(한국 시간 밤 9시 30분~10시 30분)에 발표됩니다."], ["CPI가 주식에 왜 중요한가요?", "물가가 예상보다 높으면 금리 인하가 늦어질 수 있어 성장주에 부담이 되고, 낮으면 반대로 안도 랠리가 나오기도 합니다."], ["근원 CPI는 무엇인가요?", "변동이 큰 식품·에너지를 뺀 물가로, 연준이 추세를 볼 때 중요하게 봅니다."]] },
+    en: { h1: "US CPI Report — Latest Release, Key Paragraphs", title: "US CPI Report: Latest Results", name: "CPI", kw: "CPI report,US CPI,CPI release date,core CPI,inflation report",
+      lead: "Key paragraphs from the latest US Consumer Price Index release by the Bureau of Labor Statistics, the next release date and recent headlines.",
+      faq: [["When is CPI released?", "Usually in the second week of each month at 8:30 a.m. ET."], ["Why does CPI move stocks?", "A hotter-than-expected print can delay rate cuts and weigh on growth stocks; a cooler print often does the opposite."], ["What is core CPI?", "CPI excluding food and energy, which the Fed watches for the underlying trend."]] },
+  },
+  jobs: {
+    feed: "https://www.bls.gov/feed/empsit.rss", src: { source: "BLS", kind: "bls" }, pick: /./, cal: /-jobs-/,
+    ko: { h1: "미국 고용보고서(비농업 고용·실업률) 발표 결과 한국어 정리", title: "미국 고용보고서·비농업 고용 결과 한국어 정리", name: "고용보고서", kw: "미국 고용보고서,비농업 고용,미국 실업률,고용지표 발표,NFP",
+      lead: "미국 노동통계국(BLS)이 매달 발표하는 고용보고서(Employment Situation)의 핵심 문단을 원문 그대로 한국어로 옮겼습니다. 비농업 고용과 실업률, 다음 발표 일정을 확인하세요.",
+      faq: [["고용보고서는 언제 발표되나요?", "보통 매달 첫째 금요일 미 동부시간 오전 8시 30분(한국 시간 밤 9시 30분~10시 30분)에 발표됩니다."], ["무엇을 봐야 하나요?", "비농업 고용 증가 수, 실업률, 평균 시간당 임금이 핵심입니다. 임금이 빠르게 오르면 물가 압력으로 해석됩니다."], ["주식에는 어떤 영향이 있나요?", "고용이 너무 강하면 금리 인하 기대가 줄고, 너무 약하면 경기 둔화 우려가 커집니다. 예상치와의 차이가 중요합니다."]] },
+    en: { h1: "US Jobs Report (Nonfarm Payrolls) — Latest Release", title: "US Jobs Report: Latest Nonfarm Payrolls", name: "jobs report", kw: "jobs report,nonfarm payrolls,unemployment rate,Employment Situation,NFP release date",
+      lead: "Key paragraphs from the latest BLS Employment Situation release — payrolls, the unemployment rate and wages — plus the next release date.",
+      faq: [["When is the jobs report released?", "Usually on the first Friday of each month at 8:30 a.m. ET."], ["What are the key numbers?", "Nonfarm payroll growth, the unemployment rate and average hourly earnings."], ["How does it affect stocks?", "Very strong hiring can push back rate-cut hopes; very weak hiring raises growth worries. The surprise versus expectations matters most."]] },
+  },
+};
+async function feedItems(cfg) {
+  const t = withTimeout();
+  try { const r = await fetch(cfg.feed, { signal: t.signal, headers: OFFICIAL_UA }); if (!r.ok) return []; return parseFeed(await r.text(), cfg.src).filter((x) => cfg.pick.test(x.title)).sort((a, b) => b.datetime - a.datetime); }
+  catch { return []; } finally { t.done(); }
+}
+function fmtWhen(ms, en, withTime) {
+  const o = en ? { timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric", weekday: "short" } : { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric", weekday: "short" };
+  if (withTime) { o.hour = "numeric"; o.minute = "2-digit"; }
+  return new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", o).format(new Date(ms)) + (withTime ? (en ? " ET" : " (한국 시간)") : "");
+}
+async function releasePage(k, en) {
+  const cfg = REL_PAGES[k], L = en ? cfg.en : cfg.ko;
+  const [items, cal] = await Promise.all([feedItems(cfg), releaseCalendar().catch(() => [])]);
+  const latest = items[0] || null;
+  const det = latest ? await officialDetail(latest.url) : null;
+  let paras = (det && det.paras || []).slice(0, k === "fomc" ? 8 : 4), diff = det && det.diff;
+  const past = items.slice(0, 8);
+  let parasKo = [], addKo = [], delKo = [], pastKo = [];
+  if (!en) {
+    const units = [].concat(...paras.map(splitS), diff ? diff.added.concat(diff.removed) : [], past.map((x) => x.title));
+    const tr = await toKo(units), m = new Map(units.map((u, i) => [u, tr[i]]));
+    const ko = (s) => m.get(s) || "";
+    parasKo = paras.map((p) => { const ss = splitS(p); return ss.every((s) => ko(s)) ? ss.map(ko).join(" ") : ""; });
+    if (diff) { addKo = diff.added.map(ko); delKo = diff.removed.map(ko); }
+    pastKo = past.map((x) => ko(x.title));
+  }
+  const now = Date.now(), next = cal.find((e) => cfg.cal.test(e.id) && e.at > now);
+  const base = "https://astroiron.com", path = (en ? "/en/" : "/") + k, url = base + path;
+  const relDate = latest ? fmtWhen(latest.datetime * 1000, en, false) : "";
+  const title = L.title + (relDate ? (en ? " (" + relDate + ")" : " (" + relDate + " 발표)") : "") + " | ASTRO IRON";
+  const head = latest && k !== "fomc" ? (en ? latest.title : pastKo[0] || "") : "";
+  const desc = ((head ? (en ? "Latest: " : "최신 발표: ") + head + " — " : "") + L.lead).slice(0, 158);
+  const S = en
+    ? { home: "Home", latest: "Latest release", released: "Released", src: "Source", orig: "Read the original", changed: "What changed vs. the previous statement", added: "Added", removed: "Removed", nochg: "No sentence-level changes found.", prev: "Previous statement", key: "Key paragraphs (verbatim)", next: "Next release", nextNone: "The next date has not been published yet.", pastH: "Recent releases", faqH: "FAQ", cta: "Get an alert when it's released →", other: "Other releases", tr: "", none: "The official source could not be reached right now. Please try again shortly.", disc: "Text quoted verbatim from U.S. government / Federal Reserve public-domain sources. For information only — not investment advice." }
+    : { home: "홈", latest: "최신 발표", released: "발표일", src: "출처", orig: "원문 보기", changed: "직전 성명과 달라진 문장", added: "새로 들어감", removed: "빠짐", nochg: "문장 단위로 바뀐 내용이 없습니다.", prev: "직전 성명", key: "핵심 문단 (원문 번역)", next: "다음 발표", nextNone: "다음 일정이 아직 공개되지 않았습니다.", pastH: "지난 발표", faqH: "자주 묻는 질문", cta: "발표되면 바로 알림 받기 →", other: "다른 발표 보기", tr: "자동 번역: Microsoft Translator · 원문 문장을 요약 없이 옮겼습니다.", none: "지금 공식 출처에 연결하지 못했습니다. 잠시 후 다시 확인해 주세요.", disc: "미국 정부·연준 공공 저작물 원문을 인용했습니다. 정보 제공용이며 투자 권유가 아닙니다." };
+  const pair = (enTxt, koTxt) => en || !koTxt ? `<p>${escH(enTxt)}</p>` : `<p>${escH(koTxt)}</p><p class="orig">${escH(enTxt)}</p>`;
+  let body = "";
+  if (latest) {
+    body += `<div class="card"><div class="meta"><span class="pill">${S.latest}</span> ${S.released} ${escH(relDate)} · ${S.src} ${escH(latest.source === "BLS" ? (en ? "U.S. Bureau of Labor Statistics" : "미국 노동통계국(BLS)") : (en ? "Federal Reserve Board" : "미국 연준(Federal Reserve)"))}</div>`;
+    body += `<h2 class="hl">${escH(en ? latest.title : pastKo[0] || latest.title)}</h2>${!en && pastKo[0] ? `<p class="orig">${escH(latest.title)}</p>` : ""}<a class="src" href="${escH(latest.url)}" rel="noopener" target="_blank">${S.orig} ↗</a></div>`;
+    if (k === "fomc") {
+      body += `<h2>${S.changed}</h2>`;
+      if (diff && (diff.added.length || diff.removed.length)) {
+        body += `<div class="diff">` + diff.added.map((s, i) => `<div class="add"><b>+ ${S.added}</b>${pair(s, addKo[i])}</div>`).join("") + diff.removed.map((s, i) => `<div class="del"><b>− ${S.removed}</b>${pair(s, delKo[i])}</div>`).join("") + `</div>`;
+        body += `<p class="note">${S.prev}: <a href="${escH(diff.prevUrl)}" rel="noopener" target="_blank">${escH(diff.prevUrl.replace(/^https:\/\/www\./, ""))}</a></p>`;
+      } else body += `<p class="note">${S.nochg}</p>`;
+    }
+    const hasKo = !en && parasKo.some(Boolean);
+    if (paras.length) body += `<h2>${en || hasKo ? S.key : "핵심 문단 (원문)"}</h2><div class="paras">` + paras.map((p, i) => pair(p, parasKo[i])).join("") + `</div>` + (hasKo ? `<p class="note">${S.tr}</p>` : "");
+  } else body += `<p class="note">${S.none}</p>`;
+  body += `<h2>${S.next}</h2><div class="card next">` + (next ? `<b>${escH(fmtWhen(next.at, en, true))}</b>${next.note && !en ? `<div class="note">${escH(next.note)}</div>` : ""}` : `<span class="note">${S.nextNone}</span>`) + `</div>`;
+  body += `<a class="cta" href="${en ? "/en/" : "/"}#news">🔔 ${S.cta}</a>`;
+  if (past.length > 1) body += `<h2>${S.pastH}</h2><ul class="past">` + past.map((x, i) => `<li><span>${escH(fmtWhen(x.datetime * 1000, en, false))}</span><a href="${escH(x.url)}" rel="noopener" target="_blank">${escH(en ? x.title : pastKo[i] || x.title)}</a></li>`).join("") + `</ul>`;
+  body += `<h2>${S.faqH}</h2>` + L.faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
+  const others = Object.keys(REL_PAGES).filter((x) => x !== k).map((x) => `<a href="${en ? "/en/" : "/"}${x}">${escH((en ? REL_PAGES[x].en : REL_PAGES[x].ko).title)}</a>`).join("");
+  body += `<div class="rel"><div class="rt">${S.other}</div>${others}</div>`;
+  const ld = [
+    { "@context": "https://schema.org", "@type": "Article", headline: L.h1, description: desc, inLanguage: en ? "en" : "ko", mainEntityOfPage: url, image: base + (en ? "/og-v2-en.png" : "/og-v2.png"),
+      ...(latest ? { datePublished: new Date(latest.datetime * 1000).toISOString(), dateModified: new Date(latest.datetime * 1000).toISOString(), isBasedOn: latest.url } : {}),
+      author: { "@type": "Organization", name: "ASTRO IRON", url: base }, publisher: { "@type": "Organization", name: "ASTRO IRON", logo: { "@type": "ImageObject", url: base + "/icon-512.png" } } },
+    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: L.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: L.title, item: url }] },
+  ];
+  const ldS = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
+  return `<!doctype html><html lang="${en ? "en" : "ko"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escH(title)}</title>
+<meta name="description" content="${escH(desc)}">
+<meta name="keywords" content="${escH(L.kw)}">
+<link rel="canonical" href="${url}">
+<link rel="alternate" hreflang="ko" href="${base}/${k}"><link rel="alternate" hreflang="en" href="${base}/en/${k}"><link rel="alternate" hreflang="x-default" href="${base}/en/${k}">
+<meta property="og:type" content="article"><meta property="og:site_name" content="ASTRO IRON"><meta property="og:title" content="${escH(L.title)}"><meta property="og:description" content="${escH(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${base}${en ? "/og-v2-en.png" : "/og-v2.png"}"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/icon-180.png">
+${ld.map((o) => `<script type="application/ld+json">${ldS(o)}</script>`).join("\n")}
+<link rel="stylesheet" href="/ds.css">
+<script>try{var m=localStorage.getItem("theme");if(m==="dark"||(m!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<style>.ds-page h1{font-size:25px;line-height:1.35;margin:6px 0 10px;letter-spacing:-.02em}.lead{color:var(--sub);margin:0 0 18px}.ds-page h2{font-size:18px;margin:28px 0 10px}.card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--card);box-shadow:var(--sh-1)}.meta{font-size:12.5px;color:var(--faint)}.pill{display:inline-block;background:var(--accent-soft);color:var(--accent);font-weight:800;border-radius:999px;padding:2px 9px;margin-right:4px}.ds-page h2.hl{margin:10px 0 4px;font-size:19px}.orig{color:var(--faint);font-size:13px;margin:-4px 0 10px}.src{font-size:13px;font-weight:700}.diff>div{border-radius:12px;padding:10px 14px;margin:8px 0}.diff b{font-size:12px}.diff p{margin:4px 0}.add{background:rgba(22,163,74,.09);border-left:3px solid #16A34A}.add b{color:#16A34A}.del{background:rgba(220,38,38,.07);border-left:3px solid #DC2626}.del b{color:#DC2626}.del p:first-of-type{text-decoration:line-through;text-decoration-color:rgba(220,38,38,.5)}.note{font-size:13px;color:var(--faint)}.paras p{margin:0 0 10px}.next b{font-size:17px}.cta{display:inline-block;background:linear-gradient(135deg,#2F6BFF,#4F46E5);color:#fff!important;font-weight:800;padding:13px 22px;border-radius:13px;margin:22px 0 4px;box-shadow:0 8px 22px rgba(47,107,255,.28)}.past{list-style:none;padding:0;margin:0}.past li{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.past span{flex:0 0 auto;color:var(--faint);min-width:118px}details{border-top:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details p{color:var(--sub);margin:8px 0 0}.rel{border-top:1px solid var(--line);margin-top:26px;padding-top:14px}.rel .rt{font-weight:800;margin-bottom:4px}.rel a{display:block;padding:7px 0;font-weight:600}.foot{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--faint)}</style>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script><script defer src="/_vercel/insights/script.js"></script>
+</head><body class="ds-page"><div class="wrap">
+<div class="top"><a href="${en ? "/en/" : "/"}"><img src="/favicon.svg" alt="" width="20" height="20" style="border-radius:5px;vertical-align:-4px;margin-right:6px">ASTRO IRON</a> › <span>${escH(L.name)}</span> · <a href="${en ? "/" + k : "/en/" + k}" style="font-weight:600">${en ? "한국어" : "English"}</a></div>
+<h1>${escH(L.h1)}</h1>
+<p class="lead">${escH(L.lead)}</p>
+${body}
+<div class="foot">${S.disc}</div>
+</div></body></html>`;
 }
 
 async function keywordNews(q) {
@@ -583,6 +721,14 @@ export default async function handler(req, res) {
         if (!d || !d.paras.length) return res.status(200).json({ url: u, paras: [], diff: null });
         res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
         return res.status(200).json(d);
+      }
+      case "release_page": {
+        const k = String(req.query.k || ""), en = req.query.lang === "en";
+        if (!REL_PAGES[k]) return res.status(404).send("Not found");
+        const html = await releasePage(k, en);
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=604800");
+        return res.status(200).send(html);
       }
       case "keyword_news":
         return res.status(200).json({ news: await keywordNews(query || "SpaceX") });

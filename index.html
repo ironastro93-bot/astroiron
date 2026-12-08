@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>ASTRO IRON 아스트로아이언 · 미국주식 실시간 AI분석</title>
-<meta name="description" content="실시간 금융 데이터 기반 미국 주식 투자 플랫폼. AI는 요약·해석을 돕습니다."/>
+<meta name="description" content="FOMC 성명·CPI·고용보고서 등 미국 증시를 움직이는 공식 발표를 한국어로 가장 먼저. 직전 대비 바뀐 문장 비교와 발표 알림, 미국주식 실시간 시세·차트·AI 분석까지 무료."/>
 <meta name="google-site-verification" content="lCWqpOjz6_F0sxCKq2o-3bTlG0W8ZuyWttPq984o7-Y"/>
 <meta name="naver-site-verification" content="3f1a6e8c0d838961fad2a4645d89ee3c06d9f01b"/>
 <meta name="robots" content="index,follow"/>
@@ -25,7 +25,7 @@
 <link rel="alternate" hreflang="x-default" href="https://astroiron.com/en/">
 <meta property="og:type" content="website"/>
 <meta property="og:title" content="ASTRO IRON — 실시간 미국 주식·AI 분석"/>
-<meta property="og:description" content="미국 주식 실시간 시세·차트·뉴스·공시를 한 곳에서. AI가 요약·리스크·투자의견까지 분석합니다. 무료."/>
+<meta property="og:description" content="FOMC 성명·CPI·고용보고서 등 미국 증시를 움직이는 공식 발표를 한국어로 가장 먼저. 직전 대비 바뀐 문장 비교와 발표 알림, 미국주식 실시간 시세·차트·AI 분석까지 무료."/>
 <meta property="og:url" content="https://astroiron.com/"/>
 <meta name="twitter:card" content="summary_large_image"/>
 <meta property="og:site_name" content="ASTRO IRON"/>
@@ -36,7 +36,7 @@
 <meta property="og:image:alt" content="ASTRO IRON — 미국 주식 실시간 시세·AI 분석"/>
 <meta name="twitter:image" content="https://astroiron.com/og-v2.png"/>
 <meta name="twitter:title" content="ASTRO IRON — 실시간 미국 주식·AI 분석"/>
-<meta name="twitter:description" content="미국 주식 실시간 시세·차트·뉴스·AI 분석을 한 곳에서. 무료."/>
+<meta name="twitter:description" content="FOMC 성명·CPI·고용보고서 등 미국 증시를 움직이는 공식 발표를 한국어로 가장 먼저. 직전 대비 바뀐 문장 비교와 발표 알림, 미국주식 실시간 시세·차트·AI 분석까지 무료."/>
 <meta name="keywords" content="미국주식, 실시간 시세, 미국주식 차트, 테슬라 주가, 애플 주가, 엔비디아 주가, S&P500, 나스닥, 배당, 실적, AI 주식분석, 아스트로아이언, ASTRO IRON"/>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"ASTRO IRON","alternateName":["아스트로아이언","astroiron","astro iron"],"url":"https://astroiron.com/"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"ASTRO IRON","alternateName":"아스트로아이언","url":"https://astroiron.com/","description":"미국 주식 실시간 시세·차트·재무·뉴스·AI 분석 대시보드"}</script>
@@ -88,6 +88,9 @@
     <div style="display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px">
       <a href="/about.html" style="color:var(--bg);opacity:.9;text-decoration:none;font-size:13px">소개</a>
       <a href="/blog/" style="color:var(--bg);opacity:.9;text-decoration:none;font-size:13px">블로그</a>
+      <a href="/fomc" style="color:var(--bg);opacity:.9;text-decoration:none;font-size:13px">FOMC 성명 번역</a>
+      <a href="/cpi" style="color:var(--bg);opacity:.9;text-decoration:none;font-size:13px">CPI 발표</a>
+      <a href="/jobs" style="color:var(--bg);opacity:.9;text-decoration:none;font-size:13px">고용보고서</a>
       <a href="/faq.html" style="color:var(--bg);opacity:.9;text-decoration:none;font-size:13px">FAQ</a>
       <a href="/privacy.html" style="color:var(--bg);opacity:.9;text-decoration:none;font-size:13px">개인정보처리방침</a>
       <a href="/terms.html" style="color:var(--bg);opacity:.9;text-decoration:none;font-size:13px">이용약관</a>
@@ -1755,7 +1758,7 @@ let _hashGuard=false;
 function setDocMeta(){
   try{
     var t="ASTRO IRON · 미국주식 실시간 시세·AI 분석";
-    var d="미국 주식 실시간 시세·차트·재무·뉴스·AI 분석과 전세계 경제 캘린더·뉴스 지도까지 한 곳에서. 무료·한국어.";
+    var d="FOMC 성명·CPI·고용보고서 등 미국 증시를 움직이는 공식 발표를 한국어로 가장 먼저. 직전 대비 바뀐 문장 비교와 발표 알림, 미국주식 실시간 시세·차트·AI 분석까지 무료.";
     var canon=location.origin+"/";
     if(state.view==="stock"&&state.symbol){
       var nm=(state.data&&state.data.profile&&state.data.profile.name)||state.symbol;

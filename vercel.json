@@ -1,5 +1,11 @@
 {
   "rewrites": [
+    { "source": "/fomc", "destination": "/api/finance?type=release_page&k=fomc&lang=ko" },
+    { "source": "/en/fomc", "destination": "/api/finance?type=release_page&k=fomc&lang=en" },
+    { "source": "/cpi", "destination": "/api/finance?type=release_page&k=cpi&lang=ko" },
+    { "source": "/en/cpi", "destination": "/api/finance?type=release_page&k=cpi&lang=en" },
+    { "source": "/jobs", "destination": "/api/finance?type=release_page&k=jobs&lang=ko" },
+    { "source": "/en/jobs", "destination": "/api/finance?type=release_page&k=jobs&lang=en" },
     { "source": "/stock/(.*)", "destination": "/index.html" },
     { "source": "/exchange", "destination": "/exchange.html" },
     { "source": "/market-hours", "destination": "/market-hours.html" },
