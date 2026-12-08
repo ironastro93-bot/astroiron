@@ -428,6 +428,33 @@ const REL_PAGES = {
       lead: "Key paragraphs from the latest BLS Employment Situation release — payrolls, the unemployment rate and wages — plus the next release date.",
       faq: [["When is the jobs report released?", "Usually on the first Friday of each month at 8:30 a.m. ET."], ["What are the key numbers?", "Nonfarm payroll growth, the unemployment rate and average hourly earnings."], ["How does it affect stocks?", "Very strong hiring can push back rate-cut hopes; very weak hiring raises growth worries. The surprise versus expectations matters most."]] },
   },
+  ppi: {
+    feed: "https://www.bls.gov/feed/ppi.rss", src: { source: "BLS", kind: "bls" }, pick: /./, cal: /-ppi-/,
+    ko: { h1: "미국 PPI(생산자물가) 발표 결과 한국어 정리", title: "미국 PPI 생산자물가 발표 결과 한국어 정리", name: "PPI", kw: "미국 PPI,PPI 발표,생산자물가지수,PPI 결과,PPI 발표일",
+      lead: "미국 노동통계국(BLS)이 매달 발표하는 생산자물가지수(PPI) 보도자료의 핵심 문단을 원문 그대로 한국어로 옮겼습니다. CPI보다 먼저 물가 흐름을 보여 주는 지표입니다.",
+      faq: [["PPI는 언제 발표되나요?", "보통 CPI 발표 전후로 매달 중순, 미 동부시간 오전 8시 30분(한국 시간 밤 9시 30분~10시 30분)에 발표됩니다."], ["PPI와 CPI는 무엇이 다른가요?", "PPI는 기업이 받는 판매 가격, CPI는 소비자가 내는 가격입니다. PPI가 오르면 시간이 지나 소비자물가로 옮겨 갈 수 있습니다."], ["시장은 PPI를 어떻게 보나요?", "예상보다 높으면 물가 압력이 남아 있다는 신호로, 금리 인하 기대를 낮출 수 있습니다."]] },
+    en: { h1: "US PPI Report — Latest Producer Prices", title: "US PPI Report: Latest Results", name: "PPI", kw: "PPI report,producer price index,PPI release date,PPI final demand",
+      lead: "Key paragraphs from the latest US Producer Price Index release by the Bureau of Labor Statistics, the next release date and recent headlines.",
+      faq: [["When is PPI released?", "Monthly, usually mid-month around the CPI release, at 8:30 a.m. ET."], ["How is PPI different from CPI?", "PPI measures prices received by producers; CPI measures prices paid by consumers. Producer price changes can pass through to consumers later."], ["How do markets read PPI?", "A hotter print signals lingering inflation pressure and can trim rate-cut expectations."]] },
+  },
+  pce: {
+    feed: "https://apps.bea.gov/rss/rss.xml", src: { source: "BEA", kind: "bea" }, pick: /^Personal Income and Outlays/i, cal: /-pce-/,
+    ko: { h1: "미국 PCE 물가(개인소득·지출) 발표 결과 한국어 정리", title: "미국 PCE 물가 발표 결과 한국어 정리", name: "PCE 물가", kw: "미국 PCE,PCE 물가,근원 PCE,PCE 발표,개인소비지출",
+      lead: "연준이 가장 중요하게 보는 물가 지표인 PCE 가격지수가 담긴 미국 경제분석국(BEA) 개인소득·지출 보도자료의 핵심 문단을 원문 그대로 한국어로 옮겼습니다.",
+      faq: [["PCE는 언제 발표되나요?", "보통 매달 말, 미 동부시간 오전 8시 30분(한국 시간 밤 9시 30분~10시 30분)에 개인소득·지출 보고서와 함께 발표됩니다."], ["왜 연준은 PCE를 중시하나요?", "연준의 2% 물가 목표가 PCE 기준입니다. 특히 식품·에너지를 뺀 근원 PCE를 추세 판단에 씁니다."], ["CPI와 무엇이 다른가요?", "PCE는 소비 범위가 더 넓고 소비자의 대체 행동을 반영해, 보통 CPI보다 조금 낮게 나옵니다."]] },
+    en: { h1: "US PCE Inflation — Personal Income and Outlays", title: "US PCE Inflation Report: Latest Results", name: "PCE", kw: "PCE inflation,core PCE,PCE release date,personal income and outlays",
+      lead: "Key paragraphs from the latest BEA Personal Income and Outlays release, which includes the PCE price index — the Fed's preferred inflation gauge.",
+      faq: [["When is PCE released?", "Usually near the end of each month at 8:30 a.m. ET, in the Personal Income and Outlays report."], ["Why does the Fed focus on PCE?", "The Fed's 2% inflation target is defined in PCE terms, and core PCE is its key trend measure."], ["How is it different from CPI?", "PCE covers a broader basket and reflects substitution, so it usually runs a bit below CPI."]] },
+  },
+  gdp: {
+    feed: "https://apps.bea.gov/rss/rss.xml", src: { source: "BEA", kind: "bea" }, pick: /^GDP(?! by)|^Gross Domestic Product/i, cal: /-gdp-/,
+    ko: { h1: "미국 GDP 성장률 발표 결과 한국어 정리", title: "미국 GDP 성장률 발표 결과 한국어 정리", name: "GDP", kw: "미국 GDP,GDP 성장률,GDP 발표,GDP 속보치,미국 경제성장률",
+      lead: "미국 경제분석국(BEA)이 발표하는 분기 GDP(국내총생산) 보도자료의 핵심 문단을 원문 그대로 한국어로 옮겼습니다. 속보치·잠정치·확정치 순으로 세 번 발표됩니다.",
+      faq: [["미국 GDP는 언제 발표되나요?", "분기마다 속보치(분기 종료 약 1달 뒤), 잠정치, 확정치가 차례로 미 동부시간 오전 8시 30분에 발표됩니다."], ["성장률 숫자는 무엇을 뜻하나요?", "미국 GDP 성장률은 전 분기 대비 성장을 1년 기준으로 환산한 연율입니다."], ["주식에는 어떤 영향이 있나요?", "예상보다 강하면 경기 자신감이 커지지만 금리 인하 기대가 줄 수 있고, 약하면 경기 둔화 우려가 커집니다."]] },
+    en: { h1: "US GDP Report — Latest Growth Estimate", title: "US GDP Report: Latest Results", name: "GDP", kw: "US GDP,GDP report,GDP release date,advance GDP estimate,GDP growth",
+      lead: "Key paragraphs from the latest BEA GDP release — advance, second or third estimate — and the next release date.",
+      faq: [["When is US GDP released?", "Each quarter in three estimates — advance, second and third — at 8:30 a.m. ET."], ["What does the headline rate mean?", "It is the quarter-over-quarter change expressed at an annual rate."], ["How does it affect stocks?", "Stronger growth boosts confidence but can trim rate-cut hopes; weaker growth raises slowdown concerns."]] },
+  },
 };
 async function feedItems(cfg) {
   const t = withTimeout();
@@ -438,6 +465,84 @@ function fmtWhen(ms, en, withTime) {
   const o = en ? { timeZone: "America/New_York", year: "numeric", month: "short", day: "numeric", weekday: "short" } : { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric", weekday: "short" };
   if (withTime) { o.hour = "numeric"; o.minute = "2-digit"; }
   return new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", o).format(new Date(ms)) + (withTime ? (en ? " ET" : " (한국 시간)") : "");
+}
+function relShell(o) {
+  const { en, k, title, desc, url, ld, body } = o, base = "https://astroiron.com";
+  const ldS = (x) => JSON.stringify(x).replace(/</g, "\\u003c");
+  return `<!doctype html><html lang="${en ? "en" : "ko"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escH(title)}</title>
+<meta name="description" content="${escH(desc)}">
+<meta name="keywords" content="${escH(o.kw)}">
+<link rel="canonical" href="${url}">
+<link rel="alternate" hreflang="ko" href="${base}/${k}"><link rel="alternate" hreflang="en" href="${base}/en/${k}"><link rel="alternate" hreflang="x-default" href="${base}/en/${k}">
+<meta property="og:type" content="article"><meta property="og:site_name" content="ASTRO IRON"><meta property="og:title" content="${escH(o.ogTitle)}"><meta property="og:description" content="${escH(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${base}${en ? "/og-v2-en.png" : "/og-v2.png"}"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/icon-180.png">
+${ld.map((o) => `<script type="application/ld+json">${ldS(o)}</script>`).join("\n")}
+<link rel="stylesheet" href="/ds.css">
+<script>try{var m=localStorage.getItem("theme");if(m==="dark"||(m!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<style>.ds-page h1{font-size:25px;line-height:1.35;margin:6px 0 10px;letter-spacing:-.02em}.lead{color:var(--sub);margin:0 0 18px}.ds-page h2{font-size:18px;margin:28px 0 10px}.card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--card);box-shadow:var(--sh-1)}.meta{font-size:12.5px;color:var(--faint)}.pill{display:inline-block;background:var(--accent-soft);color:var(--accent);font-weight:800;border-radius:999px;padding:2px 9px;margin-right:4px}.ds-page h2.hl{margin:10px 0 4px;font-size:19px}.orig{color:var(--faint);font-size:13px;margin:-4px 0 10px}.src{font-size:13px;font-weight:700}.share{display:flex;gap:8px;margin-top:14px}.share button{flex:1;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:700 14px var(--font);padding:11px 8px;border-radius:12px;cursor:pointer}.share button:hover{border-color:var(--accent);color:var(--accent)}.share button:disabled{opacity:.5}.diff>div{border-radius:12px;padding:10px 14px;margin:8px 0}.diff b{font-size:12px}.diff p{margin:4px 0}.add{background:rgba(22,163,74,.09);border-left:3px solid #16A34A}.add b{color:#16A34A}.del{background:rgba(220,38,38,.07);border-left:3px solid #DC2626}.del b{color:#DC2626}.del p:first-of-type{text-decoration:line-through;text-decoration-color:rgba(220,38,38,.5)}.note{font-size:13px;color:var(--faint)}.paras p{margin:0 0 10px}.next b{font-size:17px}.cta{display:inline-block;background:linear-gradient(135deg,#2F6BFF,#4F46E5);color:#fff!important;font-weight:800;padding:13px 22px;border-radius:13px;margin:22px 0 4px;box-shadow:0 8px 22px rgba(47,107,255,.28)}.past{list-style:none;padding:0;margin:0}.past li{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.past span{flex:0 0 auto;color:var(--faint);min-width:118px}details{border-top:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details p{color:var(--sub);margin:8px 0 0}.rel{border-top:1px solid var(--line);margin-top:26px;padding-top:14px}.rel .rt{font-weight:800;margin-bottom:4px}.rel a{display:block;padding:7px 0;font-weight:600}.cal-day{margin:22px 0 6px;font-weight:800;font-size:15px}.cal-day.today{color:var(--accent)}.cal-row{display:flex;gap:12px;align-items:flex-start;padding:11px 14px;border:1px solid var(--line);border-radius:12px;margin:6px 0;background:var(--card)}.cal-row.done{opacity:.62}.cal-row .tm{flex:0 0 auto;min-width:74px;font-weight:800;font-variant-numeric:tabular-nums}.cal-row .nm{flex:1}.cal-row .st{color:#F59E0B;font-size:12px;letter-spacing:1px;margin-left:4px}.cal-row .sub{display:block;font-size:12.5px;color:var(--faint)}.cal-row a.go{flex:0 0 auto;font-size:13px;font-weight:700}.foot{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--faint)}</style>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script><script defer src="/_vercel/insights/script.js"></script>
+</head><body class="ds-page"><div class="wrap">
+<div class="top"><a href="${en ? "/en/" : "/"}"><img src="/favicon.svg" alt="" width="20" height="20" style="border-radius:5px;vertical-align:-4px;margin-right:6px">ASTRO IRON</a> › <span>${escH(o.name)}</span> · <a href="${en ? "/" + k : "/en/" + k}" style="font-weight:600">${en ? "한국어" : "English"}</a></div>
+<h1>${escH(o.h1)}</h1>
+<p class="lead">${escH(o.lead)}</p>
+${body}
+<div class="foot">${o.disc}</div>
+</div></body></html>`;
+}
+// ── 이번 주 미국 경제지표 발표 일정 (/calendar) ──
+const CAL_KIND = {
+  fomc: { en: "FOMC rate decision", page: "fomc", star: 3 }, jobs: { en: "Jobs report (nonfarm payrolls)", page: "jobs", star: 3 },
+  cpi: { en: "CPI inflation", page: "cpi", star: 3 }, ppi: { en: "PPI producer prices", page: "ppi", star: 2 },
+  pce: { en: "PCE inflation (personal income & outlays)", page: "pce", star: 2 }, gdp: { en: "GDP", page: "gdp", star: 2 },
+  jolts: { en: "JOLTS job openings", page: "", star: 1 },
+};
+async function calendarPage(en) {
+  const cal = await releaseCalendar().catch(() => []);
+  const now = Date.now(), tz = en ? "America/New_York" : "Asia/Seoul";
+  const dayKey = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+  const dayLabel = (ms) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: tz, month: "long", day: "numeric", weekday: "short" }).format(new Date(ms));
+  const tm = (ms) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(ms));
+  const today = dayKey(now), horizon = now + 35 * 86400e3;
+  const evs = cal.filter((e) => e.at <= horizon).map((e) => {
+    const kind = e.id.startsWith("fomc-") ? "fomc" : e.id.split("-")[1], K = CAL_KIND[kind] || { en: e.note, page: "", star: 1 };
+    let name = en ? K.en : e.t.replace(/^\S+\s/, "");
+    if (en && kind === "gdp") name += /Advance/i.test(e.note) ? " (advance)" : /Second/i.test(e.note) ? " (second)" : /Third/i.test(e.note) ? " (third)" : "";
+    return { ...e, kind, K, name };
+  });
+  let body = "", last = "";
+  if (!evs.length) body += `<p class="note">${en ? "The official schedules could not be reached right now." : "지금 공식 일정에 연결하지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
+  for (const e of evs) {
+    const d = dayKey(e.at);
+    if (d !== last) { body += `<div class="cal-day${d === today ? " today" : ""}">${escH(dayLabel(e.at))}${d === today ? (en ? " · Today" : " · 오늘") : ""}</div>`; last = d; }
+    const done = e.at < now, href = e.K.page ? (en ? "/en/" : "/") + e.K.page : "";
+    const sub = en ? (e.src === "fed" ? "Federal Reserve" : e.src.toUpperCase()) : (e.kind === "fomc" ? e.note : e.c + " · " + (e.src === "bls" ? "노동통계국(BLS)" : "경제분석국(BEA)"));
+    body += `<div class="cal-row${done ? " done" : ""}"><span class="tm">${escH(tm(e.at))}</span><span class="nm"><b>${escH(e.name)}</b><span class="st">${"★".repeat(e.K.star)}</span><span class="sub">${escH(sub)}</span></span>`
+      + (href ? `<a class="go" href="${href}">${done ? (en ? "Results →" : "결과 보기 →") : (en ? "Details →" : "자세히 →")}</a>` : "") + `</div>`;
+  }
+  body += `<a class="cta" href="${en ? "/en/" : "/"}#news">🔔 ${en ? "Get an alert when they're released →" : "발표되면 바로 알림 받기 →"}</a>`;
+  const faq = en
+    ? [["What time zone are these times in?", "US Eastern Time (ET), the time zone in which the agencies publish their schedules."], ["Where does the schedule come from?", "Directly from the official BLS and BEA release calendars and the Federal Reserve's FOMC meeting calendar, refreshed automatically."], ["Which releases move markets most?", "The FOMC decision, CPI and the jobs report (★★★) usually cause the biggest moves, followed by PCE, PPI and GDP."]]
+    : [["시간은 어느 기준인가요?", "모두 한국 시간입니다. 미국 서머타임(3월~11월)이 끝나면 같은 발표도 한국 시간으로 1시간 늦어집니다."], ["일정은 어디서 가져오나요?", "미국 노동통계국(BLS)·경제분석국(BEA) 공식 발표 일정과 연준 FOMC 회의 일정을 자동으로 가져와 보여 줍니다."], ["어떤 발표가 가장 중요한가요?", "FOMC 금리 결정, CPI, 고용보고서(★★★)가 보통 시장을 가장 크게 움직이고, 그다음이 PCE·PPI·GDP입니다."]];
+  body += `<h2>${en ? "FAQ" : "자주 묻는 질문"}</h2>` + faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
+  body += `<div class="rel"><div class="rt">${en ? "Latest releases" : "최신 발표 결과"}</div>` + Object.keys(REL_PAGES).map((x) => `<a href="${en ? "/en/" : "/"}${x}">${escH((en ? REL_PAGES[x].en : REL_PAGES[x].ko).title)}</a>`).join("") + `</div>`;
+  const nextE = evs.find((e) => e.at > now);
+  const title = (en ? "US Economic Calendar This Week — CPI, Jobs, FOMC Release Times" : "이번 주 미국 경제지표 발표 일정 (한국 시간) · FOMC·CPI·고용") + " | ASTRO IRON";
+  const desc = (nextE ? (en ? `Next: ${nextE.name}, ${dayLabel(nextE.at)} ${tm(nextE.at)} ET. ` : `다음 발표: ${nextE.name} ${dayLabel(nextE.at)} ${tm(nextE.at)}. `) : "")
+    + (en ? "FOMC, CPI, jobs, PPI, PCE and GDP release times from official US schedules." : "FOMC·CPI·고용·PPI·PCE·GDP 미국 공식 발표 일정을 한국 시간으로 정리했습니다.");
+  const base = "https://astroiron.com", url = base + (en ? "/en/" : "/") + "calendar";
+  const ld = [
+    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "US economic calendar" : "미국 경제지표 일정", item: url }] },
+  ];
+  let ttl = 21600;
+  if (nextE) ttl = Math.min(ttl, Math.max(300, Math.round((nextE.at - now) / 1000) + 60));
+  return { ttl, html: relShell({ en, k: "calendar", title, desc: desc.slice(0, 158), url, ld,
+    kw: en ? "US economic calendar,CPI release date,jobs report date,FOMC schedule,economic events this week" : "미국 경제지표 일정,이번주 경제지표,CPI 발표일,고용지표 발표일,FOMC 일정,미국 경제 캘린더",
+    ogTitle: en ? "US economic calendar this week" : "이번 주 미국 경제지표 발표 일정", name: en ? "Economic calendar" : "경제지표 일정",
+    h1: en ? "US Economic Calendar — Release Times (ET)" : "미국 경제지표 발표 일정 (한국 시간)",
+    lead: en ? "Official release times for the FOMC decision, CPI, jobs report, PPI, PCE and GDP, pulled automatically from US government schedules." : "FOMC 금리 결정, CPI, 고용보고서, PPI, PCE, GDP 등 미국 증시를 움직이는 공식 발표 시각을 미국 정부 일정에서 자동으로 가져와 한국 시간으로 보여 줍니다.",
+    body, disc: en ? "Schedules from BLS, BEA and the Federal Reserve. For information only — not investment advice." : "일정 출처: 미국 노동통계국(BLS)·경제분석국(BEA)·연준. 정보 제공용이며 투자 권유가 아닙니다." }) };
 }
 async function releasePage(k, en) {
   const cfg = REL_PAGES[k], L = en ? cfg.en : cfg.ko;
@@ -472,7 +577,7 @@ async function releasePage(k, en) {
   const pair = (enTxt, koTxt) => en || !koTxt ? `<p>${escH(enTxt)}</p>` : `<p>${escH(koTxt)}</p><p class="orig">${escH(enTxt)}</p>`;
   let body = "";
   if (latest) {
-    body += `<div class="card"><div class="meta"><span class="pill">${S.latest}</span> ${S.released} ${escH(relDate)} · ${S.src} ${escH(latest.source === "BLS" ? (en ? "U.S. Bureau of Labor Statistics" : "미국 노동통계국(BLS)") : (en ? "Federal Reserve Board" : "미국 연준(Federal Reserve)"))}</div>`;
+    body += `<div class="card"><div class="meta"><span class="pill">${S.latest}</span> ${S.released} ${escH(relDate)} · ${S.src} ${escH(latest.source === "BLS" ? (en ? "U.S. Bureau of Labor Statistics" : "미국 노동통계국(BLS)") : latest.source === "BEA" ? (en ? "U.S. Bureau of Economic Analysis" : "미국 경제분석국(BEA)") : (en ? "Federal Reserve Board" : "미국 연준(Federal Reserve)"))}</div>`;
     body += `<h2 class="hl">${escH(en ? latest.title : pastKo[0] || latest.title)}</h2>${!en && pastKo[0] ? `<p class="orig">${escH(latest.title)}</p>` : ""}<a class="src" href="${escH(latest.url)}" rel="noopener" target="_blank">${S.orig} ↗</a>`
       + `<div class="share"><button type="button" onclick="shareRelease()">📤 ${en ? "Share" : "공유하기"}</button><button type="button" id="cardBtn" onclick="saveReleaseCard()">🖼 ${en ? "Image card" : "이미지 카드"}</button></div></div>`;
     const pick = (arr, ko) => arr.map((s, i) => (en ? s : ko[i] || s));
@@ -480,7 +585,7 @@ async function releasePage(k, en) {
     if (k === "fomc" && diff) for (let i = 0; i < Math.max(adds.length, dels.length); i++) { if (adds[i]) lines.push({ t: "add", s: adds[i] }); if (dels[i]) lines.push({ t: "del", s: dels[i] }); }
     else pick(paras.slice(0, 3), parasKo).forEach((s) => lines.push({ t: "p", s }));
     const share = { k, lang: en ? "en" : "ko", url, date: relDate, lines,
-      tag: k === "fomc" ? (en ? "FOMC statement · vs. previous" : "FOMC 성명 · 직전 대비") : k === "cpi" ? (en ? "US CPI report" : "미국 CPI 소비자물가") : (en ? "US jobs report" : "미국 고용보고서"),
+      tag: k === "fomc" ? (en ? "FOMC statement · vs. previous" : "FOMC 성명 · 직전 대비") : (en ? "US " : "미국 ") + L.name,
       title: k === "fomc" ? (en ? "FOMC statement: what changed" : "FOMC 성명, 이렇게 바뀌었다") : (en ? latest.title : pastKo[0] || latest.title) };
     body += `<script id="share-data" type="application/json">${JSON.stringify(share).replace(/</g, "\\u003c")}</script><script src="/share-card.js" defer></script>`;
     if (k === "fomc") {
@@ -493,12 +598,12 @@ async function releasePage(k, en) {
     const hasKo = !en && parasKo.some(Boolean);
     if (paras.length) body += `<h2>${en || hasKo ? S.key : "핵심 문단 (원문)"}</h2><div class="paras">` + paras.map((p, i) => pair(p, parasKo[i])).join("") + `</div>` + (hasKo ? `<p class="note">${S.tr}</p>` : "");
   } else body += `<p class="note">${S.none}</p>`;
-  body += `<h2>${S.next}</h2><div class="card next">` + (next ? `<b>${escH(fmtWhen(next.at, en, true))}</b>${next.note && !en ? `<div class="note">${escH(next.note)}</div>` : ""}` : `<span class="note">${S.nextNone}</span>`) + `</div>`;
+  body += `<h2>${S.next}</h2><div class="card next">` + (next ? `<b>${escH(fmtWhen(next.at, en, true))}</b>${next.note && !en ? `<div class="note">${escH(next.note)}</div>` : ""}` : `<span class="note">${S.nextNone}</span>`) + `<div class="note" style="margin-top:6px"><a href="${en ? "/en/" : "/"}calendar">📅 ${en ? "Full release calendar →" : "전체 발표 일정 보기 →"}</a></div></div>`;
   body += `<a class="cta" href="${en ? "/en/" : "/"}#news">🔔 ${S.cta}</a>`;
   if (past.length > 1) body += `<h2>${S.pastH}</h2><ul class="past">` + past.map((x, i) => `<li><span>${escH(fmtWhen(x.datetime * 1000, en, false))}</span><a href="${escH(x.url)}" rel="noopener" target="_blank">${escH(en ? x.title : pastKo[i] || x.title)}</a></li>`).join("") + `</ul>`;
   body += `<h2>${S.faqH}</h2>` + L.faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
   const others = Object.keys(REL_PAGES).filter((x) => x !== k).map((x) => `<a href="${en ? "/en/" : "/"}${x}">${escH((en ? REL_PAGES[x].en : REL_PAGES[x].ko).title)}</a>`).join("");
-  body += `<div class="rel"><div class="rt">${S.other}</div>${others}</div>`;
+  body += `<div class="rel"><div class="rt">${S.other}</div><a href="${en ? "/en/" : "/"}calendar">📅 ${en ? "This week's US economic calendar" : "이번 주 미국 경제지표 발표 일정"}</a>${others}</div>`;
   const ld = [
     { "@context": "https://schema.org", "@type": "Article", headline: L.h1, description: desc, inLanguage: en ? "en" : "ko", mainEntityOfPage: url, image: base + (en ? "/og-v2-en.png" : "/og-v2.png"),
       ...(latest ? { datePublished: new Date(latest.datetime * 1000).toISOString(), dateModified: new Date(latest.datetime * 1000).toISOString(), isBasedOn: latest.url } : {}),
@@ -506,27 +611,7 @@ async function releasePage(k, en) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: L.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: L.title, item: url }] },
   ];
-  const ldS = (o) => JSON.stringify(o).replace(/</g, "\\u003c");
-  return { ttl, html: `<!doctype html><html lang="${en ? "en" : "ko"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escH(title)}</title>
-<meta name="description" content="${escH(desc)}">
-<meta name="keywords" content="${escH(L.kw)}">
-<link rel="canonical" href="${url}">
-<link rel="alternate" hreflang="ko" href="${base}/${k}"><link rel="alternate" hreflang="en" href="${base}/en/${k}"><link rel="alternate" hreflang="x-default" href="${base}/en/${k}">
-<meta property="og:type" content="article"><meta property="og:site_name" content="ASTRO IRON"><meta property="og:title" content="${escH(L.title)}"><meta property="og:description" content="${escH(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${base}${en ? "/og-v2-en.png" : "/og-v2.png"}"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/icon-180.png">
-${ld.map((o) => `<script type="application/ld+json">${ldS(o)}</script>`).join("\n")}
-<link rel="stylesheet" href="/ds.css">
-<script>try{var m=localStorage.getItem("theme");if(m==="dark"||(m!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
-<style>.ds-page h1{font-size:25px;line-height:1.35;margin:6px 0 10px;letter-spacing:-.02em}.lead{color:var(--sub);margin:0 0 18px}.ds-page h2{font-size:18px;margin:28px 0 10px}.card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--card);box-shadow:var(--sh-1)}.meta{font-size:12.5px;color:var(--faint)}.pill{display:inline-block;background:var(--accent-soft);color:var(--accent);font-weight:800;border-radius:999px;padding:2px 9px;margin-right:4px}.ds-page h2.hl{margin:10px 0 4px;font-size:19px}.orig{color:var(--faint);font-size:13px;margin:-4px 0 10px}.src{font-size:13px;font-weight:700}.share{display:flex;gap:8px;margin-top:14px}.share button{flex:1;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:700 14px var(--font);padding:11px 8px;border-radius:12px;cursor:pointer}.share button:hover{border-color:var(--accent);color:var(--accent)}.share button:disabled{opacity:.5}.diff>div{border-radius:12px;padding:10px 14px;margin:8px 0}.diff b{font-size:12px}.diff p{margin:4px 0}.add{background:rgba(22,163,74,.09);border-left:3px solid #16A34A}.add b{color:#16A34A}.del{background:rgba(220,38,38,.07);border-left:3px solid #DC2626}.del b{color:#DC2626}.del p:first-of-type{text-decoration:line-through;text-decoration-color:rgba(220,38,38,.5)}.note{font-size:13px;color:var(--faint)}.paras p{margin:0 0 10px}.next b{font-size:17px}.cta{display:inline-block;background:linear-gradient(135deg,#2F6BFF,#4F46E5);color:#fff!important;font-weight:800;padding:13px 22px;border-radius:13px;margin:22px 0 4px;box-shadow:0 8px 22px rgba(47,107,255,.28)}.past{list-style:none;padding:0;margin:0}.past li{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.past span{flex:0 0 auto;color:var(--faint);min-width:118px}details{border-top:1px solid var(--line);padding:12px 0}summary{font-weight:700;cursor:pointer}details p{color:var(--sub);margin:8px 0 0}.rel{border-top:1px solid var(--line);margin-top:26px;padding-top:14px}.rel .rt{font-weight:800;margin-bottom:4px}.rel a{display:block;padding:7px 0;font-weight:600}.foot{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--faint)}</style>
-<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script><script defer src="/_vercel/insights/script.js"></script>
-</head><body class="ds-page"><div class="wrap">
-<div class="top"><a href="${en ? "/en/" : "/"}"><img src="/favicon.svg" alt="" width="20" height="20" style="border-radius:5px;vertical-align:-4px;margin-right:6px">ASTRO IRON</a> › <span>${escH(L.name)}</span> · <a href="${en ? "/" + k : "/en/" + k}" style="font-weight:600">${en ? "한국어" : "English"}</a></div>
-<h1>${escH(L.h1)}</h1>
-<p class="lead">${escH(L.lead)}</p>
-${body}
-<div class="foot">${S.disc}</div>
-</div></body></html>` };
+  return { ttl, html: relShell({ en, k, title, desc, url, ld, kw: L.kw, ogTitle: L.title, name: L.name, h1: L.h1, lead: L.lead, body, disc: S.disc }) };
 }
 
 async function keywordNews(q) {
@@ -738,8 +823,8 @@ export default async function handler(req, res) {
       }
       case "release_page": {
         const k = String(req.query.k || ""), en = req.query.lang === "en";
-        if (!REL_PAGES[k]) return res.status(404).send("Not found");
-        const { html, ttl } = await releasePage(k, en);
+        if (!REL_PAGES[k] && k !== "calendar") return res.status(404).send("Not found");
+        const { html, ttl } = k === "calendar" ? await calendarPage(en) : await releasePage(k, en);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${ttl}, stale-while-revalidate=${ttl < 21600 ? 60 : 604800}`);
         return res.status(200).send(html);
@@ -876,7 +961,7 @@ export default async function handler(req, res) {
       case "peers": return res.status(200).json({ peers: (await fh(`/stock/peers?symbol=${sym}`) || []).slice(0, 6) });
       default: return res.status(400).json({ error: "지원하지 않는 데이터 유형입니다." });
     }
-  } catch (e) {
+  } catch (e) { if (process.env.DEBUG_FIN) console.error(e);
     return res.status(e.code || 500).json({ error: e.msg || "금융 데이터를 불러오지 못했어요." });
   }
 }

@@ -1,5 +1,13 @@
 {
   "rewrites": [
+    { "source": "/ppi", "destination": "/api/finance?type=release_page&k=ppi&lang=ko" },
+    { "source": "/en/ppi", "destination": "/api/finance?type=release_page&k=ppi&lang=en" },
+    { "source": "/pce", "destination": "/api/finance?type=release_page&k=pce&lang=ko" },
+    { "source": "/en/pce", "destination": "/api/finance?type=release_page&k=pce&lang=en" },
+    { "source": "/gdp", "destination": "/api/finance?type=release_page&k=gdp&lang=ko" },
+    { "source": "/en/gdp", "destination": "/api/finance?type=release_page&k=gdp&lang=en" },
+    { "source": "/calendar", "destination": "/api/finance?type=release_page&k=calendar&lang=ko" },
+    { "source": "/en/calendar", "destination": "/api/finance?type=release_page&k=calendar&lang=en" },
     { "source": "/fomc", "destination": "/api/finance?type=release_page&k=fomc&lang=ko" },
     { "source": "/en/fomc", "destination": "/api/finance?type=release_page&k=fomc&lang=en" },
     { "source": "/cpi", "destination": "/api/finance?type=release_page&k=cpi&lang=ko" },

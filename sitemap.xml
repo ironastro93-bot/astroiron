@@ -367,4 +367,12 @@
   <url><loc>https://astroiron.com/en/stocks/tsll.html</loc></url>
   <url><loc>https://astroiron.com/stocks/nvdl.html</loc></url>
   <url><loc>https://astroiron.com/en/stocks/nvdl.html</loc></url>
+  <url><loc>https://astroiron.com/ppi</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/ppi</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/pce</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/pce</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/gdp</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/gdp</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/calendar</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/calendar</loc><changefreq>daily</changefreq></url>
 </urlset>
