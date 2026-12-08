@@ -497,12 +497,61 @@
       offBusy = false;
       if (state.view === "news" && state.newsOfficial) window.renderNews();
     }
+    // ── 핵심 문단 펼치기: 원문 문장을 그대로 뽑아(요약·왜곡 없음) 번역, FOMC 성명은 직전 성명과 비교 ──
+    var det = {}, detOpen = {};
+    var isFomc = function (it) { return /FOMC statement/i.test(it.title || ""); };
+    async function koList(arr) {
+      if (!arr.length || EN || !state.newsKo || !(await azureOn())) return arr.map(function () { return ""; });
+      var objs = arr.map(function (s) { return { title: s }; });
+      await viaAzure(objs);
+      return objs.map(function (o) { return o._ko || ""; });
+    }
+    function lines(arr, ko, cls) {
+      return arr.map(function (s, i) { return '<li class="' + (cls || "") + '">' + (ko[i] ? e(ko[i]) + '<small class="of-orig">' + e(s) + '</small>' : e(s)) + '</li>'; }).join("");
+    }
+    function detailHtml(it) {
+      var d = det[it.url];
+      if (!d || d.loading) return '<div class="of-det"><div class="skel" style="height:64px;border-radius:12px"></div></div>';
+      if (d.err || !d.paras.length) return '<div class="of-det"><p class="of-dnote">' + T("핵심 문단을 가져오지 못했어요. 원문에서 확인해 주세요.", "Couldn't extract the key paragraphs. Please check the source.") + '</p></div>';
+      var h = '<div class="of-det"><div class="of-dh">' + T("핵심 문단 (원문 그대로)", "Key paragraphs (verbatim)") + '</div><ol class="of-paras">' + lines(d.paras, d.koParas || []) + '</ol>';
+      if (d.diff && (d.diff.added.length || d.diff.removed.length)) {
+        h += '<div class="of-dh">' + T("직전 성명 대비 바뀐 문장", "Changed vs. previous statement") + ' <a href="' + e(d.diff.prevUrl) + '" target="_blank" rel="noopener noreferrer">' + T("직전 성명", "Previous") + ' ↗</a></div><ul class="of-diff">' +
+          lines(d.diff.added, d.koAdded || [], "add") + lines(d.diff.removed, d.koRemoved || [], "del") + '</ul>';
+      }
+      return h + '<p class="of-dnote">' + T("요약이 아닌 원문 발췌이며, 번역은 기계 번역입니다. 표·수치 전체는 원문에서 확인하세요.", "Verbatim excerpts, not a summary. See the source for full tables.") + '</p></div>';
+    }
+    function paintDetail(url) {
+      var el = document.querySelector('.of-card[data-u="' + CSS.escape(url) + '"] .of-slot');
+      var it = (off || []).find(function (x) { return x.url === url; });
+      if (el && it) el.innerHTML = detOpen[url] ? detailHtml(it) : "";
+      var btn = document.querySelector('.of-card[data-u="' + CSS.escape(url) + '"] .of-more');
+      if (btn) btn.textContent = detOpen[url] ? T("접기 ▴", "Hide ▴") : (isFomc(it || {}) ? T("핵심·변화 보기 ▾", "Key points & changes ▾") : T("핵심 보기 ▾", "Key points ▾"));
+    }
+    window.ofToggle = async function (url) {
+      detOpen[url] = !detOpen[url];
+      paintDetail(url);
+      if (!detOpen[url] || det[url]) return;
+      det[url] = { loading: true };
+      try { axTrack && axTrack("official_detail", { fomc: /monetary/.test(url) ? 1 : 0 }); } catch (x) {}
+      try {
+        var d = await finApi("official_detail", { url: url });
+        det[url] = { paras: d.paras || [], diff: d.diff || null };
+        paintDetail(url);
+        var k = await koList(det[url].paras);
+        det[url].koParas = k;
+        if (det[url].diff) { det[url].koAdded = await koList(det[url].diff.added); det[url].koRemoved = await koList(det[url].diff.removed); }
+      } catch (x) { det[url] = { err: true, paras: [] }; }
+      paintDetail(url);
+    };
     function card(it) {
-      var ko = state.newsKo && !EN && it._ko;
-      return '<a class="of-card" href="' + e(it.url) + '" target="_blank" rel="noopener noreferrer" onclick="axTrack&&axTrack(\'official_open\',{kind:\'' + e(it.kind) + '\'})">' +
-        '<div class="of-top"><span class="of-src ' + e(it.kind) + '">' + e(SRC[it.kind] || it.source) + '</span><span class="of-date">' + e(dLabel(it.datetime)) + '</span><span class="of-go">' + T("원문", "Source") + ' ↗</span></div>' +
+      var ko = state.newsKo && !EN && it._ko, fomc = isFomc(it);
+      return '<div class="of-card' + (fomc ? " fomc" : "") + '" data-u="' + e(it.url) + '">' +
+        '<div class="of-top"><span class="of-src ' + e(it.kind) + '">' + e(SRC[it.kind] || it.source) + '</span>' + (fomc ? '<span class="of-src fomc">' + (it.pinned ? T("📌 최근 FOMC 성명", "📌 Latest FOMC") : "FOMC") + '</span>' : "") + '<span class="of-date">' + e(dLabel(it.datetime)) + '</span>' +
+        '<a class="of-go" href="' + e(it.url) + '" target="_blank" rel="noopener noreferrer" onclick="axTrack&&axTrack(\'official_open\',{kind:\'' + e(it.kind) + '\'})">' + T("원문", "Source") + ' ↗</a></div>' +
         '<b>' + e(ko || it.title) + '</b>' + (ko ? '<small class="of-orig">' + e(it.title) + '</small>' : "") +
-        (it.summary ? '<p>' + e((state.newsKo && !EN && it._koSum) || it.summary) + '</p>' : "") + '</a>';
+        (it.summary ? '<p>' + e((state.newsKo && !EN && it._koSum) || it.summary) + '</p>' : "") +
+        '<button type="button" class="of-more" onclick="ofToggle(this.closest(\'.of-card\').dataset.u)">' + (detOpen[it.url] ? T("접기 ▴", "Hide ▴") : (fomc ? T("핵심·변화 보기 ▾", "Key points & changes ▾") : T("핵심 보기 ▾", "Key points ▾"))) + '</button>' +
+        '<div class="of-slot">' + (detOpen[it.url] ? detailHtml(it) : "") + '</div></div>';
     }
     function renderOfficial() {
       var body;

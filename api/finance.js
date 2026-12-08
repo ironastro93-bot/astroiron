@@ -182,6 +182,7 @@ function isClickbait(t) { return !t || t.length < 24 || /you won'?t believe|shoc
 // BEA · BLS: 미국 연방정부 저작물(17 U.S.C. §105). 원문 링크와 출처를 항상 함께 표시한다.
 const OFFICIAL_FEEDS = [
   { url: "https://www.federalreserve.gov/feeds/press_all.xml", source: "Federal Reserve", kind: "fed" },
+  { url: "https://www.federalreserve.gov/feeds/press_monetary.xml", source: "Federal Reserve", kind: "fed" },
   { url: "https://www.federalreserve.gov/feeds/speeches.xml", source: "Federal Reserve", kind: "fed_speech" },
   { url: "https://apps.bea.gov/rss/rss.xml", source: "BEA", kind: "bea" },
   { url: "https://www.bls.gov/feed/empsit.rss", source: "BLS", kind: "bls" },
@@ -215,8 +216,82 @@ async function officialNews() {
   const seen = new Set(), items = [];
   for (const it of [].concat(...lists)) { if (seen.has(it.url)) continue; seen.add(it.url); items.push(it); }
   items.sort((a, b) => b.datetime - a.datetime);
+  // 가장 최근 FOMC 성명은 항상 맨 위에 고정 (시장 영향이 가장 큰 발표)
+  const fi = items.findIndex((x) => /FOMC statement/i.test(x.title));
+  if (fi > 0) items.unshift(Object.assign(items.splice(fi, 1)[0], { pinned: true }));
+  else if (fi === 0) items[0].pinned = true;
   const out = items.slice(0, 40);
   if (out.length) { _offCache = out; _offTs = Date.now(); }
+  return out;
+}
+
+// ── 공식 발표 원문 → 핵심 문단 추출 (+ FOMC 성명은 직전 성명과 문장 단위 비교) ──
+// AI 요약 없이 원문 문장을 그대로 뽑아 번역만 하므로 비용 0원·왜곡 없음.
+const OFFICIAL_HOST = /^https:\/\/(www\.|apps\.)?(federalreserve\.gov|bls\.gov|bea\.gov)\/[\w\-./%]*$/;
+function htmlText(s) {
+  return s.replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/&rsquo;|&lsquo;/g, "'").replace(/&rdquo;|&ldquo;/g, '"')
+    .replace(/&mdash;/g, "—").replace(/&ndash;/g, "–").replace(/&hellip;/g, "…").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+}
+function extractParas(html, url) {
+  let body = html;
+  const cut = (startRe, endRe) => {
+    const s = body.search(startRe); if (s >= 0) body = body.slice(s);
+    const e = body.search(endRe); if (e > 0) body = body.slice(0, e);
+  };
+  const isBls = /bls\.gov/.test(url) && /<pre/i.test(html);
+  if (/federalreserve\.gov/.test(url)) cut(/id="article"/, /Implementation Note issued|id="lastUpdate"|<footer/);
+  else if (isBls) { cut(/<pre[^>]*>/i, /<\/pre>/i); body = body.replace(/^<pre[^>]*>/i, ""); }
+  else cut(/<main|field--name-body/, /<footer|NEXT RELEASE|Next release:/);
+  body = body.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<table[\s\S]*?<\/table>/gi, " ");
+  const raw = isBls
+    ? body.replace(/<[^>]+>/g, "").split(/\r?\n\s*\r?\n/).map(htmlText)
+    : (body.match(/<p[\s>][\s\S]*?<\/p>/gi) || []).map((p) => { let t = htmlText(p); if (/^For release/i.test(t) && t.includes("-->")) t = t.slice(t.lastIndexOf("-->") + 3).trim(); return t; });
+  return raw.filter((p) => p.length >= 60 && !/^(For release|For media inquiries|Note:|Implementation Note|Last Update|Share\b)/i.test(p)
+    && !/embargoed|Technical information|Media contact|This news release presents|\* {0,2}\w+@bls\.gov/i.test(p)).map((p) => p.slice(0, 900));
+}
+const sentences = (paras) => [].concat(...paras.map((p) => p.split(/(?<=[.;])(?<!\b[A-Z]\.)\s+(?=[A-Z])/))).map((s) => s.trim()).filter((s) => s.length > 20);
+let _monCache = null, _monTs = 0;
+async function fomcStatementUrls() {
+  if (_monCache && Date.now() - _monTs < 60 * 60 * 1000) return _monCache;
+  const t = withTimeout();
+  try {
+    const r = await fetch("https://www.federalreserve.gov/feeds/press_monetary.xml", { signal: t.signal, headers: OFFICIAL_UA });
+    if (!r.ok) return [];
+    const xml = await r.text();
+    const urls = (xml.match(/<item[\s>][\s\S]*?<\/item>/g) || []).filter((b) => /FOMC statement/i.test(b))
+      .map((b) => { const m = b.match(/<link>\s*(?:<!\[CDATA\[)?\s*(https:[^\s<\]]+)/); return m ? m[1] : ""; }).filter(Boolean);
+    if (urls.length) { _monCache = urls; _monTs = Date.now(); }
+    return urls;
+  } catch { return []; } finally { t.done(); }
+}
+async function fetchOfficialPage(url) {
+  const t = withTimeout();
+  try { const r = await fetch(url, { signal: t.signal, headers: OFFICIAL_UA }); return r.ok ? await r.text() : ""; }
+  catch { return ""; } finally { t.done(); }
+}
+const _detailCache = new Map();
+async function officialDetail(url) {
+  if (_detailCache.has(url)) return _detailCache.get(url);
+  const html = await fetchOfficialPage(url);
+  if (!html) return null;
+  const paras = extractParas(html, url);
+  const out = { url, paras: paras.slice(0, 5), diff: null };
+  if (/federalreserve\.gov\/newsevents\/pressreleases\/monetary/.test(url) && /FOMC statement/i.test(html.slice(0, 120000))) {
+    const list = await fomcStatementUrls();
+    const i = list.indexOf(url), prevUrl = i >= 0 ? list[i + 1] : list.find((u) => u !== url && u < url);
+    if (prevUrl) {
+      const prevParas = extractParas(await fetchOfficialPage(prevUrl), prevUrl);
+      if (prevParas.length) {
+        const cur = sentences(paras), prev = sentences(prevParas);
+        const ps = new Set(prev), cs = new Set(cur);
+        out.paras = paras.slice(0, 8);
+        out.diff = { prevUrl, added: cur.filter((s) => !ps.has(s)).slice(0, 8), removed: prev.filter((s) => !cs.has(s)).slice(0, 8) };
+      }
+    }
+  }
+  if (out.paras.length) { if (_detailCache.size > 200) _detailCache.clear(); _detailCache.set(url, out); }
   return out;
 }
 
@@ -416,6 +491,14 @@ export default async function handler(req, res) {
       case "official_news":
         res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=1800");
         return res.status(200).json({ news: await officialNews(), license: "Public domain (U.S. Government / Federal Reserve Board). Source links included." });
+      case "official_detail": {
+        const u = String(req.query.url || "");
+        if (!OFFICIAL_HOST.test(u)) return res.status(400).json({ error: "허용되지 않은 주소" });
+        const d = await officialDetail(u);
+        if (!d || !d.paras.length) return res.status(200).json({ url: u, paras: [], diff: null });
+        res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+        return res.status(200).json(d);
+      }
       case "keyword_news":
         return res.status(200).json({ news: await keywordNews(query || "SpaceX") });
       case "worldnews":

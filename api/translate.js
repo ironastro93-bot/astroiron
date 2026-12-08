@@ -60,7 +60,7 @@ async function azureBatch(texts) {
 }
 
 async function translateMany(list) {
-  const src = list.map((x) => String(x || "").slice(0, 500).trim());
+  const src = list.map((x) => String(x || "").slice(0, 1000).trim());
   const out = src.map((s) => (s ? cGet(s) : ""));
   const need = [...new Set(src.filter((s, i) => s && !out[i]))];
   if (need.length) {

@@ -848,3 +848,25 @@ html[data-size="xl"] #app{zoom:1.17}
 .of-card p{margin:8px 0 0;font-size:13.5px;color:var(--sub);line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .of-note{margin:var(--s4) 0 0;font-size:11.5px;color:var(--faint);line-height:1.55}
 @media(max-width:640px){.of-head{flex-direction:column;align-items:stretch}.of-head h1{font-size:22px}.of-act{justify-content:flex-start}.of-card{padding:var(--s4)}.of-card b{font-size:15px}}
+/* v3 · official release key paragraphs + FOMC diff */
+.of-card:hover{transform:none}
+.of-card.fomc{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.of-src.fomc{background:color-mix(in srgb,#F59E0B 16%,transparent);color:#B45309}
+[data-theme="dark"] .of-src.fomc{color:#FBBF24}
+.of-go{text-decoration:none}
+.of-go:hover{color:var(--accent)}
+.of-more{margin-top:10px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--accent);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+.of-more:hover{border-color:var(--accent);background:var(--accent-soft)}
+.of-det{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.of-dh{display:flex;align-items:center;gap:8px;margin:4px 0 8px;font-size:12px;font-weight:800;color:var(--sub);letter-spacing:.02em}
+.of-dh a{margin-left:auto;font-weight:700;color:var(--faint);text-decoration:none}
+.of-paras,.of-diff{margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6;color:var(--ink)}
+.of-diff{list-style:none;padding-left:0}
+.of-diff li{padding:8px 10px 8px 30px;border-radius:10px;position:relative}
+.of-diff li::before{position:absolute;left:10px;top:8px;font-weight:900}
+.of-diff li.add{background:color-mix(in srgb,#22C55E 10%,transparent)}
+.of-diff li.add::before{content:"+";color:#16A34A}
+.of-diff li.del{background:color-mix(in srgb,#EF4444 9%,transparent);color:var(--sub)}
+.of-diff li.del::before{content:"−";color:#DC2626}
+.of-paras .of-orig,.of-diff .of-orig{font-size:11.5px}
+.of-dnote{margin:0;font-size:11.5px;color:var(--faint);line-height:1.5}
