@@ -850,6 +850,20 @@ async function stockNames() {
   if (Object.keys(out.ko).length) _tkNames = out;
   return out;
 }
+// 종목별 다음 실적 발표일 (실적 페이지가 있는 종목 전체): Finnhub 확정일 → 없으면 지난 발표 주기로 추정
+let _upEarn = null;
+async function upcomingEarnList(names) {
+  if (_upEarn && Date.now() - _upEarn.t < 6 * 3600e3) return _upEarn.d;
+  const today = etDayOf(Date.now()), tks = Object.keys(names.ko);
+  let conf = {};
+  if (KEY) { try { const j = await fh(`/calendar/earnings?from=${today}&to=${addDays(today, 100)}`); for (const r of (j && j.earningsCalendar) || []) if (r && names.ko[r.symbol] && (!conf[r.symbol] || r.date < conf[r.symbol])) conf[r.symbol] = r.date; } catch { conf = {}; } }
+  const list = (await pooled(tks, 12, async (t) => {
+    const ev = await chartEvents(t).catch(() => null); if (!ev || !(ev.earn || []).length) return null; // 실적 페이지가 없는 종목(ETF 등) 제외
+    const ne = nextEarn({ ev, next: conf[t] || null }); return ne ? { t, day: ne.day, est: ne.est } : null;
+  })).filter(Boolean).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.t < b.t ? -1 : 1));
+  if (list.length) _upEarn = { t: Date.now(), d: list };
+  return list;
+}
 async function earningsPage(en) {
   const now = Date.now(), etDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
   const today = etDay(now), dow = new Date(today + "T12:00:00Z").getUTCDay();
@@ -887,6 +901,21 @@ async function earningsPage(en) {
     body += `<div class="cal-row${done ? " done" : ""}"><span class="tm">${escH(r.symbol)}</span><span class="nm">${nm ? `<b>${escH(nm)}</b> ` : ""}<span class="sub">${escH(hourL(r.hour))} · ${escH(r.year + " Q" + r.quarter)}</span><span class="sub">${escH(sub)}${done && sur != null ? (sur >= 0 ? (en ? " ✅ beat" : " ✅ 예상 상회") : (en ? " ⚠️ miss" : " ⚠️ 예상 하회")) : ""}</span></span>`
       + (link ? `<a class="go" href="${link}">${en ? "Stock →" : "종목 →"}</a>` : "") + `</div>`;
   }
+  // 종목별 다음 실적 발표일 (달별)
+  try {
+    const up = await upcomingEarnList(names);
+    if (up.length) {
+      const mL = (d) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", year: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z"));
+      const dL = (d) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", month: "short", day: "numeric", weekday: "short" }).format(new Date(d + "T12:00:00Z"));
+      body += `<h2 id="by-stock">${en ? `Next earnings date by stock (${up.length})` : `종목별 다음 실적 발표일 (${up.length}개)`}</h2><p class="note">${en ? "“Est.” = estimated from the company's past report dates, not yet confirmed. Tap a stock for its earnings history and how the stock reacted." : "‘추정’은 회사가 아직 확정하지 않아 지난 발표 주기로 계산한 날짜입니다. 종목을 누르면 지난 실적과 발표 후 주가 반응을 볼 수 있습니다."}</p>`;
+      let lm = "";
+      for (const x of up) {
+        const m = x.day.slice(0, 7); if (m !== lm) { body += `<div class="cal-day">${escH(mL(x.day))}</div>`; lm = m; }
+        const nm = (en ? names.en[x.t.toUpperCase()] : names.ko[x.t.toUpperCase()]) || x.t;
+        body += `<div class="cal-row"><span class="tm">${escH(dL(x.day))}</span><span class="nm"><b>${escH(nm)}</b> <span class="sub">${escH(x.t)}${x.est ? (en ? " · est." : " · 추정") : ""}</span></span><a class="go" href="${en ? "/en" : ""}/earnings/${x.t.toLowerCase()}">${en ? "Earnings →" : "실적 →"}</a></div>`;
+      }
+    }
+  } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
   body += `<a class="cta" href="${en ? "/en/" : "/"}">📈 ${en ? "Open live quotes & AI analysis →" : "실시간 시세·AI 분석 열기 →"}</a>`;
   const faq = en
     ? [["What do 'before open' and 'after close' mean?", "Most US companies report either before the 9:30 a.m. ET open or after the 4:00 p.m. ET close. The stock usually reacts in pre-market or after-hours trading."], ["What is an EPS surprise?", "The difference between reported earnings per share and the analyst consensus estimate. A beat or miss often moves the stock more than the absolute number."], ["Where does the schedule come from?", "From a market-data earnings calendar (Finnhub), refreshed hourly. Companies can change dates; check investor-relations pages before trading."]]
@@ -1774,11 +1803,31 @@ async function earnReactions(sym, days) {
   const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`);
   const r = j?.chart?.result?.[0], ts = r?.timestamp || [], cl = r?.indicators?.quote?.[0]?.close || [];
   const px = []; for (let i = 0; i < ts.length; i++) if (typeof cl[i] === "number") px.push([etDayOf(ts[i] * 1000), cl[i]]);
-  return days.map((day) => {
+  const out = days.map((day) => {
     let b = null, a = null;
     for (const [dd, c] of px) { if (dd < day) b = [dd, c]; else if (dd > day && !a) a = [dd, c]; }
     return b && a ? { day, before: b, after: a, pct: ((a[1] - b[1]) / b[1]) * 100 } : { day };
   });
+  out.px = px; // 차트용 일별 종가
+  return out;
+}
+// 2년 주가 선 차트 + 실적 발표일 표시(점 색 = 발표 후 등락)
+function earnChartSvg(px, re, en) {
+  if (!px || px.length < 30) return "";
+  const W = 600, H = 230, pl = 8, pr = 8, pt = 26, pb = 22, n = px.length;
+  const v = px.map((p) => p[1]), mn = Math.min(...v), mx = Math.max(...v), rg = mx - mn || 1;
+  const X = (i) => pl + (i / (n - 1)) * (W - pl - pr), Y = (c) => pt + (1 - (c - mn) / rg) * (H - pt - pb);
+  const UP = en ? "#16A34A" : "#E5484D", DN = en ? "#DC2626" : "#3B6FE0";
+  let path = ""; px.forEach((p, i) => { path += (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p[1]).toFixed(1); });
+  let dots = "";
+  for (const r of re) {
+    if (r.pct == null) continue;
+    const i = px.findIndex((p) => p[0] > r.day); if (i < 0) continue;
+    const x = X(i), y = Y(px[i][1]), c = r.pct >= 0 ? UP : DN, lab = (r.pct >= 0 ? "+" : "") + r.pct.toFixed(1) + "%";
+    dots += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${pt - 4}" y2="${H - pb}" stroke="${c}" stroke-opacity=".25" stroke-dasharray="3 3"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${c}" stroke="#fff" stroke-width="1.5"/><text x="${Math.min(W - 24, Math.max(24, x)).toFixed(1)}" y="${pt - 9}" text-anchor="middle" font-size="12" font-weight="700" fill="${c}">${lab}</text>`;
+  }
+  const yl = (d) => d.slice(0, 7).replace("-", ".");
+  return `<div class="card" style="padding:12px 14px"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${en ? "Two-year price chart with earnings dates" : "2년 주가와 실적 발표일"}" style="display:block;width:100%;height:auto"><path d="${path}" fill="none" stroke="var(--accent,#2F6BFF)" stroke-width="1.8"/>${dots}<text x="${pl}" y="${H - 5}" font-size="11" fill="#8a93a6">${yl(px[0][0])}</text><text x="${W - pr}" y="${H - 5}" font-size="11" fill="#8a93a6" text-anchor="end">${yl(px[n - 1][0])}</text></svg><p class="note" style="margin:6px 0 0">${en ? "Line: daily close over 2 years. Dots: earnings reports, colored by the next-day move." : "선은 최근 2년 일별 종가, 점은 실적 발표일입니다. 점 색은 발표 다음 날 등락(오르면 빨강, 내리면 파랑)입니다."}</p></div>`;
 }
 async function earnPage(t, en) {
   const sym = t.toUpperCase(), names = await stockNames();
@@ -1799,7 +1848,7 @@ async function earnPage(t, en) {
   let body = `<style>.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}.wt td,.wt th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.wt td:first-child,.wt th:first-child{text-align:left}.up{color:${en ? "#16A34A" : "#E5484D"};font-weight:700}.dn{color:${en ? "#DC2626" : "#3B6FE0"};font-weight:700}.next{font-size:15px}</style>`;
   if (S.length) body += `<div class="card"><p style="margin:0;line-height:1.8">${escH(S.join(" "))}</p></div>`;
   if (ne) body += `<h2>${en ? "Next earnings date" : "다음 실적 발표일"}</h2><div class="card next"><b>${escH(fmtDay(ne.day, en))}</b> <span class="meta">${ne.est ? (en ? "estimated from past report dates (not confirmed)" : "지난 발표 주기로 추정한 날짜 (회사 발표 전)") : (en ? "scheduled" : "예정")}</span></div>`;
-  if (re.length) body += `<h2>${en ? "Stock reaction to recent earnings" : "최근 실적 발표와 주가 반응"}</h2><table class="wt"><tr><th>${en ? "Report date" : "발표일"}</th><th>${en ? "Close before" : "발표 전 종가"}</th><th>${en ? "Close after" : "발표 후 종가"}</th><th>${en ? "Move" : "변동"}</th></tr>`
+  if (re.length) body += `<h2>${en ? "Stock reaction to recent earnings" : "최근 실적 발표와 주가 반응"}</h2>${earnChartSvg(re.px, re, en)}<table class="wt"><tr><th>${en ? "Report date" : "발표일"}</th><th>${en ? "Close before" : "발표 전 종가"}</th><th>${en ? "Close after" : "발표 후 종가"}</th><th>${en ? "Move" : "변동"}</th></tr>`
     + re.map((x) => `<tr><td>${escH(fmtDay(x.day, en))}</td><td>${x.before ? usd2(x.before[1]) : "–"}</td><td>${x.after ? usd2(x.after[1]) : "–"}</td><td class="${x.pct == null ? "" : cls(x.pct)}">${x.pct == null ? "–" : sgn(x.pct)}</td></tr>`).join("") + `</table><p class="note">${en ? "Report date = the day the company filed its earnings 8-K with the SEC. Move = previous trading day's close to next trading day's close." : "발표일은 회사가 SEC에 실적 공시(8-K)를 낸 날입니다. 변동은 발표 직전 거래일 종가 → 다음 거래일 종가 기준입니다."}</p>`;
   if (d.earn.length) body += `<h2>${en ? "EPS vs. estimates" : "주당순이익(EPS) 실제 vs 예상"}</h2><table class="wt"><tr><th>${en ? "Quarter" : "분기"}</th><th>${en ? "Actual" : "실제"}</th><th>${en ? "Estimate" : "예상"}</th><th>${en ? "Surprise" : "서프라이즈"}</th></tr>`
     + d.earn.map((e) => `<tr><td>${escH(e.year + " Q" + e.quarter)}</td><td>${typeof e.actual === "number" ? usd2(e.actual) : "–"}</td><td>${typeof e.estimate === "number" ? usd2(e.estimate) : "–"}</td><td class="${typeof e.surprisePercent === "number" ? cls(e.surprisePercent) : ""}">${typeof e.surprisePercent === "number" ? sgn(e.surprisePercent) : "–"}</td></tr>`).join("") + `</table>`;
@@ -1889,6 +1938,16 @@ export default async function handler(req, res) {
       case "candle":
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
         return res.status(200).json({ candles: await getCandles(sym, resolution) });
+      case "watch_events": { // 캘린더용: 관심종목 실적(추정)·배당락일
+        const list = String(req.query.symbols || "").toUpperCase().split(",").filter((x) => /^[A-Z0-9.]{1,6}$/.test(x)).slice(0, 40);
+        const out = await pooled(list, 8, async (s) => {
+          const ev = await chartEvents(s).catch(() => null); if (!ev) return null;
+          const today = etDayOf(Date.now()), d = { ev, next: null };
+          return { s, ne: nextEarn(d), nd: nextDiv(d), divs: (ev.div || []).filter((x) => x.d > addDays(today, -400)) };
+        });
+        res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
+        return res.status(200).json({ items: out.filter(Boolean) });
+      }
       case "chart_events":
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
         res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");

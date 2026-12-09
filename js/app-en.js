@@ -1212,7 +1212,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-en.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=db68bf2e20";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=502c585ef8";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load the portfolio. Please refresh.</div>'})}
 // ═══ 뷰: 계산기 ═══
 window.calcExample=(k)=>{const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v};if(k==="r"){set("r_buy",180);set("r_sell",200);set("r_qty",10);calcReturn()}else if(k==="c"){set("c_p",1000);set("c_r",8);set("c_y",10);calcCompound()}else if(k==="d"){set("d_inv",10000);set("d_y",4);calcDiv()}};
@@ -1888,7 +1888,17 @@ async function loadEarningsCal(){
   var d=cGet(ck);
   if(!d){try{d=await finApi("earnings_cal",{query:w.join(","),from:from,to:to});cSet(ck,d)}catch(e){d={earnings:[]}}}
   var map={};(d.earnings||[]).forEach(function(e){(map[e.date]=map[e.date]||[]).push(e.ticker)});
-  window._earnCal=map;if(state.view==="cal")render();
+  // 관심종목 배당락일(기록·추정) + Finnhub에 없는 다음 실적일(추정)
+  var wk="wev_"+w.slice().sort().join(","),wv=cGet(wk);
+  if(!wv){try{wv=await finApi("watch_events",{symbols:w.join(",")});cSet(wk,wv)}catch(e){wv={items:[]}}}
+  var dv={},est={},today=new Date().toISOString().slice(0,10),inM=function(x){return x>=from&&x<=to};
+  var hasFut={};Object.keys(map).forEach(function(dd){if(dd>=today)map[dd].forEach(function(t){hasFut[t]=1})});
+  (wv.items||[]).forEach(function(it){
+    (it.divs||[]).forEach(function(x){if(inM(x.d))(dv[x.d]=dv[x.d]||[]).push({s:it.s,amt:x.a})});
+    if(it.nd&&inM(it.nd.day)&&!(dv[it.nd.day]||[]).some(function(x){return x.s===it.s}))(dv[it.nd.day]=dv[it.nd.day]||[]).push({s:it.s,amt:it.nd.amt,est:1});
+    if(it.ne&&it.ne.est&&!hasFut[it.s]&&inM(it.ne.day)){(map[it.ne.day]=map[it.ne.day]||[]).push(it.s);est[it.s]=1}
+  });
+  window._earnCal=map;window._earnEst=est;window._divCal=dv;if(state.view==="cal")render();
 }
 // ═══ 모의투자: 본체는 /js/paper-en.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 function ppSession(){var now=new Date();var et=new Date(now.getTime()+now.getTimezoneOffset()*60000-4*3600000);var d=et.getDay(),m=et.getHours()*60+et.getMinutes();if(d===0||d===6)return{k:"closed",t:"Market closed (weekend)"};if(m>=240&&m<570)return{k:"pre",t:"Pre-market"};if(m>=570&&m<960)return{k:"reg",t:"Regular session"};if(m>=960&&m<1200)return{k:"post",t:"After-hours"};return{k:"closed",t:"Market closed"}}
