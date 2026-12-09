@@ -5,3 +5,4 @@ User-agent: Yeti
 Allow: /
 
 Sitemap: https://astroiron.com/sitemap.xml
+Sitemap: https://astroiron.com/sitemap-weekly.xml

@@ -372,4 +372,6 @@
   <url><loc>https://astroiron.com/en/calendar</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/earnings</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/en/earnings</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/weekly</loc><changefreq>weekly</changefreq></url>
+  <url><loc>https://astroiron.com/en/weekly</loc><changefreq>weekly</changefreq></url>
 </urlset>
