@@ -1007,6 +1007,55 @@ async function stockTemplate(t, en) {
   try { return await readFile(new URL(rel, import.meta.url), "utf8"); }
   catch { try { return await readFile(`${process.cwd()}/stock-tpl/${en ? "en" : "ko"}/${t}.html`, "utf8"); } catch { return null; } }
 }
+// 최근 3개월 일별 종가 (미니 차트·공유 이미지용)
+async function stockHist(sym) {
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=3mo&interval=1d`);
+  const r = j?.chart?.result?.[0], ts = r?.timestamp || [], cl = r?.indicators?.quote?.[0]?.close || [];
+  const out = [];
+  for (let i = 0; i < ts.length; i++) if (typeof cl[i] === "number" && isFinite(cl[i])) out.push([etDayOf(ts[i] * 1000), cl[i]]);
+  return out.length >= 5 ? out : [];
+}
+// 종가 배열 → SVG 경로 (w×h 안에 맞춤)
+function sparkPath(vals, w, h, pad = 4) {
+  const mn = Math.min(...vals), mx = Math.max(...vals), rg = mx - mn || 1;
+  return vals.map((v, i) => `${i ? "L" : "M"}${((i / (vals.length - 1)) * w).toFixed(1)} ${(pad + (1 - (v - mn) / rg) * (h - 2 * pad)).toFixed(1)}`).join(" ");
+}
+function sparkSvg(hist, en) {
+  if (!hist || hist.length < 5) return "";
+  const vals = hist.map((x) => x[1]), first = vals[0], last = vals[vals.length - 1], chg = ((last - first) / first) * 100;
+  const up = chg >= 0, col = up ? "#16a34a" : "#dc2626", W = 600, H = 120, line = sparkPath(vals, W, H);
+  const hi = Math.max(...vals), lo = Math.min(...vals);
+  const md = (iso) => en ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(iso + "T12:00:00Z")) : `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
+  return `<div class="spk"><div class="spk-h"><b>${en ? "Last 3 months" : "최근 3개월 주가"}</b> <span class="${up ? "up" : "dn"}">${(up ? "+" : "") + chg.toFixed(1)}%</span><span class="asof">${en ? "High" : "최고"} ${usd2(hi)} · ${en ? "Low" : "최저"} ${usd2(lo)}</span></div>`
+    + `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${en ? "3-month price chart" : "3개월 주가 차트"}"><path d="${line} L${W} ${H} L0 ${H} Z" fill="${col}" fill-opacity=".12"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`
+    + `<div class="spk-x"><span>${md(hist[0][0])}</span><span>${md(hist[hist.length - 1][0])}</span></div></div>`;
+}
+// 종목 공유 이미지 (1200×630 PNG, 라틴 글꼴만 → 영문 이름 사용)
+async function stockOgPng(t) {
+  const sym = t.toUpperCase(), names = await stockNames();
+  if (!names.ko[sym]) return null;
+  const d = await stockData(sym);
+  const { ImageResponse } = await import("@vercel/og");
+  const q = d.q || {}, cp = typeof q.changePercent === "number" ? q.changePercent : null, up = cp == null || cp >= 0, col = up ? "#22c55e" : "#ef4444";
+  const vals = (d.hist || []).map((x) => x[1]);
+  const h = (type, props, ...children) => ({ type, props: { ...props, children: children.length <= 1 ? children[0] : children } });
+  const name = String(names.en[sym] || sym).slice(0, 38);
+  const chart = vals.length >= 5
+    ? h("svg", { width: 1080, height: 230, viewBox: "0 0 1080 230", style: { marginTop: 18 } },
+        h("path", { d: sparkPath(vals, 1080, 230, 8) + " L1080 230 L0 230 Z", fill: col, fillOpacity: 0.14 }),
+        h("path", { d: sparkPath(vals, 1080, 230, 8), fill: "none", stroke: col, strokeWidth: 5 }))
+    : h("div", { style: { height: 248 } });
+  const el = h("div", { style: { width: 1200, height: 630, display: "flex", flexDirection: "column", padding: "52px 60px", background: "linear-gradient(135deg,#0b1020 0%,#111a33 100%)", color: "#fff", fontFamily: "sans-serif" } },
+    h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 28, color: "#9fb0d0" } }, h("span", {}, "ASTRO IRON"), h("span", {}, "astroiron.com")),
+    h("div", { style: { display: "flex", alignItems: "baseline", marginTop: 26 } }, h("span", { style: { fontSize: 76, fontWeight: 800 } }, sym), h("span", { style: { fontSize: 36, color: "#c7d2fe", marginLeft: 22 } }, name)),
+    h("div", { style: { display: "flex", alignItems: "baseline", marginTop: 6 } },
+      h("span", { style: { fontSize: 64, fontWeight: 800 } }, typeof q.price === "number" ? usd2(q.price) : "—"),
+      cp == null ? h("span", {}, "") : h("span", { style: { fontSize: 44, fontWeight: 800, color: col, marginLeft: 24 } }, (cp >= 0 ? "+" : "") + cp.toFixed(2) + "%"),
+      vals.length >= 5 ? h("span", { style: { fontSize: 26, color: "#9fb0d0", marginLeft: 24 } }, "3M " + ((vals[vals.length - 1] - vals[0]) / vals[0] * 100 >= 0 ? "+" : "") + ((vals[vals.length - 1] - vals[0]) / vals[0] * 100).toFixed(1) + "%") : h("span", {}, "")),
+    chart);
+  const img = new ImageResponse(el, { width: 1200, height: 630 });
+  return Buffer.from(await img.arrayBuffer());
+}
 async function stockData(sym) {
   const hit = _stockCache.get(sym);
   if (hit && Date.now() - hit.t < 20 * 60000) return hit.d;
@@ -1016,13 +1065,14 @@ async function stockData(sym) {
     if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc }; } catch { /* fallback */ } }
     return yahooQuote(sym);
   };
-  const [yq, met, earn, rec, news, cal] = await Promise.all([
+  const [yq, met, earn, rec, news, cal, hist] = await Promise.all([
     safe(fq()),
     KEY ? safe(fh(`/stock/metric?symbol=${sym}&metric=all`)) : null,
     KEY ? safe(fh(`/stock/earnings?symbol=${sym}`)) : null,
     KEY ? safe(fh(`/stock/recommendation?symbol=${sym}`)) : null,
     KEY ? safe(fh(`/company-news?symbol=${sym}&from=${iso(new Date(Date.now() - 10 * 86400000))}&to=${iso(today)}`)) : null,
     KEY ? safe(fh(`/calendar/earnings?from=${iso(today)}&to=${iso(new Date(Date.now() + 100 * 86400000))}&symbol=${sym}`)) : null,
+    safe(stockHist(sym)),
   ]);
   const m = (met && met.metric) || {};
   const seen = new Set();
@@ -1033,6 +1083,7 @@ async function stockData(sym) {
     news: (Array.isArray(news) ? news : []).filter((x) => { const k = String(x.headline || "").toLowerCase().slice(0, 50); if (!x.headline || !x.url || seen.has(k) || isClickbait(x.headline)) return false; seen.add(k); return true; }).slice(0, 5)
       .map((x) => ({ title: x.headline, url: x.url, source: x.source, dt: x.datetime })),
     next: ((cal && cal.earningsCalendar) || []).map((e) => e.date).filter(Boolean).sort()[0] || null,
+    hist: hist || [],
     at: Date.now(),
   };
   if (_stockCache.size > 300) _stockCache.clear();
@@ -1086,6 +1137,7 @@ function stockBlock(sym, name, d, en, koNews) {
   if (d.next) S.push(en ? `The next earnings report is expected on ${d.next}.` : `다음 실적 발표 예정일은 ${d.next}입니다.`);
   let h = `<div class="card live"><h2>${L.snap}</h2><div class="asof">${L.asof}: ${escH(when)}</div>`;
   if (S.length) h += `<p class="sum"><b>${L.sum}</b> — ${escH(S.join(" "))}</p>`;
+  h += sparkSvg(d.hist, en);
   if (rows.length) h += `<dl class="kv">` + rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${escH(v)}</dd></div>`).join("") + `</dl>`;
   h += `</div>`;
   if (d.earn.length || d.next) {
@@ -1104,7 +1156,7 @@ function stockBlock(sym, name, d, en, koNews) {
   h += `<p class="asof" style="margin:4px 2px 0">${L.note}</p>`;
   return h;
 }
-const STOCK_CSS = `<style>.card.live .asof,.asof{color:var(--faint,#8a93a6);font-size:12px}.card .sum{line-height:1.75;margin:8px 0 12px}.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}@media(min-width:640px){.kv{grid-template-columns:repeat(4,minmax(0,1fr))}}.kv div{border:1px solid var(--line,#2a3142);border-radius:10px;padding:8px 10px}.kv dt{font-size:12px;color:var(--faint,#8a93a6)}.kv dd{margin:2px 0 0;font-weight:800;font-variant-numeric:tabular-nums}.et{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.et th,.et td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line,#2a3142)}.et th:first-child,.et td:first-child{text-align:left}.et .up{color:#16a34a}.et .dn{color:#dc2626}.nl{margin:0;padding-left:18px;line-height:1.7}.nl li{margin:4px 0}</style>`;
+const STOCK_CSS = `<style>.card.live .asof,.asof{color:var(--faint,#8a93a6);font-size:12px}.card .sum{line-height:1.75;margin:8px 0 12px}.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}@media(min-width:640px){.kv{grid-template-columns:repeat(4,minmax(0,1fr))}}.kv div{border:1px solid var(--line,#2a3142);border-radius:10px;padding:8px 10px}.kv dt{font-size:12px;color:var(--faint,#8a93a6)}.kv dd{margin:2px 0 0;font-weight:800;font-variant-numeric:tabular-nums}.et{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.et th,.et td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line,#2a3142)}.et th:first-child,.et td:first-child{text-align:left}.et .up{color:#16a34a}.et .dn{color:#dc2626}.nl{margin:0;padding-left:18px;line-height:1.7}.nl li{margin:4px 0}.spk{margin:0 0 12px}.spk-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-size:13.5px;margin-bottom:6px}.spk-h .asof{margin-left:auto}.spk .up{color:#16a34a;font-weight:800}.spk .dn{color:#dc2626;font-weight:800}.spk svg{display:block;width:100%;height:110px}.spk-x{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint,#8a93a6);margin-top:4px}</style>`;
 async function stockPage(t, en) {
   const tpl = await stockTemplate(t, en);
   if (!tpl) return null;
@@ -1116,7 +1168,8 @@ async function stockPage(t, en) {
     const koNews = !en && d.news.length ? await toKo(d.news.map((n) => n.title)) : null;
     block = stockBlock(sym, name, d, en, koNews);
   } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
-  let html = tpl.replace("</head>", STOCK_CSS + "</head>");
+  let html = tpl.replace("</head>", STOCK_CSS + "</head>")
+    .replace(/content="https:\/\/astroiron\.com\/og-v2(-en)?\.png"/, `content="https://astroiron.com/og/stock/${t}.png"`);
   const i = html.indexOf('<div class="card"><h2>');
   if (block && i > 0) html = html.slice(0, i) + block + "\n" + html.slice(i);
   return html;
@@ -1171,6 +1224,16 @@ export default async function handler(req, res) {
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
         return res.status(200).send(html);
+      }
+      case "stock_og": {
+        const t = String(req.query.t || "").toLowerCase();
+        if (!/^[a-z0-9-]{1,8}$/.test(t)) return res.status(404).send("Not found");
+        let png = null;
+        try { png = await stockOgPng(t); } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
+        if (!png) { res.setHeader("Cache-Control", "public, s-maxage=300"); return res.redirect(302, "/og-v2.png"); }
+        res.setHeader("Content-Type", "image/png");
+        res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400");
+        return res.status(200).send(png);
       }
       case "weekly_page": {
         const en = req.query.lang === "en", dq = req.query.d ? String(req.query.d) : "";

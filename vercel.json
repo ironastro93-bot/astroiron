@@ -9,6 +9,7 @@
     { "source": "/en/pce", "destination": "/api/finance?type=release_page&k=pce&lang=en" },
     { "source": "/gdp", "destination": "/api/finance?type=release_page&k=gdp&lang=ko" },
     { "source": "/en/gdp", "destination": "/api/finance?type=release_page&k=gdp&lang=en" },
+    { "source": "/og/stock/:t([a-z0-9-]+).png", "destination": "/api/finance?type=stock_og&t=:t" },
     { "source": "/weekly", "destination": "/api/finance?type=weekly_page&lang=ko" },
     { "source": "/en/weekly", "destination": "/api/finance?type=weekly_page&lang=en" },
     { "source": "/weekly/:d(\\d{4}-\\d{2}-\\d{2})", "destination": "/api/finance?type=weekly_page&d=:d&lang=ko" },
