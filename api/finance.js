@@ -494,7 +494,7 @@ function relShell(o) {
 <meta name="keywords" content="${escH(o.kw)}">
 <link rel="canonical" href="${url}">
 <link rel="alternate" hreflang="ko" href="${base}/${k}"><link rel="alternate" hreflang="en" href="${base}/en/${k}"><link rel="alternate" hreflang="x-default" href="${base}/en/${k}">
-<meta property="og:type" content="article"><meta property="og:site_name" content="ASTRO IRON"><meta property="og:title" content="${escH(o.ogTitle)}"><meta property="og:description" content="${escH(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${base}${en ? "/og-v2-en.png" : "/og-v2.png"}"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="article"><meta property="og:site_name" content="ASTRO IRON"><meta property="og:title" content="${escH(o.ogTitle)}"><meta property="og:description" content="${escH(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${o.ogImage || base + (en ? "/og-v2-en.png" : "/og-v2.png")}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/icon-180.png">
 ${ld.map((o) => `<script type="application/ld+json">${ldS(o)}</script>`).join("\n")}
 <link rel="stylesheet" href="/ds.css">
@@ -1257,7 +1257,7 @@ async function weeklyPage(en, monArg) {
     { "@context": "https://schema.org", "@type": "Article", headline: title.replace(" | ASTRO IRON", ""), datePublished: addDays(mon, 5) + "T09:00:00+09:00", dateModified: addDays(mon, 5) + "T09:00:00+09:00", inLanguage: en ? "en" : "ko", author: { "@type": "Organization", name: "ASTRO IRON" }, publisher: { "@type": "Organization", name: "ASTRO IRON" }, mainEntityOfPage: url },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Weekly recap" : "주간 정리", item: url }] },
   ];
-  const html = relShell({ en, k: path, title, desc, url, ld,
+  const html = relShell({ en, k: path, title, desc, url, ld, ogImage: `${base}/og/weekly/${mon}${en ? "-en" : ""}.png`,
     kw: en ? "stock market weekly recap,stock market this week,S&P 500 weekly,Nasdaq weekly,sector performance" : "미국 증시 주간 정리,미국주식 이번주,나스닥 주간,S&P500 주간,섹터 등락,미국 증시 요약",
     ogTitle: title.replace(" | ASTRO IRON", ""), name: en ? "Weekly recap" : "주간 정리",
     h1: en ? `US Stock Market Weekly Recap · ${rangeL}` : `미국 증시 주간 정리 · ${rangeL}`,
@@ -1381,7 +1381,7 @@ async function dailyPage(en, dayArg) {
     { "@context": "https://schema.org", "@type": "Article", headline: title.replace(" | ASTRO IRON", ""), datePublished: pub + "T07:00:00+09:00", dateModified: pub + "T07:00:00+09:00", inLanguage: en ? "en" : "ko", author: { "@type": "Organization", name: "ASTRO IRON" }, publisher: { "@type": "Organization", name: "ASTRO IRON" }, mainEntityOfPage: url },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Daily recap" : "마감 정리", item: url }] },
   ];
-  const html = relShell({ en, k: path, title, desc, url, ld,
+  const html = relShell({ en, k: path, title, desc, url, ld, ogImage: `${base}/og/daily/${day}${en ? "-en" : ""}.png`,
     kw: en ? "stock market today,stock market close,S&P 500 today,Nasdaq today,Dow today,market recap" : "미국 증시 마감,미국증시 오늘,나스닥 마감,S&P500 마감,다우 마감,미국 증시 요약,뉴욕증시",
     ogTitle: title.replace(" | ASTRO IRON", ""), name: en ? "Daily recap" : "마감 정리",
     h1: en ? `US Stock Market Close · ${dayL}` : `미국 증시 마감 정리 · ${dayL}`,
@@ -1581,6 +1581,43 @@ async function stockOgPng(t, en) {
   const img = new ImageResponse(el, { width: 1200, height: 630, ...(kf ? { fonts: [{ name: "sans serif", data: latin, weight: 700, style: "normal" }, { name: "NotoKR", data: kf, weight: 400, style: "normal" }] } : {}) });
   return Buffer.from(await img.arrayBuffer());
 }
+// 마감·주간 정리 공유 이미지 (1200×630): 날짜, 3대 지수 등락, 가장 강한·약한 섹터
+async function recapOgPng(kind, key, en) {
+  let d, label;
+  if (kind === "daily") {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !isTradeDay(key) || key < DAILY_START || key > latestTradeDay()) return null;
+    d = await dailyData(key);
+    label = en ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(key + "T12:00:00Z")) : new Intl.DateTimeFormat("ko-KR", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric", weekday: "short" }).format(new Date(key + "T12:00:00Z"));
+  } else {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || new Date(key + "T12:00:00Z").getUTCDay() !== 1 || key < WEEKLY_START || key > latestWeekMonday()) return null;
+    d = await weeklyData(key);
+    const f = addDays(key, 4), fm = (iso, o) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", ...o }).format(new Date(iso + "T12:00:00Z"));
+    label = en ? `${fm(key, { month: "short", day: "numeric" })} – ${fm(f, { month: "short", day: "numeric", year: "numeric" })}` : `${fm(key, { year: "numeric", month: "long", day: "numeric" })} ~ ${fm(f, { month: "long", day: "numeric" })}`;
+  }
+  const A = Object.fromEntries((d.assets || []).map((a) => [a.sym, a])), idx = ["^GSPC", "^IXIC", "^DJI"].map((s) => A[s]).filter(Boolean);
+  if (!idx.length) return null;
+  const UP = en ? "#22c55e" : "#f05252", DN = en ? "#ef4444" : "#4f86f7";
+  const title = kind === "daily" ? (en ? "US Market Close" : "미국 증시 마감 정리") : (en ? "US Market Weekly Recap" : "미국 증시 주간 정리");
+  const nm = (x) => (en ? x.en : x.ko), sg = (v) => (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
+  const sec = d.sectors || [], b = sec[0], w = sec[sec.length - 1];
+  const secLine = b && w && sec.length > 1 ? (en ? `Best: ${b.en} ${sg(b.m.pct)}   ·   Worst: ${w.en} ${sg(w.m.pct)}` : `강세 ${b.ko} ${sg(b.m.pct)}   ·   약세 ${w.ko} ${sg(w.m.pct)}`) : "";
+  const allText = title + label + idx.map(nm).join("") + secLine;
+  const { ImageResponse } = await import("@vercel/og");
+  let fonts;
+  if (!en) { const kf = await koFont(allText), lat = kf ? await ogLatinFont().catch(() => null) : null; if (!kf || !lat) return null; fonts = [{ name: "sans serif", data: lat, weight: 700, style: "normal" }, { name: "NotoKR", data: kf, weight: 400, style: "normal" }]; }
+  const h = (type, props, ...children) => ({ type, props: { ...props, children: children.length <= 1 ? children[0] : children } });
+  const ff = en ? {} : { fontFamily: "sans serif, NotoKR" };
+  const row = (a) => h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "18px 0", borderTop: "1px solid #26304a" } },
+    h("span", { style: { fontSize: 40, color: "#e5e9f5", ...ff } }, nm(a)),
+    h("span", { style: { fontSize: 54, fontWeight: 800, color: a.m.pct >= 0 ? UP : DN } }, sg(a.m.pct)));
+  const el = h("div", { style: { width: 1200, height: 630, display: "flex", flexDirection: "column", padding: "46px 64px", background: "linear-gradient(135deg,#0b1020 0%,#111a33 100%)", color: "#fff", ...ff } },
+    h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 26, color: "#9fb0d0" } }, h("span", {}, "ASTRO IRON"), h("span", {}, "astroiron.com")),
+    h("div", { style: { display: "flex", alignItems: "baseline", marginTop: 20 } }, h("span", { style: { fontSize: 52, fontWeight: 800, ...ff } }, title), h("span", { style: { fontSize: 30, color: "#c7d2fe", marginLeft: 24, ...ff } }, label)),
+    h("div", { style: { display: "flex", flexDirection: "column", marginTop: 22 } }, ...idx.map(row)),
+    secLine ? h("div", { style: { display: "flex", marginTop: 14, fontSize: 28, color: "#9fb0d0", ...ff } }, secLine) : h("div", {}, ""));
+  const img = new ImageResponse(el, { width: 1200, height: 630, ...(fonts ? { fonts } : {}) });
+  return { png: Buffer.from(await img.arrayBuffer()), latest: kind === "daily" ? key === latestTradeDay() : key === latestWeekMonday() };
+}
 async function stockData(sym) {
   const hit = _stockCache.get(sym);
   if (hit && Date.now() - hit.t < 20 * 60000) return hit.d;
@@ -1590,7 +1627,7 @@ async function stockData(sym) {
     if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc }; } catch { /* fallback */ } }
     return yahooQuote(sym);
   };
-  const [yq, met, earn, rec, news, cal, hist, ev] = await Promise.all([
+  const [yq, met, earn, rec, news, cal, hist, ev, hl] = await Promise.all([
     safe(fq()),
     KEY ? safe(fh(`/stock/metric?symbol=${sym}&metric=all`)) : null,
     KEY ? safe(fh(`/stock/earnings?symbol=${sym}`)) : null,
@@ -1599,6 +1636,7 @@ async function stockData(sym) {
     KEY ? safe(fh(`/calendar/earnings?from=${iso(today)}&to=${iso(new Date(Date.now() + 100 * 86400000))}&symbol=${sym}`)) : null,
     safe(stockHist(sym)),
     safe(chartEvents(sym)),
+    safe(hl52One(sym)),
   ]);
   const m = (met && met.metric) || {};
   const seen = new Set();
@@ -1609,7 +1647,7 @@ async function stockData(sym) {
     news: (Array.isArray(news) ? news : []).filter((x) => { const k = String(x.headline || "").toLowerCase().slice(0, 50); if (!x.headline || !x.url || seen.has(k) || isClickbait(x.headline)) return false; seen.add(k); return true; }).slice(0, 5)
       .map((x) => ({ title: x.headline, url: x.url, source: x.source, dt: x.datetime })),
     next: ((cal && cal.earningsCalendar) || []).map((e) => e.date).filter(Boolean).sort()[0] || null,
-    hist: hist || [], ev: ev || null,
+    hist: hist || [], ev: ev || null, hl: hl || null,
     at: Date.now(),
   };
   if (_stockCache.size > 300) _stockCache.clear();
@@ -1682,22 +1720,130 @@ function stockBlock(sym, name, d, en, koNews) {
   h += `<p class="asof" style="margin:4px 2px 0">${L.note}</p>`;
   return h;
 }
-const STOCK_CSS = `<style>.card.live .asof,.asof{color:var(--faint,#8a93a6);font-size:12px}.card .sum{line-height:1.75;margin:8px 0 12px}.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}@media(min-width:640px){.kv{grid-template-columns:repeat(4,minmax(0,1fr))}}.kv div{border:1px solid var(--line,#2a3142);border-radius:10px;padding:8px 10px}.kv dt{font-size:12px;color:var(--faint,#8a93a6)}.kv dd{margin:2px 0 0;font-weight:800;font-variant-numeric:tabular-nums}.et{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.et th,.et td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line,#2a3142)}.et th:first-child,.et td:first-child{text-align:left}.et .up{color:#16a34a}.et .dn{color:#dc2626}.nl{margin:0;padding-left:18px;line-height:1.7}.nl li{margin:4px 0}.spk{margin:0 0 12px}.spk-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-size:13.5px;margin-bottom:6px}.spk-h .asof{margin-left:auto}.spk .up{color:#16a34a;font-weight:800}.spk .dn{color:#dc2626;font-weight:800}.spk svg{display:block;width:100%;height:auto}.spk-n{font-size:11.5px;color:var(--faint,#8a93a6);margin-top:4px}.spk-x{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint,#8a93a6);margin-top:4px}</style>`;
+const STOCK_CSS = `<style>.card.live .asof,.asof{color:var(--faint,#8a93a6);font-size:12px}.card .sum{line-height:1.75;margin:8px 0 12px}.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}@media(min-width:640px){.kv{grid-template-columns:repeat(4,minmax(0,1fr))}}.kv div{border:1px solid var(--line,#2a3142);border-radius:10px;padding:8px 10px}.kv dt{font-size:12px;color:var(--faint,#8a93a6)}.kv dd{margin:2px 0 0;font-weight:800;font-variant-numeric:tabular-nums}.et{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.et th,.et td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line,#2a3142)}.et th:first-child,.et td:first-child{text-align:left}.et .up{color:#16a34a}.et .dn{color:#dc2626}.nl{margin:0;padding-left:18px;line-height:1.7}.nl li{margin:4px 0}.spk{margin:0 0 12px}.spk-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-size:13.5px;margin-bottom:6px}.spk-h .asof{margin-left:auto}.spk .up{color:#16a34a;font-weight:800}.spk .dn{color:#dc2626;font-weight:800}.spk svg{display:block;width:100%;height:auto}.up-k{display:grid;gap:8px;margin:0}.up-k div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;border-bottom:1px solid var(--line,#2a3142);padding:8px 0}.up-k div:last-child{border-bottom:0}.up-k dt{color:var(--faint,#8a93a6);font-size:13px}.up-k dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}.up-k a{font-weight:600;font-size:13px;margin-left:6px}.spk-n{font-size:11.5px;color:var(--faint,#8a93a6);margin-top:4px}.spk-x{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint,#8a93a6);margin-top:4px}</style>`;
+// ── 종목별 실적 페이지 (/earnings/{t}) + 종목 페이지 "다가오는 일정" 공용 계산 ──
+const fmtDay = (iso, en) => { const dt = new Date(iso + "T12:00:00Z"); return en ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(dt) : new Intl.DateTimeFormat("ko-KR", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric", weekday: "short" }).format(dt); };
+const toWeekday = (iso) => { let x = iso; while (!isTradeDay(x)) x = addDays(x, 1); return x; };
+// 다음 실적 발표일: Finnhub 예정일 → 없으면 지난 발표일 + 91일씩(추정)
+function nextEarn(d) {
+  const today = etDayOf(Date.now());
+  if (d.next && d.next >= today) return { day: d.next, est: false };
+  const e = d.ev?.earn || []; if (!e.length) return null;
+  let x = e[e.length - 1]; if (addDays(x, 200) < today) return null; // 최근 발표 기록이 너무 오래됨
+  while (x < today) x = addDays(x, 91);
+  return { day: toWeekday(x), est: true };
+}
+// 다음 배당락일(추정): 최근 1년 배당 기록의 간격 중앙값으로
+function nextDiv(d) {
+  const today = etDayOf(Date.now()), divs = d.ev?.div || [];
+  const last12 = divs.filter((x) => x.d > addDays(today, -400)); if (!last12.length) return null;
+  const gaps = []; for (let i = 1; i < divs.length; i++) gaps.push((Date.parse(divs[i].d) - Date.parse(divs[i - 1].d)) / 86400e3);
+  gaps.sort((a, b) => a - b); const g = gaps.length ? Math.round(gaps[Math.floor(gaps.length / 2)]) : 365;
+  const lastD = divs[divs.length - 1]; let x = lastD.d; while (x < today) x = addDays(x, g);
+  const n = last12.length, freq = n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1;
+  return { day: toWeekday(x), amt: lastD.a, freq, ttm: last12.reduce((s, v) => s + v.a, 0) };
+}
+// 실적 발표 전후 주가 반응: 발표일(8-K 제출일) 직전 거래일 종가 → 다음 거래일 종가
+async function earnReactions(sym, days) {
+  if (!days.length) return [];
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`);
+  const r = j?.chart?.result?.[0], ts = r?.timestamp || [], cl = r?.indicators?.quote?.[0]?.close || [];
+  const px = []; for (let i = 0; i < ts.length; i++) if (typeof cl[i] === "number") px.push([etDayOf(ts[i] * 1000), cl[i]]);
+  return days.map((day) => {
+    let b = null, a = null;
+    for (const [dd, c] of px) { if (dd < day) b = [dd, c]; else if (dd > day && !a) a = [dd, c]; }
+    return b && a ? { day, before: b, after: a, pct: ((a[1] - b[1]) / b[1]) * 100 } : { day };
+  });
+}
+async function earnPage(t, en) {
+  const sym = t.toUpperCase(), names = await stockNames();
+  if (!names.ko[sym]) return null;
+  const d = await stockData(sym);
+  const days = (d.ev?.earn || []).slice(-8);
+  if (!days.length && !d.earn.length) return null; // ETF·외국 기업 등 실적 데이터 없음
+  const name = (en ? names.en[sym] : names.ko[sym]) || sym, L = en ? "/en" : "";
+  const re = (await earnReactions(sym, days).catch(() => [])).reverse();
+  const ne = nextEarn(d), moves = re.filter((x) => x.pct != null);
+  const avgAbs = moves.length ? moves.reduce((s, x) => s + Math.abs(x.pct), 0) / moves.length : null, ups = moves.filter((x) => x.pct > 0).length;
+  const beat = d.earn.filter((e) => typeof e.actual === "number" && typeof e.estimate === "number" && e.actual > e.estimate).length;
+  const sgn = (v) => (v >= 0 ? "+" : "") + v.toFixed(1) + "%", cls = (v) => (v >= 0 ? "up" : "dn");
+  const S = [];
+  if (ne) S.push(en ? `${name} (${sym})'s next earnings report is ${ne.est ? "estimated for around" : "scheduled for"} ${fmtDay(ne.day, en)}.` : `${name}(${sym})의 다음 실적 발표${ne.est ? "는 " + fmtDay(ne.day, en) + " 전후로 예상됩니다" : " 예정일은 " + fmtDay(ne.day, en) + "입니다"}.`);
+  if (moves.length) S.push(en ? `Over the last ${moves.length} reports, the stock moved ${avgAbs.toFixed(1)}% on average (either direction) from the close before to the close after, rising ${ups} times.` : `최근 ${moves.length}번의 실적 발표 때 주가는 발표 전날 종가에서 다음 날 종가까지 평균 ${avgAbs.toFixed(1)}%(오르내림 합산) 움직였고, ${ups}번 올랐습니다.`);
+  if (d.earn.length) S.push(en ? `EPS beat estimates in ${beat} of the last ${d.earn.length} quarters.` : `최근 ${d.earn.length}개 분기 중 ${beat}개 분기에 EPS가 예상치를 웃돌았습니다.`);
+  let body = `<style>.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}.wt td,.wt th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.wt td:first-child,.wt th:first-child{text-align:left}.up{color:${en ? "#16A34A" : "#E5484D"};font-weight:700}.dn{color:${en ? "#DC2626" : "#3B6FE0"};font-weight:700}.next{font-size:15px}</style>`;
+  if (S.length) body += `<div class="card"><p style="margin:0;line-height:1.8">${escH(S.join(" "))}</p></div>`;
+  if (ne) body += `<h2>${en ? "Next earnings date" : "다음 실적 발표일"}</h2><div class="card next"><b>${escH(fmtDay(ne.day, en))}</b> <span class="meta">${ne.est ? (en ? "estimated from past report dates (not confirmed)" : "지난 발표 주기로 추정한 날짜 (회사 발표 전)") : (en ? "scheduled" : "예정")}</span></div>`;
+  if (re.length) body += `<h2>${en ? "Stock reaction to recent earnings" : "최근 실적 발표와 주가 반응"}</h2><table class="wt"><tr><th>${en ? "Report date" : "발표일"}</th><th>${en ? "Close before" : "발표 전 종가"}</th><th>${en ? "Close after" : "발표 후 종가"}</th><th>${en ? "Move" : "변동"}</th></tr>`
+    + re.map((x) => `<tr><td>${escH(fmtDay(x.day, en))}</td><td>${x.before ? usd2(x.before[1]) : "–"}</td><td>${x.after ? usd2(x.after[1]) : "–"}</td><td class="${x.pct == null ? "" : cls(x.pct)}">${x.pct == null ? "–" : sgn(x.pct)}</td></tr>`).join("") + `</table><p class="note">${en ? "Report date = the day the company filed its earnings 8-K with the SEC. Move = previous trading day's close to next trading day's close." : "발표일은 회사가 SEC에 실적 공시(8-K)를 낸 날입니다. 변동은 발표 직전 거래일 종가 → 다음 거래일 종가 기준입니다."}</p>`;
+  if (d.earn.length) body += `<h2>${en ? "EPS vs. estimates" : "주당순이익(EPS) 실제 vs 예상"}</h2><table class="wt"><tr><th>${en ? "Quarter" : "분기"}</th><th>${en ? "Actual" : "실제"}</th><th>${en ? "Estimate" : "예상"}</th><th>${en ? "Surprise" : "서프라이즈"}</th></tr>`
+    + d.earn.map((e) => `<tr><td>${escH(e.year + " Q" + e.quarter)}</td><td>${typeof e.actual === "number" ? usd2(e.actual) : "–"}</td><td>${typeof e.estimate === "number" ? usd2(e.estimate) : "–"}</td><td class="${typeof e.surprisePercent === "number" ? cls(e.surprisePercent) : ""}">${typeof e.surprisePercent === "number" ? sgn(e.surprisePercent) : "–"}</td></tr>`).join("") + `</table>`;
+  const faq = [];
+  if (ne) faq.push([en ? `When is ${name}'s next earnings date?` : `${name} 다음 실적 발표일은 언제인가요?`, en ? `${ne.est ? "Around" : "On"} ${fmtDay(ne.day, en)}${ne.est ? ", estimated from its past reporting schedule; the company has not confirmed it yet." : "."}` : `${fmtDay(ne.day, en)}${ne.est ? " 전후로 예상됩니다. 지난 발표 주기로 추정한 날짜이며, 회사가 아직 확정하지 않았습니다." : "로 예정되어 있습니다."}`]);
+  if (moves.length) faq.push([en ? `How much does ${sym} stock usually move after earnings?` : `${name} 주가는 실적 발표 후 보통 얼마나 움직이나요?`, en ? `Over the last ${moves.length} reports, about ${avgAbs.toFixed(1)}% on average (up or down) from the close before to the close after. It rose after ${ups} of them.` : `최근 ${moves.length}번 기준으로 발표 전날 종가에서 다음 날 종가까지 평균 약 ${avgAbs.toFixed(1)}%(오르내림 합산) 움직였고, 그중 ${ups}번 올랐습니다.`]);
+  if (d.earn.length) faq.push([en ? `Has ${name} been beating EPS estimates?` : `${josa(name, "은", "는")} 최근 실적 예상치를 웃돌았나요?`, en ? `In ${beat} of the last ${d.earn.length} quarters, reported EPS was above the consensus estimate.` : `최근 ${d.earn.length}개 분기 중 ${beat}개 분기에 주당순이익(EPS)이 시장 예상치를 웃돌았습니다.`]);
+  if (faq.length) body += `<h2>${en ? "FAQ" : "자주 묻는 질문"}</h2>` + faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
+  body += `<div class="rel"><div class="rt">${en ? "Related" : "함께 보기"}</div><a href="${L}/stocks/${t}.html">${escH(en ? `${name} stock price & chart` : `${name} 주가·차트`)}</a><a href="${L}/earnings">${en ? "Earnings calendar this week" : "이번 주 실적 발표 일정"}</a>${compareFor(t).slice(0, 2).map((s) => `<a href="${L}/compare/${s}">${escH(s.toUpperCase().replace("-VS-", " vs "))}</a>`).join("")}</div>`;
+  const base = "https://astroiron.com", k = `earnings/${t}`, url = `${base}${en ? "/en/" : "/"}${k}`;
+  const title = (en ? `${name} (${sym}) Earnings Date, EPS History & Stock Reaction` : `${name}(${sym}) 실적 발표일·EPS·실적 후 주가 반응`) + " | ASTRO IRON";
+  const desc = (S.join(" ") || (en ? `${name} earnings dates and history.` : `${name} 실적 발표일과 지난 실적.`)).slice(0, 158);
+  const ld = [{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Earnings" : "실적 발표", item: `${base}${L}/earnings` }, { "@type": "ListItem", position: 3, name: `${name} (${sym})`, item: url }] }];
+  if (faq.length) ld.unshift({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
+  const html = relShell({ en, k, title, desc, url, ld, ogImage: `${base}/og/stock/${t}${en ? "-en" : ""}.png`,
+    kw: en ? `${sym} earnings date,${name} earnings,${sym} EPS,${sym} earnings reaction` : `${name} 실적 발표일,${name} 실적,${sym} 실적 발표,${name} EPS,${name} 어닝`,
+    ogTitle: title.replace(" | ASTRO IRON", ""), name: en ? `${sym} earnings` : `${name} 실적`,
+    h1: en ? `${name} (${sym}) Earnings` : `${name}(${sym}) 실적 발표`,
+    lead: en ? "Next report date, how the stock reacted to past reports, and EPS versus estimates." : "다음 실적 발표일, 지난 실적 발표 때 주가 반응, 주당순이익(EPS) 실제·예상치를 정리했습니다.",
+    body, disc: en ? "Not investment advice. Estimated dates are not confirmed by the company; data may be delayed." : "투자 권유가 아닙니다. 추정 날짜는 회사가 확정한 일정이 아니며, 데이터는 지연될 수 있습니다." });
+  return { html, ttl: 3600 };
+}
+// 종목이 들어간 비교 쌍 (관련 링크용)
+function compareFor(t) { return CMP_ALL.filter((s) => s.split("-vs-").includes(t)); }
+// 종목 페이지: 다가오는 일정 카드 + FAQ 자동 답변
+function upcomingCard(sym, name, d, en) {
+  const t = sym.toLowerCase(), ne = nextEarn(d), nd = nextDiv(d), hl = d.hl, L = en ? "/en" : "";
+  const rows = [], faq = [];
+  if (ne) {
+    rows.push([en ? "Next earnings" : "다음 실적 발표", `${fmtDay(ne.day, en)}${ne.est ? (en ? " (est.)" : " (추정)") : ""}`, (d.ev?.earn || []).length || d.earn.length ? `${L}/earnings/${t}` : ""]);
+    faq.push([en ? `When is ${name}'s next earnings date?` : `${name} 다음 실적 발표일은 언제인가요?`, en ? `${ne.est ? "Around" : "On"} ${fmtDay(ne.day, en)}${ne.est ? " (estimated from past report dates; not yet confirmed by the company)." : "."}` : `${fmtDay(ne.day, en)}${ne.est ? " 전후로 예상됩니다(지난 발표 주기로 추정, 회사 확정 전)." : "로 예정되어 있습니다."}`]);
+  }
+  if (nd) {
+    const fq = en ? { 12: "monthly", 4: "quarterly", 2: "semi-annual", 1: "annual" }[nd.freq] : { 12: "월배당", 4: "분기배당", 2: "반기배당", 1: "연배당" }[nd.freq];
+    rows.push([en ? "Next ex-dividend (est.)" : "다음 배당락일 (추정)", `${fmtDay(nd.day, en)} · ${usd2(nd.amt)} (${fq})`, `${L}/dividends`]);
+    faq.push([en ? `When does ${name} pay dividends?` : `${name} 배당은 언제 받나요?`, en ? `It pays ${fq} dividends, $${nd.ttm.toFixed(2)} per share over the last 12 months. Based on past dates, the next ex-dividend date is estimated around ${fmtDay(nd.day, en)}. You must own the shares before the ex-dividend date.` : `${fq}이며 최근 12개월 배당금은 주당 $${nd.ttm.toFixed(2)}입니다. 지난 일정으로 보면 다음 배당락일은 ${fmtDay(nd.day, en)} 전후로 예상됩니다. 배당을 받으려면 배당락일 전까지 주식을 보유해야 합니다.`]);
+  }
+  if (hl && hl.hi > hl.lo) {
+    const pos = Math.round(((hl.price - hl.lo) / (hl.hi - hl.lo)) * 100);
+    rows.push([en ? "52-week range" : "52주 범위", `${usd2(hl.lo)} – ${usd2(hl.hi)} · ${en ? `${pos}% of range` : `아래에서 ${pos}% 위치`}`, `${L}/52-week-highs`]);
+    faq.push([en ? `What is ${name}'s 52-week high?` : `${name} 52주 최고가는 얼마인가요?`, en ? `The 52-week high is ${usd2(hl.hi)} and the low is ${usd2(hl.lo)}. The latest price ${usd2(hl.price)} is ${Math.abs(hl.offHi).toFixed(1)}% below the high.` : `52주 최고가는 ${usd2(hl.hi)}, 최저가는 ${usd2(hl.lo)}입니다. 최근 가격(${usd2(hl.price)})은 최고가보다 ${Math.abs(hl.offHi).toFixed(1)}% ${hl.offHi < 0 ? "낮습니다" : "높습니다"}.`]);
+  }
+  if (!rows.length) return { html: "", faq };
+  const html = `<div class="card"><h2>${en ? "Upcoming dates & 52-week range" : "다가오는 일정 · 52주 범위"}</h2><dl class="up-k">` + rows.map(([k, v, href]) => `<div><dt>${escH(k)}</dt><dd>${escH(v)}${href ? ` <a href="${href}">${en ? "more" : "자세히"} ›</a>` : ""}</dd></div>`).join("") + `</dl></div>`;
+  return { html, faq };
+}
 async function stockPage(t, en) {
   const tpl = await stockTemplate(t, en);
   if (!tpl) return null;
   const sym = t.toUpperCase();
   const name = ((tpl.match(/<h1>([^<]+?)\s*<span/) || [])[1] || sym).trim().replace(/&amp;/g, "&"); // 템플릿의 &amp; → & (출력할 때 다시 이스케이프)
-  let block = "";
+  let block = "", up = { html: "", faq: [] };
   try {
     const d = await stockData(sym);
     const koNews = !en && d.news.length ? await toKo(d.news.map((n) => n.title)) : null;
     block = stockBlock(sym, name, d, en, koNews);
+    up = upcomingCard(sym, name, d, en);
   } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
   let html = tpl.replace("</head>", STOCK_CSS + "</head>")
     .replace(/content="https:\/\/astroiron\.com\/og-v2(-en)?\.png"/, `content="https://astroiron.com/og/stock/${t}${en ? "-en" : ""}.png"`);
   const i = html.indexOf('<div class="card"><h2>');
-  if (block && i > 0) html = html.slice(0, i) + block + compareLinksHtml(t, en) + "\n" + html.slice(i);
+  if (block && i > 0) html = html.slice(0, i) + block + up.html + compareLinksHtml(t, en) + "\n" + html.slice(i);
+  if (up.faq.length) { // 데이터로 채운 FAQ를 기존 FAQ 앞에 (화면 + 구조화 데이터)
+    const fq = up.faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
+    html = html.replace(/(<div class="card"><h2>(?:자주 묻는 질문|FAQ)<\/h2>)/, (m0) => m0 + fq);
+    html = html.replace(/<script type="application\/ld\+json">(\{"@context":"https:\/\/schema\.org","@type":"FAQPage"[\s\S]*?)<\/script>/, (m0, js) => {
+      try { const o = JSON.parse(js); o.mainEntity = [...up.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })), ...(o.mainEntity || [])]; return `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`; } catch { return m0; }
+    });
+  }
   return html;
 }
 
@@ -1789,6 +1935,24 @@ export default async function handler(req, res) {
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 2592000 ? 31536000 : 3600}`);
         return res.status(200).send(out.html);
+      }
+      case "earn_page": {
+        const t = String(req.query.t || "").toLowerCase();
+        if (!/^[a-z0-9-]{1,8}$/.test(t)) return res.status(404).send("Not found");
+        const out = await earnPage(t, req.query.lang === "en");
+        if (!out) return res.status(404).send("Not found");
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=86400`);
+        return res.status(200).send(out.html);
+      }
+      case "recap_og": {
+        const kind = req.query.k === "weekly" ? "weekly" : "daily", raw = String(req.query.d || ""), en = raw.endsWith("-en"), key = en ? raw.slice(0, -3) : raw;
+        let out = null;
+        try { out = await recapOgPng(kind, key, en); } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
+        if (!out) { res.setHeader("Cache-Control", "public, s-maxage=300"); return res.redirect(302, en ? "/og-v2-en.png" : "/og-v2.png"); }
+        res.setHeader("Content-Type", "image/png");
+        res.setHeader("Cache-Control", out.latest ? "public, max-age=3600, s-maxage=3600" : "public, max-age=86400, s-maxage=2592000");
+        return res.status(200).send(out.png);
       }
       case "hl52_page": {
         const out = await hl52Page(req.query.lang === "en");
