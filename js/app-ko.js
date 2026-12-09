@@ -264,39 +264,68 @@ function _boll(a,p,k){const mid=_sma(a,p),up=Array(a.length).fill(null),lo=Array
 function _vwap(data){const o=Array(data.length).fill(null);let pv=0,vv=0;for(let i=0;i<data.length;i++){const tp=data[i].h!=null?(data[i].h+data[i].l+data[i].c)/3:data[i].c;const v=data[i].v||0;pv+=tp*v;vv+=v;o[i]=vv?pv/vv:data[i].c}return o}
 function richChart(data,pos){
   if(!data||data.length<2)return '<p style="font-size:13px;color:var(--faint)">차트 데이터가 없어요.</p>';
-  const n=data.length,closes=data.map(d=>d.c),vols=data.map(d=>d.v||0),ind=state.ind;
-  const W=560,pl=8,pr=50;const x=i=>pl+(i/(n-1))*(W-pl-pr);
-  const ma20=ind.ma?_sma(closes,20):null,ma60=ind.ma?_sma(closes,60):null;
-  const e12=ind.ema?_ema(closes,12):null,e26=ind.ema?_ema(closes,26):null;
-  const bb=ind.boll?_boll(closes,20,2):null,vw=ind.vwap?_vwap(data):null;
-  const rs=ind.rsi?_rsi(closes,14):null,mc=ind.macd?_macd(closes):null;
-  let pmin=Math.min(...closes),pmax=Math.max(...closes);
-  [ma20,ma60,e12,e26,vw,bb&&bb.up,bb&&bb.lo].forEach(a=>{if(a)a.forEach(v=>{if(v!=null){if(v<pmin)pmin=v;if(v>pmax)pmax=v}})});
+  // 캔들(양봉·음봉) 차트: 지표는 전체 데이터로 계산하고, 화면에는 최근 cw개만 그림(확대·축소 버튼)
+  const N=data.length,ind=state.ind,allC=data.map(d=>d.c);
+  const cw=state.cw==="all"?N:Math.min(N,state.cw||90),s=N-cw,v=data.slice(s),n=v.length;
+  const sl=a=>a?a.slice(s):null;
+  const ma20=ind.ma?sl(_sma(allC,20)):null,ma60=ind.ma?sl(_sma(allC,60)):null;
+  const e12=ind.ema?sl(_ema(allC,12)):null,e26=ind.ema?sl(_ema(allC,26)):null;
+  const bb0=ind.boll?_boll(allC,20,2):null,bb=bb0?{up:sl(bb0.up),mid:sl(bb0.mid),lo:sl(bb0.lo)}:null;
+  const vw=ind.vwap?sl(_vwap(data)):null,rs=ind.rsi?sl(_rsi(allC,14)):null;
+  const mc0=ind.macd?_macd(allC):null,mc=mc0?{m:sl(mc0.m),sig:sl(mc0.sig),hist:sl(mc0.hist)}:null;
+  const O=d=>d.o!=null?d.o:d.c,Hh=d=>d.h!=null?d.h:Math.max(O(d),d.c),Ll=d=>d.l!=null?d.l:Math.min(O(d),d.c);
+  const W=560,pl=6,pr=52,step=(W-pl-pr)/n,x=i=>pl+step*(i+0.5),bw=Math.max(1,Math.min(14,step*0.68));
+  let pmin=Infinity,pmax=-Infinity;v.forEach(d=>{if(Ll(d)<pmin)pmin=Ll(d);if(Hh(d)>pmax)pmax=Hh(d)});
+  [ma20,ma60,e12,e26,vw,bb&&bb.up,bb&&bb.lo].forEach(a=>{if(a)a.forEach(z=>{if(z!=null){if(z<pmin)pmin=z;if(z>pmax)pmax=z}})});
   const ppad=(pmax-pmin||1)*0.06;pmin-=ppad;pmax+=ppad;const prg=pmax-pmin||1;
-  const top=6,priceH=150,gap=12,labelH=16;let yy=top;const pTop=yy;yy+=priceH;const pBot=yy;
-  const yP=v=>pTop+(1-(v-pmin)/prg)*(pBot-pTop);
+  const top=14,priceH=190,gap=12,labelH=16;let yy=top;const pTop=yy;yy+=priceH;const pBot=yy;
+  const yP=z=>pTop+(1-(z-pmin)/prg)*(pBot-pTop);
   let volTop,volBot,rsiTop,rsiBot,mTop,mBot;
-  if(ind.vol){yy+=gap;volTop=yy;yy+=42;volBot=yy}
+  if(ind.vol){yy+=gap;volTop=yy;yy+=46;volBot=yy}
   if(ind.rsi){yy+=gap;rsiTop=yy;yy+=56;rsiBot=yy}
   if(ind.macd){yy+=gap;mTop=yy;yy+=56;mBot=yy}
-  const H=yy+labelH,col=pos?"var(--up)":"var(--down)";
-  const poly=(arr,yf,c,dash)=>{if(!arr)return"";const pts=[];for(let i=0;i<arr.length;i++){if(arr[i]==null)continue;pts.push(x(i).toFixed(1)+","+yf(arr[i]).toFixed(1))}return pts.length>1?`<polyline points="${pts.join(" ")}" fill="none" stroke="${c}" stroke-width="1.3"${dash?` stroke-dasharray="${dash}"`:""}/>`:""};
-  const linePts=closes.map((c,i)=>x(i).toFixed(1)+","+yP(c).toFixed(1)).join(" ");
-  let svg=`<polyline points="${pl+","+pBot+" "+linePts+" "+x(n-1)+","+pBot}" fill="${col}" opacity="0.07"/><polyline points="${linePts}" fill="none" stroke="${col}" stroke-width="1.7"/>`;
+  const H=yy+labelH,UP="var(--up)",DN="var(--down)";
+  const poly=(arr,yf,c,dash)=>{if(!arr)return"";const pts=[];for(let i=0;i<arr.length;i++){if(arr[i]==null)continue;pts.push(x(i).toFixed(1)+","+yf(arr[i]).toFixed(1))}return pts.length>1?`<polyline points="${pts.join(" ")}" fill="none" stroke="${c}" stroke-width="1.2"${dash?` stroke-dasharray="${dash}"`:""}/>`:""};
+  const dg=pmax-pmin<2?3:pmax-pmin<20?2:pmax-pmin<500?1:0;
+  let svg="";
+  // 가격 눈금(가로선 4개)
+  for(let k=0;k<=4;k++){const pv=pmin+ppad+(prg-2*ppad)*k/4,yv=yP(pv);svg+=`<line x1="${pl}" y1="${yv.toFixed(1)}" x2="${W-pr}" y2="${yv.toFixed(1)}" stroke="var(--line)" stroke-width="0.6"/><text x="${W-pr+4}" y="${(yv+3).toFixed(1)}" font-size="9" fill="var(--faint)" font-family="Inter">${pv.toFixed(dg)}</text>`}
   if(bb){svg+=poly(bb.up,yP,"var(--faint)","2 2")+poly(bb.mid,yP,"var(--faint)")+poly(bb.lo,yP,"var(--faint)","2 2")}
+  // 캔들
+  v.forEach((d,i)=>{const o=O(d),c=d.c,up=c>=o,col=up?UP:DN,cx=x(i).toFixed(1),y1=yP(Math.max(o,c)),y2=yP(Math.min(o,c));
+    svg+=`<line x1="${cx}" y1="${yP(Hh(d)).toFixed(1)}" x2="${cx}" y2="${yP(Ll(d)).toFixed(1)}" stroke="${col}" stroke-width="1"/><rect x="${(x(i)-bw/2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,y2-y1).toFixed(1)}" fill="${col}"/>`});
   if(ma20)svg+=poly(ma20,yP,"#2B7FFF");if(ma60)svg+=poly(ma60,yP,"#F97316");
   if(e12)svg+=poly(e12,yP,"#22C55E");if(e26)svg+=poly(e26,yP,"#A855F7");
   if(vw)svg+=poly(vw,yP,"#EAB308","4 3");
-  svg+=`<circle cx="${x(n-1)}" cy="${yP(closes[n-1])}" r="3.5" fill="${col}"/><text x="${x(n-1)+5}" y="${yP(pmax)+9}" font-size="9.5" fill="var(--faint)" font-family="Inter">${(pmax-ppad).toFixed(1)}</text><text x="${x(n-1)+5}" y="${yP(pmin)-2}" font-size="9.5" fill="var(--faint)" font-family="Inter">${(pmin+ppad).toFixed(1)}</text>`;
-  if(ind.vol){const mv=Math.max(...vols,1),bw=Math.max(1,(W-pl-pr)/n*0.7);vols.forEach((v,i)=>{const h=v/mv*(volBot-volTop);if(h>0.4)svg+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${(volBot-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="var(--faint)" opacity="0.3"/>`});svg+=`<text x="2" y="${volTop+9}" font-size="8.5" fill="var(--faint)" font-family="Inter">Vol</text>`}
-  if(rs){const yR=v=>rsiTop+(1-v/100)*(rsiBot-rsiTop);svg+=`<line x1="${pl}" y1="${yR(70)}" x2="${W-pr}" y2="${yR(70)}" stroke="var(--line)" stroke-dasharray="2 2"/><line x1="${pl}" y1="${yR(30)}" x2="${W-pr}" y2="${yR(30)}" stroke="var(--line)" stroke-dasharray="2 2"/>`+poly(rs,yR,"#A855F7")+`<text x="2" y="${rsiTop+9}" font-size="8.5" fill="var(--faint)" font-family="Inter">RSI</text>`}
-  if(mc){let lo=0,hi=0;mc.m.forEach((v,i)=>{[v,mc.sig[i],mc.hist[i]].forEach(z=>{if(z!=null){if(z<lo)lo=z;if(z>hi)hi=z}})});const rg=(hi-lo)||1,yM=v=>mTop+(1-(v-lo)/rg)*(mBot-mTop),bw=Math.max(1,(W-pl-pr)/n*0.6);mc.hist.forEach((v,i)=>{if(v==null)return;const y0=yM(0),y1=yM(v);svg+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${Math.min(y0,y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(y1-y0).toFixed(1)}" fill="${v>=0?"var(--up)":"var(--down)"}" opacity="0.5"/>`});svg+=`<line x1="${pl}" y1="${yM(0)}" x2="${W-pr}" y2="${yM(0)}" stroke="var(--line)"/>`+poly(mc.m,yM,"#2B7FFF")+poly(mc.sig,yM,"#F97316")+`<text x="2" y="${mTop+9}" font-size="8.5" fill="var(--faint)" font-family="Inter">MACD</text>`}
-  const lbls=data.map((d,i)=>(i%Math.ceil(n/6)===0||i===n-1)?`<text x="${x(i)}" y="${H-4}" font-size="9" fill="var(--faint)" text-anchor="middle" font-family="Inter">${esc(d.d)}</text>`:"").join("");
-  const dots=data.map((d,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${yP(d.c).toFixed(1)}" r="6" fill="transparent"><title>${esc(d.d)} · $${fmt(d.c)}${d.v?" · Vol "+fmt(d.v,0):""}</title></circle>`).join("");
+  // 현재가 표시선·라벨
+  const last=v[n-1].c,ly=yP(last),lc=pos?UP:DN;
+  svg+=`<line x1="${pl}" y1="${ly.toFixed(1)}" x2="${W-pr}" y2="${ly.toFixed(1)}" stroke="${lc}" stroke-width="0.8" stroke-dasharray="3 3"/><rect x="${W-pr+1}" y="${(ly-7).toFixed(1)}" width="${pr-2}" height="14" rx="3" fill="${lc}"/><text x="${W-pr+4}" y="${(ly+3.2).toFixed(1)}" font-size="9.5" font-weight="700" fill="#fff" font-family="Inter">${last.toFixed(last<1?4:2)}</text>`;
+  if(ind.vol){const vols=v.map(d=>d.v||0),mv=Math.max(...vols,1);v.forEach((d,i)=>{const h=(d.v||0)/mv*(volBot-volTop);if(h>0.4)svg+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${(volBot-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${d.c>=O(d)?UP:DN}" opacity="0.4"/>`});svg+=`<text x="2" y="${volTop+9}" font-size="8.5" fill="var(--faint)" font-family="Inter">Vol</text>`}
+  if(rs){const yR=z=>rsiTop+(1-z/100)*(rsiBot-rsiTop);svg+=`<line x1="${pl}" y1="${yR(70)}" x2="${W-pr}" y2="${yR(70)}" stroke="var(--line)" stroke-dasharray="2 2"/><line x1="${pl}" y1="${yR(30)}" x2="${W-pr}" y2="${yR(30)}" stroke="var(--line)" stroke-dasharray="2 2"/>`+poly(rs,yR,"#A855F7")+`<text x="2" y="${rsiTop+9}" font-size="8.5" fill="var(--faint)" font-family="Inter">RSI</text>`}
+  if(mc){let lo=0,hi=0;mc.m.forEach((z,i)=>{[z,mc.sig[i],mc.hist[i]].forEach(w=>{if(w!=null){if(w<lo)lo=w;if(w>hi)hi=w}})});const rg=(hi-lo)||1,yM=z=>mTop+(1-(z-lo)/rg)*(mBot-mTop);mc.hist.forEach((z,i)=>{if(z==null)return;const y0=yM(0),y1=yM(z);svg+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${Math.min(y0,y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(y1-y0).toFixed(1)}" fill="${z>=0?UP:DN}" opacity="0.5"/>`});svg+=`<line x1="${pl}" y1="${yM(0)}" x2="${W-pr}" y2="${yM(0)}" stroke="var(--line)"/>`+poly(mc.m,yM,"#2B7FFF")+poly(mc.sig,yM,"#F97316")+`<text x="2" y="${mTop+9}" font-size="8.5" fill="var(--faint)" font-family="Inter">MACD</text>`}
+  const ev=Math.ceil(n/5);
+  const lbls=v.map((d,i)=>((n-1-i)%ev===0)?`<text x="${x(i).toFixed(1)}" y="${H-4}" font-size="9" fill="var(--faint)" text-anchor="middle" font-family="Inter">${esc(d.d)}</text>`:"").join("");
   const leg=[];if(ma20)leg.push('<tspan fill="#2B7FFF">MA20</tspan>');if(ma60)leg.push('<tspan fill="#F97316">MA60</tspan>');if(e12)leg.push('<tspan fill="#22C55E">EMA12</tspan>');if(e26)leg.push('<tspan fill="#A855F7">EMA26</tspan>');if(vw)leg.push('<tspan fill="#EAB308">VWAP</tspan>');if(bb)leg.push('<tspan fill="var(--faint)">BB</tspan>');
-  const legend=leg.length?`<text x="${pl}" y="${top+9}" font-size="9" font-family="Inter">${leg.join('<tspan fill="var(--faint)"> · </tspan>')}</text>`:"";
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:100%;overflow:hidden" preserveAspectRatio="xMidYMid meet" role="img" aria-label="기술적 차트">${svg}${legend}${lbls}${dots}</svg>`;
+  const legend=leg.length?`<text x="${pl}" y="9" font-size="9" font-family="Inter">${leg.join('<tspan fill="var(--faint)"> · </tspan>')}</text>`:"";
+  window._ch={v,prev:s>0?data[s-1].c:null,W,pl,step,dg};
+  const zb=[[60,"60"],[90,"90"],[180,"180"],["all","전체"]].filter(z=>z[0]==="all"||z[0]<N);
+  const cur=state.cw||90;
+  const head=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 2px 6px"><div id="chInfo" style="flex:1;min-width:200px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)">${chInfoHtml(n-1)}</div>${zb.length>1?`<div style="display:flex;gap:4px">${zb.map(z=>`<button class="chip ${cur===z[0]||(z[0]==="all"&&cur==="all")?"on":""}" style="padding:3px 8px;font-size:11px" onclick="chZoom(${z[0]==="all"?"'all'":z[0]})">${z[1]}</button>`).join("")}</div>`:""}</div>`;
+  return head+`<svg id="chSvg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:100%;overflow:hidden;touch-action:pan-y" preserveAspectRatio="xMidYMid meet" role="img" aria-label="캔들 차트" onpointermove="chHover(event)" onpointerdown="chHover(event)" onpointerleave="chHover(null)">${svg}${legend}${lbls}<line id="chX" x1="0" y1="${pTop}" x2="0" y2="${H-labelH}" stroke="var(--sub)" stroke-width="0.7" stroke-dasharray="2 2" visibility="hidden"/></svg>`;
 }
+function chInfoHtml(i){
+  const C=window._ch;if(!C||!C.v[i])return"";const d=C.v[i],pc=i>0?C.v[i-1].c:C.prev,o=d.o!=null?d.o:d.c,f=z=>z==null?"—":Number(z).toFixed(Math.abs(z)<1?4:2);
+  const ch=pc?((d.c-pc)/pc*100):null,col=d.c>=o?"var(--up)":"var(--down)";
+  return `<b style="color:var(--ink)">${esc(d.d)}</b> 시 <b>${f(o)}</b> 고 <b>${f(d.h)}</b> 저 <b>${f(d.l)}</b> 종 <b style="color:${col}">${f(d.c)}</b>${ch!=null?` <span style="color:${ch>=0?"var(--up)":"var(--down)"}">(${ch>=0?"+":""}${ch.toFixed(2)}%)</span>`:""}${d.v?` · 거래량 ${fmt(d.v,0)}`:""}`;
+}
+function chHover(e){
+  const C=window._ch,info=document.getElementById("chInfo"),ln=document.getElementById("chX");if(!C||!info||!ln)return;
+  if(!e){info.innerHTML=chInfoHtml(C.v.length-1);ln.setAttribute("visibility","hidden");return}
+  const r=e.currentTarget.getBoundingClientRect(),vx=(e.clientX-r.left)/r.width*C.W;
+  const i=Math.max(0,Math.min(C.v.length-1,Math.floor((vx-C.pl)/C.step)));const cx=C.pl+C.step*(i+0.5);
+  ln.setAttribute("x1",cx);ln.setAttribute("x2",cx);ln.setAttribute("visibility","visible");info.innerHTML=chInfoHtml(i);
+}
+function chZoom(z){state.cw=z;render()}
 function lineChart(data,pos){
   if(!data||data.length<2)return '<p style="font-size:13px;color:var(--faint)">차트 데이터가 없어요.</p>';
   const W=560,H=212,pl=8,pr=48,pt=16,pBot=122,vTop=136,vBot=182;const vs=data.map(d=>d.c);
@@ -536,7 +565,7 @@ function renderStockResult(){
     const INDS=[["vol","거래량"],["ma","MA"],["ema","EMA"],["boll","볼린저"],["vwap","VWAP"],["rsi","RSI"],["macd","MACD"]];
     t=`<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">${PERIODS.map(p=>`<button class="chip ${state.period===p[0]?"on":""}" onclick="changePeriod('${p[0]}')">${p[1]}</button>`).join("")}</div>`;
     t+=`<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">${INDS.map(x=>`<button class="chip ${state.ind[x[0]]?"on":""}" onclick="toggleInd('${x[0]}')">${x[1]}</button>`).join("")}</div>`;
-    t+=d.candles===null?'<div class="skel" style="height:260px"></div>':`<div style="background:var(--soft);border-radius:12px;padding:12px 10px 6px;overflow:hidden;touch-action:pan-y">${richChart(d.candles,q.changePercent>=0)}</div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Yahoo Finance 무료 데이터 · 지표는 종가 기준 계산(참고용). 점에 올리면 값 표시.</p>`;
+    t+=d.candles===null?'<div class="skel" style="height:260px"></div>':`<div style="background:var(--soft);border-radius:12px;padding:12px 10px 6px;overflow:hidden;touch-action:pan-y">${richChart(d.candles,q.changePercent>=0)}</div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Yahoo Finance 무료 데이터 · 빨간 봉=양봉(상승), 파란 봉=음봉(하락) · 차트를 누르거나 마우스를 올리면 시가·고가·저가·종가 표시 · 지표는 참고용.</p>`;
   }
   else if(state.tab==="financials"){
     if(d.financials===null)t='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+Array(8).fill('<div class="skel" style="height:64px"></div>').join("")+'</div>';
