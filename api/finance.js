@@ -98,14 +98,32 @@ async function worldNews(country) {
 }
 
 // ── Yahoo Finance (무료·무키) ─────────────────────────────
-async function yahooJson(url) {
+// Yahoo가 가끔 429/5xx·연결 오류를 내므로: 한 번 재시도(query1 → query2), 그래도 실패하면 최근 성공 값(6시간 이내)을 대신 쓴다.
+// 404(없는 종목)·시간 초과는 재시도하지 않음 (응답 시간이 두 배로 늘지 않게).
+const _yLast = new Map(), Y_LAST_MAX = 1500, Y_LAST_TTL = 6 * 3600e3;
+async function yahooOnce(url) {
   const t = withTimeout();
   try {
     const r = await fetch(url, { signal: t.signal, headers: UA });
-    if (!r.ok) return null;
-    return await r.json();
-  } catch { return null; }
+    if (r.ok) return { j: await r.json() };
+    return { retry: r.status === 429 || r.status >= 500 };
+  } catch (e) { return { retry: e?.name !== "AbortError" }; }
   finally { t.done(); }
+}
+async function yahooJson(url) {
+  let r = await yahooOnce(url);
+  if (!r.j && r.retry) {
+    await new Promise((ok) => setTimeout(ok, 250 + Math.random() * 250));
+    r = await yahooOnce(url.replace("://query1.finance.yahoo.com/", "://query2.finance.yahoo.com/"));
+  }
+  if (r.j) {
+    _yLast.delete(url); _yLast.set(url, { t: Date.now(), j: r.j });
+    if (_yLast.size > Y_LAST_MAX) _yLast.delete(_yLast.keys().next().value);
+    return r.j;
+  }
+  const last = _yLast.get(url);
+  const ttl = /range=1d|\/spark\?/.test(url) ? 15 * 60e3 : Y_LAST_TTL; // 실시간 시세는 오래된 값을 오래 쓰지 않음
+  return last && Date.now() - last.t < ttl ? last.j : null;
 }
 
 // Yahoo spark는 한 번에 10개 제한 → 10개씩 나눠 호출
