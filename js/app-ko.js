@@ -1328,6 +1328,7 @@ let _ptResizeT;window.addEventListener("resize",()=>{clearTimeout(_ptResizeT);_p
 // 탭을 오래 떠났다 돌아와도 앱이 계속 살아있게: 즉시 갱신 + 폴링 재가동
 function resumeLive(){
   if(document.hidden)return;
+  if(Date.now()-(window._bootT||0)<5000)return; // 첫 로드 직후 pageshow·focus로 또 불러오지 않게
   try{
     if(state.view==="home"){ if(!window._homePoll)startHomePoll(); pollHome(); }
     else if(state.view==="stock"){ if(!window._stockPoll)window._stockPoll=setInterval(liveStock,25000); liveStock(); }
@@ -2642,6 +2643,7 @@ try{window.addEventListener("beforeinstallprompt",function(e){e.preventDefault()
 window.pwaInstall=async function(){var e=window._deferredPrompt;if(!e){toast("브라우저 메뉴의 ‘홈 화면에 추가/앱 설치’를 사용해 주세요");return}try{e.prompt();await e.userChoice}catch(_){}window._deferredPrompt=null;var b=document.getElementById("installBtn");if(b)b.style.display="none"};
 try{window.addEventListener("appinstalled",function(){try{trackEvent&&trackEvent("pwa_installed",{})}catch(e){}var b=document.getElementById("installBtn");if(b)b.style.display="none";toast("앱이 설치됐어요")})}catch(e){}
 function _boot(){
+  window._bootT=Date.now();
   // 1) 무조건 화면부터 그린다 (다른 무엇도 이걸 막지 못하게)
   try{handleRef()}catch(e){}
   try{applyThemeIcon()}catch(e){}

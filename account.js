@@ -309,6 +309,7 @@
 
   function applyDisplay() {
     var d = document.documentElement, p = get("themePref", get("theme", "dark"));
+    var sig0 = ["data-theme", "data-skin", "data-accent", "data-size"].map(function (k) { return d.getAttribute(k); }).join("|");
     var base = p === "system" ? (mq && mq.matches ? "dark" : "light") : (p === "light" || p === "mono-light") ? "light" : "dark";
     d.setAttribute("data-theme", base);
     var skin = p === "oled" ? "oled" : p.indexOf("mono") === 0 ? "mono" : "";
@@ -318,7 +319,9 @@
     set("theme", base);
     try { var bg = getComputedStyle(d).getPropertyValue("--bg").trim(); document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.setAttribute("content", bg || (base === "dark" ? "#08090D" : "#ffffff")); }); } catch (e) {}
     try { paintStars(); } catch (e) {} try { paintParticles(); } catch (e) {}
-    try { if (typeof render === "function" && typeof state !== "undefined" && state.view === "home") render(); } catch (e) {}
+    var sig1 = ["data-theme", "data-skin", "data-accent", "data-size"].map(function (k) { return d.getAttribute(k); }).join("|");
+    // 화면 설정이 실제로 바뀐 경우에만 홈을 다시 그림 (첫 로드 때 대시보드를 두 번 불러오던 문제)
+    if (sig1 !== sig0) { try { if (typeof render === "function" && typeof state !== "undefined" && state.view === "home") render(); } catch (e) {} }
     var b = document.getElementById("themeBtn"); if (b) b.textContent = base === "dark" ? "☾" : "☀";
   }
   if (mq) { try { mq.addEventListener("change", function () { if (get("themePref", "") === "system") applyDisplay(); }); } catch (e) {} }

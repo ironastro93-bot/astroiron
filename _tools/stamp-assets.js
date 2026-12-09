@@ -28,3 +28,15 @@ for (const [html, js] of PAIRS) {
   if (s !== n0 || big) fs.writeFileSync(hp, s);
   console.log(html, js, "v=" + v, (s.match(new RegExp(`/${js.replace(/[/.]/g, "\\$&")}\\?v=`, "g")) || []).length, "refs");
 }
+// 3) 공용 파일(home.js·account.js·track.js·app.css)도 ?v=해시 → 1년 캐시 (vercel.json의 v 쿼리 조건 헤더)
+const SHARED = ["home.js", "account.js", "track.js", "app.css"];
+for (const html of ["index.html", "en/index.html"]) {
+  const hp = path.join(R, html); let s = fs.readFileSync(hp, "utf8"); const n0 = s;
+  for (const f of SHARED) {
+    const v = crypto.createHash("sha1").update(fs.readFileSync(path.join(R, f))).digest("hex").slice(0, 10);
+    const ef = f.replace(".", "[.]");
+    s = s.replace(new RegExp("([\"'])/" + ef + "(?:[?]v=[0-9a-f]*)?(?=[\"'])", "g"), (m0, q) => `${q}/${f}?v=${v}`);
+  }
+  if (s !== n0) fs.writeFileSync(hp, s);
+  console.log(html, SHARED.map((f) => (s.match(new RegExp("/" + f.replace(".", "[.]") + "[?]v=([0-9a-f]+)")) || [])[1] || "-").join(" "));
+}

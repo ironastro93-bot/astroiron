@@ -26,7 +26,7 @@
   var PER = [["1D", T("1일", "1D")], ["1W", T("1주", "1W")], ["1M", T("1개월", "1M")], ["3M", T("3개월", "3M")], ["1Y", T("1년", "1Y")], ["5Y", T("5년", "5Y")]];
   var PER_NAME = { "1D": T("오늘", "Today"), "1W": T("1주", "Past week"), "1M": T("1개월", "Past month"), "3M": T("3개월", "Past 3 months"), "1Y": T("1년", "Past year"), "5Y": T("5년", "Past 5 years") };
   var RES = { "1D": "5m", "1W": "1h", "1M": "1d", "3M": "1d", "1Y": "1d", "5Y": "1w" };
-  var memo = {};
+  var memo = {}, inflight = {};
   function tod(s) { var m = String(s).match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : -1; }
   function label(s) {
     s = String(s || "");
@@ -40,13 +40,17 @@
   function series(sym, per) {
     var key = sym + "|" + per, m = memo[key];
     if (m && Date.now() - m.t < 60000) return Promise.resolve(m.d);
-    return finApi("candle", { symbol: sym, resolution: RES[per] }).then(function (r) {
+    if (inflight[key]) return inflight[key]; // 같은 차트를 동시에 두 번 요청하지 않게
+    var p = finApi("candle", { symbol: sym, resolution: RES[per] }).then(function (r) {
       var c = (r && r.candles) || [];
       if (per === "1D") { var st = 0; for (var i = 1; i < c.length; i++) if (tod(c[i].d) < tod(c[i - 1].d)) st = i; c = c.slice(st); }
       else if (per === "1W") c = c.slice(-35); else if (per === "1M") c = c.slice(-22); else if (per === "3M") c = c.slice(-63);
       var d = c.filter(function (x) { return x && x.c != null; }).map(function (x) { return { l: label(x.d), v: +x.c }; });
       memo[key] = { t: Date.now(), d: d }; return d;
     });
+    inflight[key] = p;
+    p.then(function () { delete inflight[key]; }, function () { delete inflight[key]; });
+    return p;
   }
 
   /* ---------- interactive area chart ---------- */
