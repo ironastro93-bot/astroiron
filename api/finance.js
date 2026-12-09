@@ -839,7 +839,7 @@ async function earningsPage(en) {
     const sub = done
       ? `EPS ${eps(r.epsActual)} (${en ? "est." : "예상"} ${eps(r.epsEstimate)}${sur != null ? `, ${sur >= 0 ? "+" : ""}${sur.toFixed(1)}%` : ""})` + (r.revenueActual ? ` · ${en ? "Revenue" : "매출"} ${money(r.revenueActual)}` : "")
       : `${en ? "EPS est." : "EPS 예상"} ${eps(r.epsEstimate)}` + (r.revenueEstimate ? ` · ${en ? "Revenue est." : "매출 예상"} ${money(r.revenueEstimate)}` : "");
-    body += `<div class="cal-row${done ? " done" : ""}"><span class="tm">${escH(r.symbol)}</span><span class="nm"><b>${escH(nm || r.symbol)}</b> <span class="sub">${escH(hourL(r.hour))} · ${escH(r.year + " Q" + r.quarter)}</span><span class="sub">${escH(sub)}${done && sur != null ? (sur >= 0 ? (en ? " ✅ beat" : " ✅ 예상 상회") : (en ? " ⚠️ miss" : " ⚠️ 예상 하회")) : ""}</span></span>`
+    body += `<div class="cal-row${done ? " done" : ""}"><span class="tm">${escH(r.symbol)}</span><span class="nm">${nm ? `<b>${escH(nm)}</b> ` : ""}<span class="sub">${escH(hourL(r.hour))} · ${escH(r.year + " Q" + r.quarter)}</span><span class="sub">${escH(sub)}${done && sur != null ? (sur >= 0 ? (en ? " ✅ beat" : " ✅ 예상 상회") : (en ? " ⚠️ miss" : " ⚠️ 예상 하회")) : ""}</span></span>`
       + (link ? `<a class="go" href="${link}">${en ? "Stock →" : "종목 →"}</a>` : "") + `</div>`;
   }
   body += `<a class="cta" href="${en ? "/en/" : "/"}">📈 ${en ? "Open live quotes & AI analysis →" : "실시간 시세·AI 분석 열기 →"}</a>`;
