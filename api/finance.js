@@ -845,7 +845,7 @@ async function earningsPage(en) {
   body += `<a class="cta" href="${en ? "/en/" : "/"}">📈 ${en ? "Open live quotes & AI analysis →" : "실시간 시세·AI 분석 열기 →"}</a>`;
   const faq = en
     ? [["What do 'before open' and 'after close' mean?", "Most US companies report either before the 9:30 a.m. ET open or after the 4:00 p.m. ET close. The stock usually reacts in pre-market or after-hours trading."], ["What is an EPS surprise?", "The difference between reported earnings per share and the analyst consensus estimate. A beat or miss often moves the stock more than the absolute number."], ["Where does the schedule come from?", "From a market-data earnings calendar (Finnhub), refreshed hourly. Companies can change dates; check investor-relations pages before trading."]]
-    : [["'장 시작 전/장 마감 후'는 한국 시간으로 언제인가요?", "미국 장 시작 전 발표는 한국 시간 밤(서머타임 기준 밤 9~10시 전후), 장 마감 후 발표는 한국 시간 다음 날 새벽 5~6시 전후입니다. 주가는 프리마켓·애프터마켓에서 먼저 반응합니다."], ["EPS 서프라이즈가 뭔가요?", "실제 주당순이익(EPS)이 애널리스트 예상치보다 얼마나 높거나 낮은지입니다. 숫자 자체보다 예상 대비 상회·하회 여부가 주가를 더 크게 움직이는 경우가 많습니다."], ["일정은 어디서 가져오나요?", "시장 데이터 제공사(Finnhub)의 실적 캘린더를 1시간마다 자동으로 가져옵니다. 기업 사정으로 날짜가 바뀔 수 있으니 중요한 판단 전에는 기업 IR 공지를 함께 확인하세요."]];
+    : [["'장 시작 전/장 마감 후'는 한국 시간으로 언제인가요?", "미국 장 시작 전 발표는 한국 시간 밤 10시 무렵(미국 서머타임 기간엔 9시 무렵), 장 마감 후 발표는 한국 시간 다음 날 새벽 6시 무렵(서머타임 기간엔 5시 무렵)입니다. 주가는 프리마켓·애프터마켓에서 먼저 반응합니다."], ["EPS 서프라이즈가 뭔가요?", "실제 주당순이익(EPS)이 애널리스트 예상치보다 얼마나 높거나 낮은지입니다. 숫자 자체보다 예상 대비 상회·하회 여부가 주가를 더 크게 움직이는 경우가 많습니다."], ["일정은 어디서 가져오나요?", "시장 데이터 제공사(Finnhub)의 실적 캘린더를 1시간마다 자동으로 가져옵니다. 기업 사정으로 날짜가 바뀔 수 있으니 중요한 판단 전에는 기업 IR 공지를 함께 확인하세요."]];
   body += `<h2>${en ? "FAQ" : "자주 묻는 질문"}</h2>` + faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
   body += `<div class="rel"><div class="rt">${en ? "Related" : "함께 보기"}</div><a href="${en ? "/en/" : "/"}calendar">${en ? "US economic calendar (CPI, jobs, FOMC)" : "미국 경제지표 발표 일정 (CPI·고용·FOMC)"}</a><a href="${en ? "/en" : ""}/stocks/">${en ? "All US stock pages" : "미국주식 종목 전체 보기"}</a></div>`;
   const big = rows.filter((r) => r.date >= today && typeof r.epsActual !== "number" && has(r.symbol)).slice(0, 4).map((r) => (en ? names.en[r.symbol] : names.ko[r.symbol]) || r.symbol);
@@ -861,7 +861,7 @@ async function earningsPage(en) {
     kw: en ? "earnings calendar,earnings this week,earnings dates,EPS estimates,earnings results" : "미국 실적 발표 일정,이번주 실적발표,미국주식 실적,실적 발표일,EPS 예상치,어닝 서프라이즈",
     ogTitle: en ? "US earnings calendar this week" : "이번 주 미국 실적 발표 일정", name: en ? "Earnings calendar" : "실적 발표 일정",
     h1: en ? "US Earnings Calendar — This Week & Next" : "미국 기업 실적 발표 일정 (이번 주·다음 주)",
-    lead: en ? `Dates are US dates. ${nReported ? nReported + " companies have already reported; " : ""}${nNext} more are scheduled. Updated hourly.` : `날짜는 미국 현지 날짜 기준입니다. ${nReported ? "이미 발표한 기업 " + nReported + "곳, " : ""}발표 예정 ${nNext}곳 · 1시간마다 갱신됩니다.`,
+    lead: en ? `Dates are US dates. ${nReported ? nReported + (nReported === 1 ? " company has" : " companies have") + " already reported; " : ""}${nNext} more are scheduled. Updated hourly.` : `날짜는 미국 현지 날짜 기준입니다. ${nReported ? "이미 발표한 기업 " + nReported + "곳, " : ""}발표 예정 ${nNext}곳 · 1시간마다 갱신됩니다.`,
     body, disc: en ? "Not investment advice. Dates and estimates come from third-party data and may change." : "투자 권유가 아닙니다. 날짜와 예상치는 외부 데이터 기준이며 바뀔 수 있습니다." }) };
 }
 // ── 종목 검색용 페이지 (/stocks/xxx.html, /en/stocks/xxx.html) ──
