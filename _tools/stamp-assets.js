@@ -9,7 +9,7 @@ const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAIRS = [["index.html", "js/app-ko.js"], ["en/index.html", "js/app-en.js"]];
 fs.mkdirSync(path.join(R, "js"), { recursive: true });
 // 0) 나중에 불러오는 조각(js/paper-ko.js 등)의 ?v=해시를 앱 본체 안에서 먼저 갱신 (그다음 본체 해시)
-for (const [app, part] of [["js/app-ko.js", "js/paper-ko.js"], ["js/app-en.js", "js/paper-en.js"]]) {
+for (const [app, part] of [["js/app-ko.js", "js/paper-ko.js"], ["js/app-en.js", "js/paper-en.js"], ["js/app-ko.js", "js/portfolio-ko.js"], ["js/app-en.js", "js/portfolio-en.js"]]) {
   const ap = path.join(R, app), pp = path.join(R, part); if (!fs.existsSync(pp)) continue;
   const v = crypto.createHash("sha1").update(fs.readFileSync(pp)).digest("hex").slice(0, 10);
   const s0 = fs.readFileSync(ap, "utf8"), s1 = s0.split(`/${part}?v=`).map((p, i) => (i === 0 ? p : p.replace(/^[0-9a-f]*/, v))).join(`/${part}?v=`);

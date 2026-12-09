@@ -1173,8 +1173,27 @@ async function weekMove(sym, mon) { // 그 주 마지막 종가 vs 직전 주 �
   return { prev, last, pct: ((last - prev) / prev) * 100 };
 }
 async function pooled(items, n, fn) { const out = new Array(items.length); let k = 0; await Promise.all(Array.from({ length: n }, async () => { while (k < items.length) { const i = k++; out[i] = await fn(items[i]).catch(() => null); } })); return out; }
+// ── 지난 마감·주간 정리 스냅샷 (Upstash Redis): 확정된 날의 데이터는 한 번 만들면 저장해 두고 다시 씀 ──
+const SNAP_URL = process.env.UPSTASH_REDIS_REST_URL || "", SNAP_TOK = process.env.UPSTASH_REDIS_REST_TOKEN || "";
+let _snapState = "off";
+async function snapCmd(cmd, ms) {
+  const r = await fetch(SNAP_URL, { method: "POST", headers: { Authorization: "Bearer " + SNAP_TOK, "Content-Type": "application/json" }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(ms) });
+  if (!r.ok) throw new Error("snap " + r.status);
+  return (await r.json()).result;
+}
+async function snapGet(key) {
+  if (!SNAP_URL || !SNAP_TOK) { _snapState = "off"; return null; }
+  try { const v = await snapCmd(["GET", key], 1500); _snapState = v ? "hit" : "miss"; return v ? JSON.parse(v) : null; } catch { _snapState = "err"; return null; }
+}
+async function snapSet(key, d) {
+  if (!SNAP_URL || !SNAP_TOK) return;
+  const { names, ...rest } = d; // 종목 이름표는 매번 따로 불러오므로 빼고 저장
+  try { await snapCmd(["SET", key, JSON.stringify(rest)], 3000); _snapState = "saved"; } catch { /* 저장 실패는 무시 */ }
+}
 async function weeklyData(mon) {
   const hit = _wkCache.get(mon); if (hit && Date.now() - hit.t < 6 * 3600e3) return hit.d;
+  const final = mon < latestWeekMonday(); // 지난 주 = 확정
+  if (final) { const sn = await snapGet("snap:wk:" + mon); if (sn) { const d = { ...sn, names: await stockNames() }; _wkCache.set(mon, { t: Date.now(), d }); return d; } }
   const names = await stockNames(), tks = Object.keys(names.ko);
   const [assets, sectors, stocks, earn, cal] = await Promise.all([
     pooled(WK_ASSETS, 11, (a) => weekMove(a[0], mon)),
@@ -1193,6 +1212,7 @@ async function weeklyData(mon) {
     names,
   };
   if (d.assets.length) { if (_wkCache.size > 60) _wkCache.clear(); _wkCache.set(mon, { t: Date.now(), d }); }
+  if (final && d.assets.length >= 8 && d.stocks.length >= 100) await snapSet("snap:wk:" + mon, d);
   return d;
 }
 async function weeklyPage(en, monArg) {
@@ -1294,6 +1314,8 @@ async function dayMove(sym, day) { // 그날 종가 vs 직전 거래일 종가
 const _dyCache = new Map();
 async function dailyData(day) {
   const hit = _dyCache.get(day); if (hit && Date.now() - hit.t < 3600e3) return hit.d;
+  const final = day < latestTradeDay(); // 지난 거래일 = 확정
+  if (final) { const sn = await snapGet("snap:dy:" + day); if (sn) { const d = { ...sn, names: await stockNames() }; _dyCache.set(day, { t: Date.now(), d }); return d; } }
   const names = await stockNames(), tks = Object.keys(names.ko);
   const [assets, sectors, stocks, earn, cal] = await Promise.all([
     pooled(WK_ASSETS, 11, (a) => dayMove(a[0], day)),
@@ -1312,6 +1334,7 @@ async function dailyData(day) {
     names,
   };
   if (d.assets.length) { if (_dyCache.size > 60) _dyCache.clear(); _dyCache.set(day, { t: Date.now(), d }); }
+  if (final && d.assets.length >= 8 && d.stocks.length >= 100) await snapSet("snap:dy:" + day, d);
   return d;
 }
 async function dailyPage(en, dayArg) {
@@ -1924,8 +1947,10 @@ export default async function handler(req, res) {
       }
       case "weekly_page": {
         const en = req.query.lang === "en", dq = req.query.d ? String(req.query.d) : "";
+        _snapState = "mem";
         const out = await weeklyPage(en, dq);
         if (!out) return res.status(404).send("Not found");
+        res.setHeader("X-Snap", _snapState);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         if (out.empty) { res.setHeader("Cache-Control", "no-store"); res.setHeader("Retry-After", "300"); return res.status(503).send(out.html); } // 데이터 실패: 빈 페이지가 검색에 저장되지 않게
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 2592000 ? 31536000 : 86400}`);
@@ -1933,8 +1958,10 @@ export default async function handler(req, res) {
       }
       case "daily_page": {
         const en = req.query.lang === "en", dq = req.query.d ? String(req.query.d) : "";
+        _snapState = "mem";
         const out = await dailyPage(en, dq);
         if (!out) return res.status(404).send("Not found");
+        res.setHeader("X-Snap", _snapState);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         if (out.empty) { res.setHeader("Cache-Control", "no-store"); res.setHeader("Retry-After", "300"); return res.status(503).send(out.html); } // 데이터 실패: 빈 페이지가 검색에 저장되지 않게
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 2592000 ? 31536000 : 3600}`);
