@@ -989,6 +989,17 @@ async function comparePage(slug, en) {
     x.beat = (x.d.earn || []).length ? `${x.d.earn.filter((e) => num(e.actual) != null && num(e.estimate) != null && e.actual > e.estimate).length}/${x.d.earn.length}` : null;
     x.next = x.d.next || null;
   }
+  // 배당: Yahoo 배당 이력으로 최근 12개월 배당금·수익률·주기 (ETF는 Finnhub 지표에 배당이 없음)
+  const dh = await Promise.all(X.map((x) => divHist(x.sym).catch(() => null)));
+  const yearAgo = addDays(etDayOf(Date.now()), -365);
+  X.forEach((x, i) => {
+    const h = dh[i], last12 = h ? h.divs.filter((v) => v.d > yearAgo) : [];
+    if (!last12.length) return;
+    const n = last12.length, px = x.price || h.price;
+    x.ttmDiv = last12.reduce((s, v) => s + v.a, 0); x.freq = n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1;
+    if (px) x.dy = (x.ttmDiv / px) * 100; // 연 배당금과 같은 출처로 맞춤 (배당 일정 페이지와 동일 기준)
+  });
+  const fL = (f) => (!f ? "–" : en ? { 12: "Monthly", 4: "Quarterly", 2: "Semiannual", 1: "Annual" }[f] : { 12: "월배당", 4: "분기배당", 2: "반기배당", 1: "연배당" }[f]);
   const [P, Q] = X, nmP = P.name, nmQ = Q.name;
   const pct = (v, s = true, dg = 2) => (v == null ? "–" : (s && v > 0 ? "+" : "") + v.toFixed(dg) + "%");
   const capS = (mil) => { if (mil == null) return "–"; const v = mil * 1e6; return en ? (v >= 1e12 ? "$" + (v / 1e12).toFixed(2) + "T" : "$" + (v / 1e9).toFixed(1) + "B") : v >= 1e12 ? (v / 1e12).toFixed(2) + "조 달러" : Math.round(v / 1e8).toLocaleString("ko-KR") + "억 달러"; };
@@ -1002,7 +1013,8 @@ async function comparePage(slug, en) {
   if (P.pe && Q.pe) { const ch = P.pe <= Q.pe ? P : Q, ex = ch === P ? Q : P;
     S.push(en ? `On trailing earnings, ${ch.name} looks cheaper at ${xS(ch.pe)} P/E versus ${xS(ex.pe)}.` : `PER로 보면 ${ch.name} ${xS(ch.pe)}, ${ex.name} ${xS(ex.pe)}로 ${ch.name} 쪽이 이익 대비 주가가 낮습니다.`); }
   else if (P.pe || Q.pe) { const has = P.pe ? P : Q, no = has === P ? Q : P; S.push(en ? `${has.name} trades at ${xS(has.pe)} trailing earnings; ${no.name} has no meaningful P/E (losses or an ETF).` : `${has.name}의 PER은 ${xS(has.pe)}이고, ${josa(no.name, "은", "는")} 적자이거나 ETF라 PER을 비교하기 어렵습니다.`); }
-  if (P.dy || Q.dy) S.push(en ? `Dividend yield: ${nmP} ${P.dy ? pct(P.dy, false) : "none"}, ${nmQ} ${Q.dy ? pct(Q.dy, false) : "none"}.` : `배당수익률은 ${nmP} ${P.dy ? pct(P.dy, false) : "없음"}, ${nmQ} ${Q.dy ? pct(Q.dy, false) : "없음"}입니다.`);
+  const dvS = (x) => (x.dy ? pct(x.dy, false) + (x.freq ? (en ? ` (${fL(x.freq).toLowerCase()})` : ` (${fL(x.freq)})`) : "") : en ? "none" : "없음");
+  if (P.dy || Q.dy) S.push(en ? `Dividend yield: ${nmP} ${dvS(P)}, ${nmQ} ${dvS(Q)}.` : `배당수익률은 ${nmP} ${dvS(P)}, ${nmQ} ${dvS(Q)}입니다.`);
   if (P.buyPct != null && Q.buyPct != null) S.push(en ? `Analysts rating it a buy: ${nmP} ${Math.round(P.buyPct)}%, ${nmQ} ${Math.round(Q.buyPct)}%.` : `애널리스트 매수 의견 비율은 ${nmP} ${Math.round(P.buyPct)}%, ${nmQ} ${Math.round(Q.buyPct)}%입니다.`);
   // 3개월 상대 수익률 차트 (시작=0%)
   let chart = "";
@@ -1026,7 +1038,8 @@ async function comparePage(slug, en) {
     [en ? "3-month return" : "3개월 수익률", (x) => pct(x.r3, true, 1)], [en ? "vs. 52-week high" : "52주 최고가 대비", (x) => pct(x.off, true, 1)],
     [en ? "Market cap" : "시가총액", (x) => capS(x.cap)], [en ? "P/E (TTM)" : "PER(TTM)", (x) => xS(x.pe)], [en ? "P/B" : "PBR", (x) => xS(x.pb)],
     [en ? "ROE (TTM)" : "ROE(TTM)", (x) => pct(x.roe, false, 1)], [en ? "EPS (TTM)" : "EPS(TTM)", (x) => (x.eps == null ? "–" : usd2(x.eps))],
-    [en ? "Dividend yield" : "배당수익률", (x) => (x.dy ? pct(x.dy, false) : "–")], [en ? "Beta" : "베타", (x) => (x.beta == null ? "–" : x.beta.toFixed(2))],
+    [en ? "Dividend yield" : "배당수익률", (x) => (x.dy ? pct(x.dy, false) : "–")],
+    [en ? "Dividends (12M)" : "연 배당금(12개월)", (x) => (x.ttmDiv ? usd2(x.ttmDiv) : "–")], [en ? "Payout frequency" : "배당 주기", (x) => fL(x.freq)], [en ? "Beta" : "베타", (x) => (x.beta == null ? "–" : x.beta.toFixed(2))],
     [en ? "Buy ratings" : "매수 의견 비율", (x) => (x.buyPct == null ? "–" : Math.round(x.buyPct) + "% (" + x.nAn + (en ? ")" : "명)"))],
     [en ? "EPS beats (last 4 qtrs)" : "최근 실적 예상 상회", (x) => x.beat || "–"], [en ? "Next earnings" : "다음 실적 발표", (x) => x.next || "–"],
   ].filter(([, f]) => f(P) !== "–" || f(Q) !== "–");
