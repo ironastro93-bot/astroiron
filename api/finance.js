@@ -966,14 +966,15 @@ async function dividendsPage(en) {
 }
 // ── 종목 비교 페이지 (/compare/{a}-vs-{b}, /compare) : 많이 찾는 비교 쌍을 데이터로 자동 생성 ──
 const CMP_PAIRS = [
-  ["반도체·AI", "AI & chips", ["nvda-amd", "nvda-avgo", "amd-intc", "tsm-intc", "nvda-tsm", "avgo-mrvl", "arm-qcom", "asml-amat", "amat-lrcx", "mu-amd", "smci-dell"]],
-  ["빅테크", "Big Tech", ["aapl-msft", "msft-googl", "googl-meta", "amzn-msft", "aapl-googl", "nflx-dis", "now-crm", "adbe-crm"]],
-  ["소프트웨어·보안·데이터", "Software & security", ["pltr-snow", "crwd-panw", "net-crwd", "ddog-snow", "shop-amzn"]],
-  ["전기차·모빌리티", "EVs & mobility", ["tsla-rivn", "rivn-lcid", "tsla-nio", "f-gm", "joby-achr", "uber-tsla"]],
-  ["양자컴퓨터·우주·원전", "Quantum, space & nuclear", ["ionq-rgti", "rgti-qbts", "ionq-qbts", "rklb-asts", "oklo-smr", "ceg-vst"]],
-  ["금융·핀테크·코인", "Finance, fintech & crypto", ["v-ma", "jpm-bac", "jpm-gs", "coin-hood", "hood-sofi", "pypl-v", "mstr-coin", "ibit-mstr", "gld-ibit"]],
-  ["소비재·헬스케어·에너지", "Consumer, health & energy", ["ko-pep", "wmt-cost", "amzn-wmt", "mcd-sbux", "lly-nvo", "pfe-mrk", "jnj-pg", "xom-cvx", "baba-pdd", "cpng-amzn"]],
-  ["ETF", "ETFs", ["spy-voo", "voo-vti", "qqq-qqqm", "spy-qqq", "schd-jepi", "jepi-jepq", "schd-voo", "tqqq-soxl", "soxx-smh", "qqq-tqqq"]],
+  ["반도체·AI", "AI & chips", ["nvda-amd", "nvda-avgo", "amd-intc", "tsm-intc", "nvda-tsm", "avgo-mrvl", "arm-qcom", "asml-amat", "amat-lrcx", "mu-amd", "smci-dell", "amd-avgo", "nvda-mu", "avgo-qcom", "txn-intc", "anet-csco", "vrt-anet", "crwv-nbis", "tsm-asml", "nvda-intc"]],
+  ["빅테크", "Big Tech", ["aapl-msft", "msft-googl", "googl-meta", "amzn-msft", "aapl-googl", "nflx-dis", "now-crm", "adbe-crm", "aapl-amzn", "meta-amzn", "msft-orcl", "orcl-crm", "ibm-msft", "msft-nvda", "googl-amzn", "spot-nflx", "intu-adbe", "aapl-nvda"]],
+  ["소프트웨어·보안·데이터", "Software & security", ["pltr-snow", "crwd-panw", "net-crwd", "ddog-snow", "shop-amzn", "pltr-crwd", "app-pltr", "rddt-meta", "soun-bbai", "panw-net"]],
+  ["전기차·모빌리티", "EVs & mobility", ["tsla-rivn", "rivn-lcid", "tsla-nio", "f-gm", "joby-achr", "uber-tsla", "tsla-gm", "tsla-lcid", "rivn-nio", "tsll-tsla"]],
+  ["양자컴퓨터·우주·원전", "Quantum, space & nuclear", ["ionq-rgti", "rgti-qbts", "ionq-qbts", "rklb-asts", "oklo-smr", "ceg-vst", "oklo-ceg", "gev-vst", "ionq-ibm"]],
+  ["금융·핀테크·코인", "Finance, fintech & crypto", ["v-ma", "jpm-bac", "jpm-gs", "coin-hood", "hood-sofi", "pypl-v", "mstr-coin", "ibit-mstr", "gld-ibit", "v-axp", "ma-axp", "mara-mstr", "crcl-coin", "afrm-pypl", "sofi-upst"]],
+  ["소비재·헬스케어·에너지", "Consumer, health & energy", ["ko-pep", "wmt-cost", "amzn-wmt", "mcd-sbux", "lly-nvo", "pfe-mrk", "jnj-pg", "xom-cvx", "baba-pdd", "cpng-amzn", "abbv-lly", "mrk-lly", "jnj-pfe", "hims-nvo", "xom-oxy", "cvx-oxy", "pg-ko"]],
+  ["산업·방산", "Industrials & defense", ["lmt-rtx", "ba-rtx", "lmt-ba", "cat-gev"]],
+  ["ETF", "ETFs", ["spy-voo", "voo-vti", "qqq-qqqm", "spy-qqq", "schd-jepi", "jepi-jepq", "schd-voo", "tqqq-soxl", "soxx-smh", "qqq-tqqq", "qqq-voo", "vti-qqq", "spy-iwm", "spy-dia", "tqqq-sqqq", "soxl-soxx", "arkk-qqq", "gld-tlt", "schd-jepq", "schd-qqq", "nvdl-nvda"]],
 ];
 for (const g of CMP_PAIRS) g[2] = g[2].map((s) => s.replace("-", "-vs-"));
 const CMP_ALL = CMP_PAIRS.flatMap((g) => g[2]);
