@@ -1223,6 +1223,135 @@ async function weeklyPage(en, monArg) {
   const complete = d.assets.length >= 8 && d.stocks.length >= 100;
   return { ttl: !complete ? 600 : isLatest ? 21600 : 2592000, html, mon };
 }
+// ── 미국 증시 일일 마감 정리 (/daily = 가장 최근 마감일, /daily/YYYY-MM-DD) ──
+// 그날 종가 vs 직전 거래일 종가. 휴장일·주말은 페이지 없음(404). 주간 정리와 같은 데이터·문장 규칙.
+const DAILY_START = "2026-07-01";
+const NYSE_HOLI = new Set(["2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+  "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
+  "2028-01-17", "2028-02-21", "2028-04-14", "2028-05-29", "2028-06-19", "2028-07-04", "2028-09-04", "2028-11-23", "2028-12-25"]);
+const isTradeDay = (d) => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6 && !NYSE_HOLI.has(d); };
+const prevTradeDay = (d) => { let x = addDays(d, -1); while (!isTradeDay(x)) x = addDays(x, -1); return x; };
+const nextTradeDay = (d) => { let x = addDays(d, 1); while (!isTradeDay(x)) x = addDays(x, 1); return x; };
+function latestTradeDay() { // 장 마감(동부 16:30) 뒤면 오늘, 아니면 직전 거래일
+  const now = Date.now(), today = etDayOf(now);
+  const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(now)).replace(":", "");
+  return isTradeDay(today) && +hm >= 1630 ? today : prevTradeDay(today);
+}
+async function dayMove(sym, day) { // 그날 종가 vs 직전 거래일 종가
+  const p1 = Math.floor(Date.parse(addDays(day, -10) + "T00:00:00Z") / 1000), p2 = Math.floor(Date.parse(addDays(day, 2) + "T00:00:00Z") / 1000);
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?period1=${p1}&period2=${p2}&interval=1d`);
+  const r = j?.chart?.result?.[0], ts = r?.timestamp || [], cl = r?.indicators?.quote?.[0]?.close || [];
+  let prev = null, last = null;
+  for (let i = 0; i < ts.length; i++) { if (cl[i] == null) continue; const d = etDayOf(ts[i] * 1000); if (d < day) prev = cl[i]; else if (d === day) last = cl[i]; }
+  if (prev == null || last == null) return null;
+  return { prev, last, pct: ((last - prev) / prev) * 100 };
+}
+const _dyCache = new Map();
+async function dailyData(day) {
+  const hit = _dyCache.get(day); if (hit && Date.now() - hit.t < 3600e3) return hit.d;
+  const names = await stockNames(), tks = Object.keys(names.ko);
+  const [assets, sectors, stocks, earn, cal] = await Promise.all([
+    pooled(WK_ASSETS, 11, (a) => dayMove(a[0], day)),
+    pooled(SECTORS, 11, (s) => dayMove(s[0], day)),
+    pooled(tks, 24, (t) => dayMove(t, day)),
+    KEY ? fh(`/calendar/earnings?from=${day}&to=${day}`).catch(() => null) : null,
+    releaseCalendar().catch(() => []),
+  ]);
+  const d = {
+    assets: WK_ASSETS.map((a, i) => ({ sym: a[0], ko: a[1], en: a[2], m: assets[i] })).filter((x) => x.m),
+    sectors: SECTORS.map((s, i) => ({ sym: s[0], ko: s[1], en: SECTOR_EN[s[0]] || s[1], m: sectors[i] })).filter((x) => x.m).sort((a, b) => b.m.pct - a.m.pct),
+    stocks: tks.map((t, i) => ({ sym: t, ko: names.ko[t], en: names.en[t] || t, m: stocks[i] })).filter((x) => x.m).sort((a, b) => b.m.pct - a.m.pct),
+    earn: ((earn && earn.earningsCalendar) || []).filter((r) => r && typeof r.epsActual === "number" && (names.ko[r.symbol] || (r.revenueEstimate || 0) >= 10e9))
+      .sort((a, b) => (b.revenueEstimate || 0) - (a.revenueEstimate || 0)).slice(0, 20),
+    rel: (cal || []).filter((e) => etDayOf(e.at) === day).sort((a, b) => a.at - b.at),
+    names,
+  };
+  if (d.assets.length) { if (_dyCache.size > 60) _dyCache.clear(); _dyCache.set(day, { t: Date.now(), d }); }
+  return d;
+}
+async function dailyPage(en, dayArg) {
+  const latest = latestTradeDay(), day = dayArg || latest;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isTradeDay(day) || day < DAILY_START || day > latest) return null;
+  const d = await dailyData(day);
+  if (!d.assets.some((a) => a.sym === "^GSPC") && d.assets.length) return null; // 그날 S&P 거래 없음 → 휴장
+  const sgn = (v, digits = 2) => (v >= 0 ? "+" : "") + v.toFixed(digits) + "%";
+  const cls = (v) => (v >= 0 ? "up" : "dn");
+  const dt = new Date(day + "T12:00:00Z");
+  const dayL = en ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(dt)
+                  : new Intl.DateTimeFormat("ko-KR", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric", weekday: "short" }).format(dt);
+  const A = Object.fromEntries(d.assets.map((a) => [a.sym, a]));
+  const nm = (x) => (en ? x.en : x.ko);
+  const level = (a) => { const v = a.m.last; if (a.sym === "^TNX") return (v > 20 ? v / 10 : v).toFixed(2) + "%"; if (a.sym === "KRW=X") return v.toLocaleString("en-US", { maximumFractionDigits: 1 }) + (en ? " KRW" : "원"); if (a.sym === "^VIX") return v.toFixed(2); return (/^\^|DX-Y/.test(a.sym) ? "" : "$") + v.toLocaleString("en-US", { maximumFractionDigits: 2 }); };
+  const chg = (a) => { if (a.sym === "^TNX") { const k = a.m.last > 20 ? 10 : 1; const bp = Math.round(((a.m.last - a.m.prev) / k) * 100); return (bp >= 0 ? "+" : "") + bp + "bp"; } return sgn(a.m.pct); };
+  const S = [];
+  const idx = ["^GSPC", "^IXIC", "^DJI"].map((s) => A[s]).filter(Boolean);
+  if (idx.length) S.push(en ? `On ${dayL}, ${idx.map((a) => `the ${a.en} ${a.m.pct >= 0 ? "rose" : "fell"} ${Math.abs(a.m.pct).toFixed(2)}%`).join(", ")}.`
+                            : `${dayL} 미국 증시는 ${idx.map((a) => `${a.ko} ${sgn(a.m.pct)}`).join(", ")}로 마감했습니다.`);
+  if (d.sectors.length > 1) { const b = d.sectors[0], w = d.sectors[d.sectors.length - 1];
+    S.push(en ? `${b.en} (${b.sym}) was the strongest sector at ${sgn(b.m.pct)}, and ${w.en} (${w.sym}) the weakest at ${sgn(w.m.pct)}.` : `가장 강한 섹터는 ${b.ko}(${b.sym}, ${sgn(b.m.pct)}), 가장 약한 섹터는 ${w.ko}(${w.sym}, ${sgn(w.m.pct)})였습니다.`); }
+  if (A["^TNX"]) S.push(en ? `The 10-year Treasury yield closed at ${level(A["^TNX"])} (${chg(A["^TNX"])}).` : `미 국채 10년 금리는 ${level(A["^TNX"])}(${chg(A["^TNX"])})입니다.`);
+  if (A["^VIX"]) S.push(en ? `The VIX ended at ${level(A["^VIX"])} (${sgn(A["^VIX"].m.pct, 1)}).` : `변동성 지수(VIX)는 ${level(A["^VIX"])}(${sgn(A["^VIX"].m.pct, 1)})입니다.`);
+  const mv = d.stocks.filter((x) => !/\d배|인버스|레버리지/.test(x.ko)); // 레버리지·인버스 ETF는 상승·하락 순위에서 제외
+  if (mv.length > 2) { const t = mv[0], b = mv[mv.length - 1], up = d.stocks.filter((x) => x.m.pct > 0).length;
+    S.push(en ? `${up} of the ${d.stocks.length} stocks we track closed higher; ${t.en} led (${sgn(t.m.pct, 1)}) and ${b.en} lagged (${sgn(b.m.pct, 1)}).` : `ASTRO IRON 종목 ${d.stocks.length}개 중 ${up}개가 올랐습니다. 가장 많이 오른 종목은 ${t.ko}(${sgn(t.m.pct, 1)}), 가장 많이 내린 종목은 ${b.ko}(${sgn(b.m.pct, 1)})입니다.`); }
+  if (d.earn.length) { const beat = d.earn.filter((r) => typeof r.epsEstimate === "number" && r.epsActual > r.epsEstimate).length;
+    S.push(en ? `${beat} of ${d.earn.length} major companies reporting beat EPS estimates.` : `실적을 발표한 주요 기업 ${d.earn.length}곳 중 ${beat}곳이 EPS 예상치를 웃돌았습니다.`); }
+  let body = `<style>.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}.wt td,.wt th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.wt td:first-child,.wt th:first-child{text-align:left}.up{color:#16A34A;font-weight:700}.dn{color:#DC2626;font-weight:700}.bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13.5px}.bar .l{flex:0 0 118px}.bar .t{flex:1;height:10px;background:var(--soft);border-radius:6px;position:relative;overflow:hidden}.bar .t i{position:absolute;top:0;bottom:0;border-radius:6px}.bar .v{flex:0 0 64px;text-align:right;font-variant-numeric:tabular-nums}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.two{grid-template-columns:1fr}}.arch a{display:inline-block;margin:4px 10px 4px 0;font-weight:600}.pn{display:flex;justify-content:space-between;margin:18px 0 4px;font-weight:600}</style>`;
+  if (!d.assets.length) body += `<p class="note">${en ? "Market data could not be loaded right now. Please check back shortly." : "지금 시장 데이터를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
+  if (S.length) body += `<div class="card"><p style="margin:0;line-height:1.8">${escH(S.join(" "))}</p></div>`;
+  if (d.assets.length) body += `<h2>${en ? "Indexes & assets" : "주요 지수·자산"}</h2><table class="wt"><tr><th>${en ? "Asset" : "구분"}</th><th>${en ? "Close" : "종가"}</th><th>${en ? "Day" : "전일 대비"}</th></tr>`
+    + d.assets.map((a) => `<tr><td>${escH(nm(a))}</td><td>${escH(level(a))}</td><td class="${cls(a.m.last - a.m.prev)}">${escH(chg(a))}</td></tr>`).join("") + `</table>`;
+  if (d.sectors.length) { const mx = Math.max(...d.sectors.map((s) => Math.abs(s.m.pct)), 0.5);
+    body += `<h2>${en ? "Sector performance (SPDR ETFs)" : "섹터별 등락 (섹터 ETF)"}</h2>` + d.sectors.map((s) => { const w = Math.round((Math.abs(s.m.pct) / mx) * 50);
+      return `<div class="bar"><span class="l">${escH(nm(s))} <span class="meta">${s.sym}</span></span><span class="t"><i style="${s.m.pct >= 0 ? `left:50%;width:${w}%;background:#16A34A` : `right:50%;width:${w}%;background:#DC2626`}"></i></span><span class="v ${cls(s.m.pct)}">${escH(sgn(s.m.pct))}</span></div>`; }).join(""); }
+  if (mv.length > 9) {
+    const li = (x) => `<li><a href="${en ? "/en" : ""}/stocks/${x.sym.toLowerCase()}.html">${escH(nm(x))}</a> <span class="meta">${x.sym}</span> <span class="${cls(x.m.pct)}" style="float:right">${escH(sgn(x.m.pct, 1))}</span></li>`;
+    body += `<h2>${en ? "Biggest movers among our stock pages" : "ASTRO IRON 종목 상승·하락 TOP 5"}</h2><div class="two"><div class="card"><b>${en ? "Top gainers" : "많이 오른 종목"}</b><ul class="past">${mv.slice(0, 5).map(li).join("")}</ul></div><div class="card"><b>${en ? "Top losers" : "많이 내린 종목"}</b><ul class="past">${mv.slice(-5).reverse().map(li).join("")}</ul></div></div>`;
+  }
+  if (d.earn.length) {
+    body += `<h2>${en ? "Earnings results" : "실적 발표 결과"}</h2><table class="wt"><tr><th>${en ? "Company" : "기업"}</th><th>EPS</th><th>${en ? "Est." : "예상"}</th><th>${en ? "Surprise" : "서프라이즈"}</th></tr>`
+      + d.earn.map((r) => { const n = (en ? d.names.en[r.symbol] : d.names.ko[r.symbol]); const sp = typeof r.epsEstimate === "number" && r.epsEstimate !== 0 ? ((r.epsActual - r.epsEstimate) / Math.abs(r.epsEstimate)) * 100 : null;
+        const label = n ? `<a href="${en ? "/en" : ""}/stocks/${r.symbol.toLowerCase()}.html">${escH(n)}</a> <span class="meta">${r.symbol}</span>` : escH(r.symbol);
+        return `<tr><td>${label}</td><td>${usd2(r.epsActual)}</td><td>${typeof r.epsEstimate === "number" ? usd2(r.epsEstimate) : "–"}</td><td class="${sp == null ? "" : cls(sp)}">${sp == null ? "–" : escH(sgn(sp, 1))}</td></tr>`; }).join("") + `</table>`;
+  }
+  if (d.rel.length) {
+    body += `<h2>${en ? "Economic releases" : "경제지표 발표"}</h2><ul class="past">` + d.rel.map((e) => {
+      const kind = e.id.startsWith("fomc-") ? "fomc" : e.id.split("-")[1], K = CAL_KIND[kind];
+      const name = en ? (K ? K.en : e.note) : e.t.replace(/^\S+\s/, "");
+      const href = K && K.page ? (en ? "/en/" : "/") + K.page : "";
+      return `<li><span>${escH(fmtWhen(e.at, en, false))}</span>${href ? `<a href="${href}">${escH(name)}</a>` : escH(name)}</li>`;
+    }).join("") + `</ul>`;
+  }
+  const L = en ? "/en" : "", pv = prevTradeDay(day), nx = day < latest ? nextTradeDay(day) : null;
+  const short = (x) => (en ? x : x.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (m, y, mo, dd) => `${+mo}월 ${+dd}일`));
+  body += `<div class="pn">${pv >= DAILY_START ? `<a href="${L}/daily/${pv}">← ${escH(short(pv))}</a>` : "<span></span>"}${nx ? `<a href="${L}/daily/${nx}">${escH(short(nx))} →</a>` : ""}</div>`;
+  const arch = []; for (let x = latest, i = 0; x >= DAILY_START && i < 10; x = prevTradeDay(x), i++) if (x !== day) arch.push(x);
+  const wk = addDays(day, -((new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7)), wkDone = wk <= latestWeekMonday() && wk >= WEEKLY_START;
+  body += `<div class="rel"><div class="rt">${en ? "Recent daily recaps" : "최근 일일 마감 정리"}</div><div class="arch">` + arch.map((x) => `<a href="${L}/daily/${x}">${escH(short(x))}</a>`).join("") + `</div>`
+    + (wkDone ? `<a href="${L}/weekly/${wk}">${en ? "Weekly recap for this week" : "이 주의 주간 정리"}</a>` : `<a href="${L}/weekly">${en ? "Latest weekly recap" : "최근 주간 정리"}</a>`)
+    + `<a href="${en ? "/en/" : "/"}earnings">${en ? "Earnings calendar" : "실적 발표 일정"}</a><a href="${en ? "/en/" : "/"}calendar">${en ? "Economic calendar" : "경제지표 발표 일정"}</a></div>`;
+  const base = "https://astroiron.com", path = `daily/${day}`, url = `${base}${en ? "/en/" : "/"}${path}`;
+  const title = (en ? `US Stock Market Today — Close Recap ${dayL}` : `미국 증시 마감 정리 ${dayL} · 지수·섹터·종목`) + " | ASTRO IRON";
+  const desc = (S.slice(0, 2).join(" ") || (en ? "Daily US stock market close recap." : "미국 증시 일일 마감 정리.")).slice(0, 158);
+  const pub = addDays(day, 1);
+  const ld = [
+    { "@context": "https://schema.org", "@type": "Article", headline: title.replace(" | ASTRO IRON", ""), datePublished: pub + "T07:00:00+09:00", dateModified: pub + "T07:00:00+09:00", inLanguage: en ? "en" : "ko", author: { "@type": "Organization", name: "ASTRO IRON" }, publisher: { "@type": "Organization", name: "ASTRO IRON" }, mainEntityOfPage: url },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Daily recap" : "마감 정리", item: url }] },
+  ];
+  const html = relShell({ en, k: path, title, desc, url, ld,
+    kw: en ? "stock market today,stock market close,S&P 500 today,Nasdaq today,Dow today,market recap" : "미국 증시 마감,미국증시 오늘,나스닥 마감,S&P500 마감,다우 마감,미국 증시 요약,뉴욕증시",
+    ogTitle: title.replace(" | ASTRO IRON", ""), name: en ? "Daily recap" : "마감 정리",
+    h1: en ? `US Stock Market Close · ${dayL}` : `미국 증시 마감 정리 · ${dayL}`,
+    lead: en ? "Index, sector and stock moves for the session, with earnings results and economic releases. Built automatically from market data." : "그날 미국 증시의 지수·섹터·종목 등락과 실적 결과, 경제지표 발표를 시장 데이터로 자동 정리했습니다.",
+    body, disc: en ? "Not investment advice. Changes compare the day's close with the previous trading day's close; data may be delayed or revised." : "투자 권유가 아닙니다. 등락은 그날 종가와 직전 거래일 종가를 비교한 값이며, 데이터는 지연·수정될 수 있습니다." });
+  const complete = d.assets.length >= 8 && d.stocks.length >= 100, isLatest = day === latest;
+  return { ttl: !complete ? 600 : isLatest ? 3600 : 2592000, html, day };
+}
+function dailySitemap() {
+  const latest = latestTradeDay(), urls = [];
+  for (let x = latest, i = 0; x >= DAILY_START && i < 260; x = prevTradeDay(x), i++) for (const p of ["/", "/en/"]) urls.push(`<url><loc>https://astroiron.com${p}daily/${x}</loc><lastmod>${addDays(x, 1)}</lastmod></url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+}
 function weeklySitemap() {
   const latest = latestWeekMonday(), urls = [];
   for (let m = latest, i = 0; m >= WEEKLY_START && i < 104; m = addDays(m, -7), i++) for (const p of ["/", "/en/"]) urls.push(`<url><loc>https://astroiron.com${p}weekly/${m}</loc><lastmod>${addDays(m, 5)}</lastmod></url>`);
@@ -1483,6 +1612,18 @@ export default async function handler(req, res) {
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 2592000 ? 31536000 : 86400}`);
         return res.status(200).send(out.html);
       }
+      case "daily_page": {
+        const en = req.query.lang === "en", dq = req.query.d ? String(req.query.d) : "";
+        const out = await dailyPage(en, dq);
+        if (!out) return res.status(404).send("Not found");
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 2592000 ? 31536000 : 3600}`);
+        return res.status(200).send(out.html);
+      }
+      case "daily_sitemap":
+        res.setHeader("Content-Type", "application/xml; charset=utf-8");
+        res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
+        return res.status(200).send(dailySitemap());
       case "weekly_sitemap":
         res.setHeader("Content-Type", "application/xml; charset=utf-8");
         res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");

@@ -221,6 +221,7 @@
   function guide() {
     var pre = EN ? "/en/" : "/";
     var rows = [
+      ["daily", T("어젯밤 미국 증시 마감 정리", "Latest market close recap"), T("지수·섹터·종목 등락과 그날 실적·지표", "Index, sector and stock moves for the session")],
       ["weekly", T("지난주 미국 증시 정리", "Last week's market recap"), T("지수·섹터·종목 주간 등락과 실적 결과", "Index, sector and stock moves plus earnings")],
       ["earnings", T("이번 주 실적 발표 일정", "Earnings calendar this week"), T("EPS 예상치와 발표 결과·서프라이즈", "EPS estimates, results and surprises")],
       ["dividends", T("미국 배당 일정 · 배당락일", "US dividend calendar"), T("SCHD·JEPI 등 배당락일 예상과 배당수익률", "Expected ex-dividend dates and yields")],

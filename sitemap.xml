@@ -374,6 +374,8 @@
   <url><loc>https://astroiron.com/en/earnings</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/weekly</loc><changefreq>weekly</changefreq></url>
   <url><loc>https://astroiron.com/en/weekly</loc><changefreq>weekly</changefreq></url>
+  <url><loc>https://astroiron.com/daily</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/daily</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/dividends</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/en/dividends</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/compare</loc><changefreq>daily</changefreq></url>
