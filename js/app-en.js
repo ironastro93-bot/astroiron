@@ -1699,7 +1699,7 @@ function setDocMeta(){
       var p=state.data&&state.data.quote&&state.data.quote.price;
       t=nm+" ("+state.symbol+") Real-Time Stock Prices, Charts, and AI Analysis | ASTRO IRON";
       d=nm+"("+state.symbol+") Real-time stock prices"+(p!=null?" $"+fmt(p):"")+" · Charts, financials, dividends, analyst ratings, recent news, and AI analysis in Korean.";
-      canon=location.origin+"/en/stock/"+state.symbol;
+      canon=SEO_PAGES.has(String(state.symbol).toLowerCase())?location.origin+"/en/stocks/"+String(state.symbol).toLowerCase()+".html":location.origin+"/en/stock/"+state.symbol; // 정적 종목 페이지가 있으면 그쪽이 대표 주소
     } else if(state.view==="news"){ t="Live US and Global Stock Market News | ASTRO IRON"; d="US market headlines and global news in Korean. AI summaries and sentiment analysis included."; }
     else if(state.view==="map"){ t="Global News Map · Today’s News by Country | ASTRO IRON"; d="Select a country on the world map to read its economic and political news for today in Korean."; }
     else if(state.view==="cal"){ t="Global Economic Calendar · FOMC, ECB, BoJ, Bank of Korea | ASTRO IRON"; d="See rate decisions from the US, Europe, Japan, South Korea, and China, along with key indicators and earnings dates for your watchlist."; }
@@ -1985,7 +1985,7 @@ async function loadEarningsCal(){
 // ═══ 모의투자: 본체는 /js/paper-en.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 function ppSession(){var now=new Date();var et=new Date(now.getTime()+now.getTimezoneOffset()*60000-4*3600000);var d=et.getDay(),m=et.getHours()*60+et.getMinutes();if(d===0||d===6)return{k:"closed",t:"Market closed (weekend)"};if(m>=240&&m<570)return{k:"pre",t:"Pre-market"};if(m>=570&&m<960)return{k:"reg",t:"Regular session"};if(m>=960&&m<1200)return{k:"post",t:"After-hours"};return{k:"closed",t:"Market closed"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=e3ffe6bcc3";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=77d6fa8428";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load paper trading. Please refresh.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){
@@ -2195,6 +2195,7 @@ window._deferredPrompt=null;
 try{window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window._deferredPrompt=e;var b=document.getElementById("installBtn");if(b)b.style.display=""})}catch(e){}
 window.pwaInstall=async function(){var e=window._deferredPrompt;if(!e){toast("Use “Add to Home Screen/Install app” in your browser menu");return}try{e.prompt();await e.userChoice}catch(_){}window._deferredPrompt=null;var b=document.getElementById("installBtn");if(b)b.style.display="none"};
 try{window.addEventListener("appinstalled",function(){try{trackEvent&&trackEvent("pwa_installed",{})}catch(e){}var b=document.getElementById("installBtn");if(b)b.style.display="none";toast("App installed")})}catch(e){}
+const SEO_PAGES=new Set("aapl abbv abnb achr adbe afrm amat amd amzn anet app arkk arm asml asts avgo axp ba baba bac bbai cat ceg coin cost cpng crcl crm crwd crwv csco cvx ddog dell dgro dia dis divo dkng f gev gld gm gme googl gs hd hdv hims hood ibit ibm intc intu ionq iwm jepi jepq jnj joby jpm ko lcid lly lmt lrcx ma mara mcd meta mrk mrvl msft mstr mu nbis net nflx nio nke nobl now nvda nvdl nvo oklo orcl oxy panw pdd pep pfe pg pltr pypl qbts qcom qqq qqqm qyld rblx rddt rgti rivn rklb rtx sbux schd shop smci smh smr snow sofi soun soxl soxx spot spy spyd sqqq tlt tqqq tsla tsll tsm txn uber unh upst v vig voo vrt vst vti vym wmt xom".split(" ")); // stock-tpl 목록 (종목 페이지 추가 시 갱신)
 function _boot(){
   window._bootT=Date.now();
   // 1) 무조건 화면부터 그린다 (다른 무엇도 이걸 막지 못하게)

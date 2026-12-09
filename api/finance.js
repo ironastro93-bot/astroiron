@@ -485,11 +485,13 @@ function fmtWhen(ms, en, withTime) {
   if (withTime) { o.hour = "numeric"; o.minute = "2-digit"; }
   return new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", o).format(new Date(ms)) + (withTime ? (en ? " ET" : " (한국 시간)") : "");
 }
+// 설명이 너무 짧으면 보충 문장을 붙여 검색 결과 설명을 채움
+function padDesc(s, tail) { s = String(s || "").trim(); return (s.length < 90 ? (s ? s + " " : "") + tail : s).slice(0, 158); }
 function relShell(o) {
   const { en, k, title, desc, url, ld, body } = o, base = "https://astroiron.com";
   const ldS = (x) => JSON.stringify(x).replace(/</g, "\\u003c");
   return `<!doctype html><html lang="${en ? "en" : "ko"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escH(title)}</title>
+<title>${escH(title.length > 70 ? title.replace(/ \| ASTRO IRON$/, "") : title)}</title>
 <meta name="description" content="${escH(desc)}">
 <meta name="keywords" content="${escH(o.kw)}">
 <link rel="canonical" href="${url}">
@@ -1105,8 +1107,8 @@ async function comparePage(slug, en) {
     + `<a href="${en ? "/en" : ""}/compare">${en ? "All stock comparisons →" : "종목 비교 전체 보기 →"}</a><a href="${lnk(P)}">${escH(nmP)} ${en ? "stock page" : "종목 페이지"}</a><a href="${lnk(Q)}">${escH(nmQ)} ${en ? "stock page" : "종목 페이지"}</a></div>`;
   const base = "https://astroiron.com", k = `compare/${slug}`, url = `${base}${en ? "/en/" : "/"}${k}`;
   const tk = nmP === A && nmQ === B ? "" : ` (${A} vs ${B})`;
-  const title = (en ? `${nmP} vs ${nmQ}${tk} — Stock Comparison` : `${nmP} vs ${nmQ} 비교${tk} · 주가·실적·PER`) + " | ASTRO IRON";
-  const desc = (S.slice(0, 2).join(" ") || (en ? `Compare ${nmP} and ${nmQ}: price, returns, valuation, dividends and analyst ratings.` : `${josa(nmP, "과", "와")} ${nmQ}의 주가·수익률·PER·배당·애널리스트 의견을 비교합니다.`)).slice(0, 158);
+  const title = (en ? (tk ? `${A} vs ${B} Stock Comparison — ${nmP} vs ${nmQ}` : `${nmP} vs ${nmQ} — Stock Comparison`) : `${nmP} vs ${nmQ} 비교${tk} · 주가·실적·PER`) + " | ASTRO IRON";
+  const desc = padDesc(S.slice(0, 2).join(" "), en ? `Compare ${nmP} and ${nmQ}: price, returns, valuation, dividends and analyst ratings.` : `${josa(nmP, "과", "와")} ${nmQ}의 주가·수익률·PER·배당·애널리스트 의견을 비교합니다.`);
   const ld = [
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a2]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a2 } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Stock comparisons" : "종목 비교", item: `${base}${en ? "/en/" : "/"}compare` }, { "@type": "ListItem", position: 3, name: `${nmP} vs ${nmQ}`, item: url }] },
@@ -1252,7 +1254,7 @@ async function weeklyPage(en, monArg) {
   const isLatest = mon === latest, base = "https://astroiron.com";
   const path = `weekly/${mon}`, url = `${base}${en ? "/en/" : "/"}${path}`;
   const title = (en ? `US Stock Market Weekly Recap — ${rangeL}` : `미국 증시 주간 정리 (${rangeL}) · 지수·섹터·실적`) + " | ASTRO IRON";
-  const desc = (S.slice(0, 2).join(" ") || (en ? "Weekly US stock market recap." : "미국 증시 주간 정리.")).slice(0, 158);
+  const desc = padDesc(S.slice(0, 2).join(" "), en ? "Weekly recap of the S&P 500, Nasdaq and Dow, sector moves, top gainers and losers, and earnings." : "S&P 500·나스닥·다우 주간 등락과 섹터, 많이 오르고 내린 종목, 실적 발표를 정리했습니다.");
   const ld = [
     { "@context": "https://schema.org", "@type": "Article", headline: title.replace(" | ASTRO IRON", ""), datePublished: addDays(mon, 5) + "T09:00:00+09:00", dateModified: addDays(mon, 5) + "T09:00:00+09:00", inLanguage: en ? "en" : "ko", author: { "@type": "Organization", name: "ASTRO IRON" }, publisher: { "@type": "Organization", name: "ASTRO IRON" }, mainEntityOfPage: url },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Weekly recap" : "주간 정리", item: url }] },
@@ -1264,7 +1266,7 @@ async function weeklyPage(en, monArg) {
     lead: en ? "Index, sector and stock moves for the week, with earnings results and economic releases. Built automatically from market data." : "한 주 동안의 지수·섹터·종목 등락과 실적 결과, 경제지표 발표를 시장 데이터로 자동 정리했습니다.",
     body, disc: en ? "Not investment advice. Weekly changes compare the week's last close with the previous week's last close; data may be delayed or revised." : "투자 권유가 아닙니다. 주간 등락은 그 주 마지막 종가와 직전 주 마지막 종가를 비교한 값이며, 데이터는 지연·수정될 수 있습니다." });
   const complete = d.assets.length >= 8 && d.stocks.length >= 100;
-  return { ttl: !complete ? 600 : isLatest ? 21600 : 2592000, html, mon };
+  return { ttl: !complete ? 600 : isLatest ? 21600 : 2592000, html, mon, empty: !d.assets.length };
 }
 // ── 미국 증시 일일 마감 정리 (/daily = 가장 최근 마감일, /daily/YYYY-MM-DD) ──
 // 그날 종가 vs 직전 거래일 종가. 휴장일·주말은 페이지 없음(404). 주간 정리와 같은 데이터·문장 규칙.
@@ -1375,7 +1377,7 @@ async function dailyPage(en, dayArg) {
     + `<a href="${en ? "/en/" : "/"}earnings">${en ? "Earnings calendar" : "실적 발표 일정"}</a><a href="${en ? "/en/" : "/"}calendar">${en ? "Economic calendar" : "경제지표 발표 일정"}</a></div>`;
   const base = "https://astroiron.com", path = `daily/${day}`, url = `${base}${en ? "/en/" : "/"}${path}`;
   const title = (en ? `US Stock Market Today — Close Recap ${dayL}` : `미국 증시 마감 정리 ${dayL} · 지수·섹터·종목`) + " | ASTRO IRON";
-  const desc = (S.slice(0, 2).join(" ") || (en ? "Daily US stock market close recap." : "미국 증시 일일 마감 정리.")).slice(0, 158);
+  const desc = padDesc(S.slice(0, 2).join(" "), en ? "Close recap of the S&P 500, Nasdaq and Dow, sector moves and the biggest gainers and losers." : "S&P 500·나스닥·다우 마감과 섹터 등락, 많이 오르고 내린 종목을 정리했습니다.");
   const pub = addDays(day, 1);
   const ld = [
     { "@context": "https://schema.org", "@type": "Article", headline: title.replace(" | ASTRO IRON", ""), datePublished: pub + "T07:00:00+09:00", dateModified: pub + "T07:00:00+09:00", inLanguage: en ? "en" : "ko", author: { "@type": "Organization", name: "ASTRO IRON" }, publisher: { "@type": "Organization", name: "ASTRO IRON" }, mainEntityOfPage: url },
@@ -1388,7 +1390,7 @@ async function dailyPage(en, dayArg) {
     lead: en ? "Index, sector and stock moves for the session, with earnings results and economic releases. Built automatically from market data." : "그날 미국 증시의 지수·섹터·종목 등락과 실적 결과, 경제지표 발표를 시장 데이터로 자동 정리했습니다.",
     body, disc: en ? "Not investment advice. Changes compare the day's close with the previous trading day's close; data may be delayed or revised." : "투자 권유가 아닙니다. 등락은 그날 종가와 직전 거래일 종가를 비교한 값이며, 데이터는 지연·수정될 수 있습니다." });
   const complete = d.assets.length >= 8 && d.stocks.length >= 100, isLatest = day === latest;
-  return { ttl: !complete ? 600 : isLatest ? 3600 : 2592000, html, day };
+  return { ttl: !complete ? 600 : isLatest ? 3600 : 2592000, html, day, empty: !d.assets.length };
 }
 // ── 52주 신고가·신저가 (/52-week-highs): 종목 페이지가 있는 종목의 1년 일봉으로 계산 ──
 let _hlCache = null, _hlTs = 0;
@@ -1785,7 +1787,7 @@ async function earnPage(t, en) {
   if (faq.length) body += `<h2>${en ? "FAQ" : "자주 묻는 질문"}</h2>` + faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
   body += `<div class="rel"><div class="rt">${en ? "Related" : "함께 보기"}</div><a href="${L}/stocks/${t}.html">${escH(en ? `${name} stock price & chart` : `${name} 주가·차트`)}</a><a href="${L}/earnings">${en ? "Earnings calendar this week" : "이번 주 실적 발표 일정"}</a>${compareFor(t).slice(0, 2).map((s) => `<a href="${L}/compare/${s}">${escH(s.toUpperCase().replace("-VS-", " vs "))}</a>`).join("")}</div>`;
   const base = "https://astroiron.com", k = `earnings/${t}`, url = `${base}${en ? "/en/" : "/"}${k}`;
-  const title = (en ? `${name} (${sym}) Earnings Date, EPS History & Stock Reaction` : `${name}(${sym}) 실적 발표일·EPS·실적 후 주가 반응`) + " | ASTRO IRON";
+  const title = (en ? `${name} (${sym}) Earnings Date, EPS & Stock Reaction` : `${name}(${sym}) 실적 발표일·EPS·실적 후 주가 반응`) + " | ASTRO IRON";
   const desc = (S.join(" ") || (en ? `${name} earnings dates and history.` : `${name} 실적 발표일과 지난 실적.`)).slice(0, 158);
   const ld = [{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Earnings" : "실적 발표", item: `${base}${L}/earnings` }, { "@type": "ListItem", position: 3, name: `${name} (${sym})`, item: url }] }];
   if (faq.length) ld.unshift({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) });
@@ -1833,7 +1835,7 @@ async function stockPage(t, en) {
     block = stockBlock(sym, name, d, en, koNews);
     up = upcomingCard(sym, name, d, en);
   } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
-  let html = tpl.replace("</head>", STOCK_CSS + "</head>")
+  let html = tpl.replace(/<title>([^<]*)<\/title>/, (m0, t0) => (t0.replace(/&amp;/g, "&").length > 70 ? `<title>${t0.replace(/ \| ASTRO IRON$/, "")}</title>` : m0)).replace("</head>", STOCK_CSS + "</head>")
     .replace(/content="https:\/\/astroiron\.com\/og-v2(-en)?\.png"/, `content="https://astroiron.com/og/stock/${t}${en ? "-en" : ""}.png"`);
   const i = html.indexOf('<div class="card"><h2>');
   if (block && i > 0) html = html.slice(0, i) + block + up.html + compareLinksHtml(t, en) + "\n" + html.slice(i);
@@ -1925,6 +1927,7 @@ export default async function handler(req, res) {
         const out = await weeklyPage(en, dq);
         if (!out) return res.status(404).send("Not found");
         res.setHeader("Content-Type", "text/html; charset=utf-8");
+        if (out.empty) { res.setHeader("Cache-Control", "no-store"); res.setHeader("Retry-After", "300"); return res.status(503).send(out.html); } // 데이터 실패: 빈 페이지가 검색에 저장되지 않게
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 2592000 ? 31536000 : 86400}`);
         return res.status(200).send(out.html);
       }
@@ -1933,6 +1936,7 @@ export default async function handler(req, res) {
         const out = await dailyPage(en, dq);
         if (!out) return res.status(404).send("Not found");
         res.setHeader("Content-Type", "text/html; charset=utf-8");
+        if (out.empty) { res.setHeader("Cache-Control", "no-store"); res.setHeader("Retry-After", "300"); return res.status(503).send(out.html); } // 데이터 실패: 빈 페이지가 검색에 저장되지 않게
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 2592000 ? 31536000 : 3600}`);
         return res.status(200).send(out.html);
       }

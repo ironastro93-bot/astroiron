@@ -362,6 +362,8 @@ function inWatch(s){return getList("watchlist").some(w=>w.ticker===s)}
 window.toggleWatch=(sym,name)=>{const w=getList("watchlist");const ex=w.find(x=>x.ticker===sym);setList("watchlist",ex?w.filter(x=>x.ticker!==sym):[...w,{ticker:sym,name}]);render()};
 
 // ═══ 검색 인덱스 (한국어 별칭 + 랭킹) ═══
+// 한국어 회사명 (검색 별칭의 첫 한글 이름)
+function koName(sym){const e=STOCKS.find(x=>(x.s||x[0])===sym);const a=!e?"":String(e.k?e.k[0]||"":String(e[3]||"").split(",")[0]).trim();return /[가-힣]/.test(a)?a:""}
 const STOCKS=[
  ["NVDA","NVIDIA",99,"엔비디아,엔비"],["TSLA","Tesla",98,"테슬라,테슬"],["AAPL","Apple",95,"애플"],
  ["MSFT","Microsoft",88,"마이크로소프트,마소"],["AMZN","Amazon",86,"아마존"],["GOOGL","Alphabet (Google)",84,"구글,알파벳,구굴"],
@@ -556,7 +558,7 @@ window.summarizeEarnings=async function(){
 };
 
 function renderStockResult(){
-  const d=state.data;const q=d.quote;const cc=q.changePercent>=0?"var(--up)":"var(--down)";const wl=inWatch(d.symbol);const name=d.profile?.name||d.symbol;
+  const d=state.data;const q=d.quote;const cc=q.changePercent>=0?"var(--up)":"var(--down)";const wl=inWatch(d.symbol);const name=d.profile?.name||d.symbol;const kn=koName(d.symbol);
   let t="";
   if(state.tab==="overview"){
     t=`<div id="sdChart" class="hc hc-compact"></div>`+moveReasonCard(d,q)+`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
@@ -616,7 +618,7 @@ function renderStockResult(){
 
   return `<div class="card sd">
     <div class="sd-head">
-      <div class="sd-id"><div class="sd-sym">${esc(d.symbol)}</div><h1 class="sd-name">${esc(name)}</h1></div>
+      <div class="sd-id"><div class="sd-sym">${esc(d.symbol)}</div><h1 class="sd-name">${esc(kn||name)}</h1>${kn?`<div style="font-size:12.5px;color:var(--faint);margin-top:2px">${esc(name)}</div>`:""}</div>
       <div class="sd-quote"><div id="hdrPx" class="sd-px">$${fmt(q.price)}</div>${window._usdkrw&&q.price!=null?`<div id="hdrKrw" style="font-size:11.5px;color:var(--faint);font-family:Inter;margin-top:1px">≈ ₩${fmt(q.price*window._usdkrw,0)}</div>`:`<div id="hdrKrw" style="display:none"></div>`}<div id="hdrCh" class="sd-ch" style="color:${cc}">${q.changePercent>=0?"▲":"▼"} ${fmt(Math.abs(q.changePercent))}%</div>
       <div class="sd-actions"><button class="sbtn${wl?" on":""}" onclick="toggleWatch('${d.symbol}','${esc(name)}')">${wl?"★ 관심종목":"☆ 관심 추가"}</button> <button class="sbtn" onclick="shareStock('${d.symbol}')">공유</button> <button class="sbtn pri" onclick="paperTradeFrom('${d.symbol}')">모의 매수</button></div></div>
     </div>
@@ -1691,11 +1693,11 @@ function setDocMeta(){
     var d="FOMC 성명·CPI·고용보고서 등 미국 증시를 움직이는 공식 발표를 한국어로 가장 먼저. 직전 대비 바뀐 문장 비교와 발표 알림, 미국주식 실시간 시세·차트·AI 분석까지 무료.";
     var canon=location.origin+"/";
     if(state.view==="stock"&&state.symbol){
-      var nm=(state.data&&state.data.profile&&state.data.profile.name)||state.symbol;
+      var nm=koName(state.symbol)||(state.data&&state.data.profile&&state.data.profile.name)||state.symbol;
       var p=state.data&&state.data.quote&&state.data.quote.price;
       t=nm+" ("+state.symbol+") 주가 실시간·차트·AI 분석 | ASTRO IRON";
       d=nm+"("+state.symbol+") 실시간 주가"+(p!=null?" $"+fmt(p):"")+" · 차트·재무·배당·투자의견·최근 뉴스·AI 분석을 한국어로.";
-      canon=location.origin+"/stock/"+state.symbol;
+      canon=SEO_PAGES.has(String(state.symbol).toLowerCase())?location.origin+"/stocks/"+String(state.symbol).toLowerCase()+".html":location.origin+"/stock/"+state.symbol; // 정적 종목 페이지가 있으면 그쪽이 대표 주소
     } else if(state.view==="news"){ t="미국·세계 증시 뉴스 실시간 | ASTRO IRON"; d="미국 증시 헤드라인과 전세계 뉴스를 한국어로. AI 요약·감성분석 제공."; }
     else if(state.view==="map"){ t="세계 뉴스 지도 · 나라별 오늘의 소식 | ASTRO IRON"; d="세계 지도에서 나라를 눌러 그 나라 오늘의 경제·정치 뉴스를 한국어로 확인하세요."; }
     else if(state.view==="cal"){ t="전세계 경제 캘린더 · FOMC·ECB·BoJ·한국은행 | ASTRO IRON"; d="미국·유럽·일본·한국·중국 중앙은행 금리결정과 주요 지표·관심종목 실적 일정을 한눈에."; }
@@ -1981,7 +1983,7 @@ async function loadEarningsCal(){
 // ═══ 모의투자: 본체는 /js/paper-ko.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 function ppSession(){var now=new Date();var et=new Date(now.getTime()+now.getTimezoneOffset()*60000-4*3600000);var d=et.getDay(),m=et.getHours()*60+et.getMinutes();if(d===0||d===6)return{k:"closed",t:"휴장(주말)"};if(m>=240&&m<570)return{k:"pre",t:"장전"};if(m>=570&&m<960)return{k:"reg",t:"정규장"};if(m>=960&&m<1200)return{k:"post",t:"장후"};return{k:"closed",t:"휴장"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=2281bbc805";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=e3c8d5b5e8";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">불러오는 중…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">모의투자를 불러오지 못했어요. 새로고침해 주세요.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){
@@ -2191,6 +2193,7 @@ window._deferredPrompt=null;
 try{window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window._deferredPrompt=e;var b=document.getElementById("installBtn");if(b)b.style.display=""})}catch(e){}
 window.pwaInstall=async function(){var e=window._deferredPrompt;if(!e){toast("브라우저 메뉴의 ‘홈 화면에 추가/앱 설치’를 사용해 주세요");return}try{e.prompt();await e.userChoice}catch(_){}window._deferredPrompt=null;var b=document.getElementById("installBtn");if(b)b.style.display="none"};
 try{window.addEventListener("appinstalled",function(){try{trackEvent&&trackEvent("pwa_installed",{})}catch(e){}var b=document.getElementById("installBtn");if(b)b.style.display="none";toast("앱이 설치됐어요")})}catch(e){}
+const SEO_PAGES=new Set("aapl abbv abnb achr adbe afrm amat amd amzn anet app arkk arm asml asts avgo axp ba baba bac bbai cat ceg coin cost cpng crcl crm crwd crwv csco cvx ddog dell dgro dia dis divo dkng f gev gld gm gme googl gs hd hdv hims hood ibit ibm intc intu ionq iwm jepi jepq jnj joby jpm ko lcid lly lmt lrcx ma mara mcd meta mrk mrvl msft mstr mu nbis net nflx nio nke nobl now nvda nvdl nvo oklo orcl oxy panw pdd pep pfe pg pltr pypl qbts qcom qqq qqqm qyld rblx rddt rgti rivn rklb rtx sbux schd shop smci smh smr snow sofi soun soxl soxx spot spy spyd sqqq tlt tqqq tsla tsll tsm txn uber unh upst v vig voo vrt vst vti vym wmt xom".split(" ")); // stock-tpl 목록 (종목 페이지 추가 시 갱신)
 function _boot(){
   window._bootT=Date.now();
   // 1) 무조건 화면부터 그린다 (다른 무엇도 이걸 막지 못하게)
