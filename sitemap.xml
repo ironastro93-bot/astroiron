@@ -370,4 +370,6 @@
   <url><loc>https://astroiron.com/en/gdp</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/calendar</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/en/calendar</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/earnings</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/earnings</loc><changefreq>daily</changefreq></url>
 </urlset>

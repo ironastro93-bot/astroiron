@@ -525,7 +525,7 @@ async function calendarPage(en) {
     ? [["What time zone are these times in?", "US Eastern Time (ET), the time zone in which the agencies publish their schedules."], ["Where does the schedule come from?", "Directly from the official BLS and BEA release calendars and the Federal Reserve's FOMC meeting calendar, refreshed automatically."], ["Which releases move markets most?", "The FOMC decision, CPI and the jobs report (★★★) usually cause the biggest moves, followed by PCE, PPI and GDP."]]
     : [["시간은 어느 기준인가요?", "모두 한국 시간입니다. 미국 서머타임(3월~11월)이 끝나면 같은 발표도 한국 시간으로 1시간 늦어집니다."], ["일정은 어디서 가져오나요?", "미국 노동통계국(BLS)·경제분석국(BEA) 공식 발표 일정과 연준 FOMC 회의 일정을 자동으로 가져와 보여 줍니다."], ["어떤 발표가 가장 중요한가요?", "FOMC 금리 결정, CPI, 고용보고서(★★★)가 보통 시장을 가장 크게 움직이고, 그다음이 PCE·PPI·GDP입니다."]];
   body += `<h2>${en ? "FAQ" : "자주 묻는 질문"}</h2>` + faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
-  body += `<div class="rel"><div class="rt">${en ? "Latest releases" : "최신 발표 결과"}</div>` + Object.keys(REL_PAGES).map((x) => `<a href="${en ? "/en/" : "/"}${x}">${escH((en ? REL_PAGES[x].en : REL_PAGES[x].ko).title)}</a>`).join("") + `</div>`;
+  body += `<div class="rel"><div class="rt">${en ? "Latest releases" : "최신 발표 결과"}</div><a href="${en ? "/en/" : "/"}earnings">${en ? "US earnings calendar this week" : "이번 주 미국 실적 발표 일정"}</a>` + Object.keys(REL_PAGES).map((x) => `<a href="${en ? "/en/" : "/"}${x}">${escH((en ? REL_PAGES[x].en : REL_PAGES[x].ko).title)}</a>`).join("") + `</div>`;
   const nextE = evs.find((e) => e.at > now);
   const title = (en ? "US Economic Calendar This Week — CPI, Jobs, FOMC Release Times" : "이번 주 미국 경제지표 발표 일정 (한국 시간) · FOMC·CPI·고용") + " | ASTRO IRON";
   const desc = (nextE ? (en ? `Next: ${nextE.name}, ${dayLabel(nextE.at)} ${tm(nextE.at)} ET. ` : `다음 발표: ${nextE.name} ${dayLabel(nextE.at)} ${tm(nextE.at)}. `) : "")
@@ -788,6 +788,82 @@ async function heatList(list) { // [sym,name] → Yahoo spark 배치
   return list.map(([s, name]) => ({ symbol: s, name, price: sparks[s]?.price ?? null, changePercent: sparks[s]?.changePercent ?? null, spark: sparks[s]?.spark || [] }));
 }
 
+// ── 이번 주·다음 주 미국 기업 실적 발표 일정 (/earnings) ──
+// Finnhub 실적 캘린더 → 우리 종목 페이지가 있는 종목 + 매출 큰 주요 기업만. 발표 후엔 실제 EPS·서프라이즈 표시.
+let _tkNames = null;
+async function stockNames() {
+  if (_tkNames) return _tkNames;
+  const { readdir, readFile } = await import("node:fs/promises");
+  const out = { ko: {}, en: {} };
+  for (const lang of ["ko", "en"]) {
+    let dir = new URL(`../stock-tpl/${lang}/`, import.meta.url), files = [];
+    try { files = await readdir(dir); } catch { try { dir = `${process.cwd()}/stock-tpl/${lang}/`; files = await readdir(dir); } catch { files = []; } }
+    await Promise.all(files.filter((f) => f.endsWith(".html")).map(async (f) => {
+      try { const s = await readFile(typeof dir === "string" ? dir + f : new URL(f, dir), "utf8"); const n = (s.match(/<h1>([^<]+?)\s*<span/) || [])[1]; if (n) out[lang][f.slice(0, -5).toUpperCase()] = n.trim(); } catch { /* skip */ }
+    }));
+  }
+  if (Object.keys(out.ko).length) _tkNames = out;
+  return out;
+}
+async function earningsPage(en) {
+  const now = Date.now(), etDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+  const today = etDay(now), dow = new Date(today + "T12:00:00Z").getUTCDay();
+  const mon = new Date(Date.parse(today + "T12:00:00Z") - ((dow + 6) % 7) * 86400e3), sun2 = new Date(mon.getTime() + 13 * 86400e3);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const names = await stockNames();
+  let rows = [];
+  if (KEY) { try { const j = await fh(`/calendar/earnings?from=${iso(mon)}&to=${iso(sun2)}`); rows = (j && j.earningsCalendar) || []; } catch { rows = []; } }
+  const has = (s) => !!names.ko[s];
+  rows = rows.filter((r) => r && r.symbol && /^[A-Z.]{1,6}$/.test(r.symbol) && (has(r.symbol) || (r.revenueEstimate || 0) >= 3e9))
+    .sort((a, b) => (a.date === b.date ? (has(b.symbol) - has(a.symbol)) || (b.revenueEstimate || 0) - (a.revenueEstimate || 0) : a.date < b.date ? -1 : 1)).slice(0, 120);
+  const dayLabel = (d) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", month: "long", day: "numeric", weekday: "short" }).format(new Date(d + "T12:00:00Z"));
+  const hourL = (h) => en ? ({ bmo: "Before open", amc: "After close", dmh: "During market" }[h] || "Time TBA")
+                          : ({ bmo: "장 시작 전 · 한국 밤", amc: "장 마감 후 · 한국 새벽", dmh: "장중" }[h] || "시간 미정");
+  const money = (v) => (typeof v !== "number" ? "–" : en ? (v >= 1e9 ? "$" + (v / 1e9).toFixed(1) + "B" : "$" + Math.round(v / 1e6) + "M")
+    : v >= 1e8 ? Math.round(v / 1e8).toLocaleString("ko-KR") + "억 달러" : Math.round(v / 1e6).toLocaleString("ko-KR") + "백만 달러");
+  const eps = (v) => (typeof v === "number" ? "$" + v.toFixed(2) : "–");
+  let body = "", last = "", nReported = 0, nNext = 0;
+  const thisWeekEnd = iso(new Date(mon.getTime() + 6 * 86400e3));
+  if (!rows.length) body += `<p class="note">${en ? "The earnings calendar could not be loaded right now. Please check back shortly." : "지금 실적 일정을 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
+  for (const r of rows) {
+    if (r.date !== last) {
+      if (last <= thisWeekEnd && r.date > thisWeekEnd) body += `<h2>${en ? "Next week" : "다음 주"}</h2>`;
+      else if (!last) body += `<h2>${en ? "This week" : "이번 주"}</h2>`;
+      body += `<div class="cal-day${r.date === today ? " today" : ""}">${escH(dayLabel(r.date))}${r.date === today ? (en ? " · Today" : " · 오늘") : ""}</div>`; last = r.date;
+    }
+    const done = typeof r.epsActual === "number";
+    if (done) nReported++; else if (r.date >= today) nNext++;
+    const nm = (en ? names.en[r.symbol] : names.ko[r.symbol]) || "";
+    const link = has(r.symbol) ? `${en ? "/en" : ""}/stocks/${r.symbol.toLowerCase()}.html` : "";
+    const sur = done && typeof r.epsEstimate === "number" && r.epsEstimate !== 0 ? ((r.epsActual - r.epsEstimate) / Math.abs(r.epsEstimate)) * 100 : null;
+    const sub = done
+      ? `EPS ${eps(r.epsActual)} (${en ? "est." : "예상"} ${eps(r.epsEstimate)}${sur != null ? `, ${sur >= 0 ? "+" : ""}${sur.toFixed(1)}%` : ""})` + (r.revenueActual ? ` · ${en ? "Revenue" : "매출"} ${money(r.revenueActual)}` : "")
+      : `${en ? "EPS est." : "EPS 예상"} ${eps(r.epsEstimate)}` + (r.revenueEstimate ? ` · ${en ? "Revenue est." : "매출 예상"} ${money(r.revenueEstimate)}` : "");
+    body += `<div class="cal-row${done ? " done" : ""}"><span class="tm">${escH(r.symbol)}</span><span class="nm"><b>${escH(nm || r.symbol)}</b> <span class="sub">${escH(hourL(r.hour))} · ${escH(r.year + " Q" + r.quarter)}</span><span class="sub">${escH(sub)}${done && sur != null ? (sur >= 0 ? (en ? " ✅ beat" : " ✅ 예상 상회") : (en ? " ⚠️ miss" : " ⚠️ 예상 하회")) : ""}</span></span>`
+      + (link ? `<a class="go" href="${link}">${en ? "Stock →" : "종목 →"}</a>` : "") + `</div>`;
+  }
+  body += `<a class="cta" href="${en ? "/en/" : "/"}">📈 ${en ? "Open live quotes & AI analysis →" : "실시간 시세·AI 분석 열기 →"}</a>`;
+  const faq = en
+    ? [["What do 'before open' and 'after close' mean?", "Most US companies report either before the 9:30 a.m. ET open or after the 4:00 p.m. ET close. The stock usually reacts in pre-market or after-hours trading."], ["What is an EPS surprise?", "The difference between reported earnings per share and the analyst consensus estimate. A beat or miss often moves the stock more than the absolute number."], ["Where does the schedule come from?", "From a market-data earnings calendar (Finnhub), refreshed hourly. Companies can change dates; check investor-relations pages before trading."]]
+    : [["'장 시작 전/장 마감 후'는 한국 시간으로 언제인가요?", "미국 장 시작 전 발표는 한국 시간 밤(서머타임 기준 밤 9~10시 전후), 장 마감 후 발표는 한국 시간 다음 날 새벽 5~6시 전후입니다. 주가는 프리마켓·애프터마켓에서 먼저 반응합니다."], ["EPS 서프라이즈가 뭔가요?", "실제 주당순이익(EPS)이 애널리스트 예상치보다 얼마나 높거나 낮은지입니다. 숫자 자체보다 예상 대비 상회·하회 여부가 주가를 더 크게 움직이는 경우가 많습니다."], ["일정은 어디서 가져오나요?", "시장 데이터 제공사(Finnhub)의 실적 캘린더를 1시간마다 자동으로 가져옵니다. 기업 사정으로 날짜가 바뀔 수 있으니 중요한 판단 전에는 기업 IR 공지를 함께 확인하세요."]];
+  body += `<h2>${en ? "FAQ" : "자주 묻는 질문"}</h2>` + faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
+  body += `<div class="rel"><div class="rt">${en ? "Related" : "함께 보기"}</div><a href="${en ? "/en/" : "/"}calendar">${en ? "US economic calendar (CPI, jobs, FOMC)" : "미국 경제지표 발표 일정 (CPI·고용·FOMC)"}</a><a href="${en ? "/en" : ""}/stocks/">${en ? "All US stock pages" : "미국주식 종목 전체 보기"}</a></div>`;
+  const big = rows.filter((r) => r.date >= today && typeof r.epsActual !== "number" && has(r.symbol)).slice(0, 4).map((r) => (en ? names.en[r.symbol] : names.ko[r.symbol]) || r.symbol);
+  const title = (en ? "US Earnings Calendar This Week — Dates, EPS Estimates & Results" : "이번 주 미국 실적 발표 일정 · EPS 예상치와 결과") + " | ASTRO IRON";
+  const desc = (big.length ? (en ? `Coming up: ${big.join(", ")}. ` : `발표 예정: ${big.join("·")}. `) : "")
+    + (en ? "This week's and next week's US earnings dates with EPS estimates, results and surprises." : "이번 주·다음 주 미국 기업 실적 발표일과 EPS 예상치, 발표 결과와 서프라이즈를 한국어로 정리했습니다.");
+  const base = "https://astroiron.com", url = base + (en ? "/en/" : "/") + "earnings";
+  const ld = [
+    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "US earnings calendar" : "미국 실적 발표 일정", item: url }] },
+  ];
+  return { ttl: 3600, html: relShell({ en, k: "earnings", title, desc: desc.slice(0, 158), url, ld,
+    kw: en ? "earnings calendar,earnings this week,earnings dates,EPS estimates,earnings results" : "미국 실적 발표 일정,이번주 실적발표,미국주식 실적,실적 발표일,EPS 예상치,어닝 서프라이즈",
+    ogTitle: en ? "US earnings calendar this week" : "이번 주 미국 실적 발표 일정", name: en ? "Earnings calendar" : "실적 발표 일정",
+    h1: en ? "US Earnings Calendar — This Week & Next" : "미국 기업 실적 발표 일정 (이번 주·다음 주)",
+    lead: en ? `Dates are US dates. ${nReported ? nReported + " companies have already reported; " : ""}${nNext} more are scheduled. Updated hourly.` : `날짜는 미국 현지 날짜 기준입니다. ${nReported ? "이미 발표한 기업 " + nReported + "곳, " : ""}발표 예정 ${nNext}곳 · 1시간마다 갱신됩니다.`,
+    body, disc: en ? "Not investment advice. Dates and estimates come from third-party data and may change." : "투자 권유가 아닙니다. 날짜와 예상치는 외부 데이터 기준이며 바뀔 수 있습니다." }) };
+}
 // ── 종목 검색용 페이지 (/stocks/xxx.html, /en/stocks/xxx.html) ──
 // 정적 틀(stock-tpl/)에 실제 데이터(시세·재무·실적·투자의견·뉴스)를 채워 서버에서 완성해 내려준다.
 // 데이터 일부가 실패해도 해당 블록만 빠지고 페이지는 항상 나온다.
@@ -948,8 +1024,8 @@ export default async function handler(req, res) {
       }
       case "release_page": {
         const k = String(req.query.k || ""), en = req.query.lang === "en";
-        if (!REL_PAGES[k] && k !== "calendar") return res.status(404).send("Not found");
-        const { html, ttl } = k === "calendar" ? await calendarPage(en) : await releasePage(k, en);
+        if (!REL_PAGES[k] && k !== "calendar" && k !== "earnings") return res.status(404).send("Not found");
+        const { html, ttl } = k === "calendar" ? await calendarPage(en) : k === "earnings" ? await earningsPage(en) : await releasePage(k, en);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${ttl}, stale-while-revalidate=${ttl < 21600 ? 60 : 604800}`);
         return res.status(200).send(html);
