@@ -82,6 +82,8 @@
     wrap("evInfo", function (n) { send("calendar_event_info", { event: String(n || "").replace(/^[^가-힣A-Za-z]+/, "").slice(0, 60) }); });
     wrap("addMyCal", function () { send("calendar_add", {}); });
     wrap("ppSubmit", function () { send("paper_order", {}); });
+    // 모의투자는 탭을 열 때 따로 불러오므로, 불러온 뒤에 다시 연결
+    window.addEventListener("ax-paper-loaded", function () { wrap("ppSubmit", function () { send("paper_order", {}); }); });
     wrap("addBoard", function () { send("board_post", {}); });
     try { onRender(); } catch (e) {}
   }
