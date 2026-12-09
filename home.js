@@ -223,6 +223,7 @@
     var rows = [
       ["weekly", T("지난주 미국 증시 정리", "Last week's market recap"), T("지수·섹터·종목 주간 등락과 실적 결과", "Index, sector and stock moves plus earnings")],
       ["earnings", T("이번 주 실적 발표 일정", "Earnings calendar this week"), T("EPS 예상치와 발표 결과·서프라이즈", "EPS estimates, results and surprises")],
+      ["dividends", T("미국 배당 일정 · 배당락일", "US dividend calendar"), T("SCHD·JEPI 등 배당락일 예상과 배당수익률", "Expected ex-dividend dates and yields")],
       ["calendar", T("경제지표 발표 일정", "Economic release schedule"), T("CPI·고용·FOMC 발표 시각(한국 시간)", "CPI, jobs report and FOMC release times")],
       ["stocks/", T("미국 종목 131개 한눈에", "131 US stock pages"), T("종목별 주가·실적·애널리스트 의견", "Price, earnings and analyst views by stock")]
     ];

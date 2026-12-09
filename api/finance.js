@@ -800,7 +800,7 @@ async function stockNames() {
     let dir = new URL(`../stock-tpl/${lang}/`, import.meta.url), files = [];
     try { files = await readdir(dir); } catch { try { dir = `${process.cwd()}/stock-tpl/${lang}/`; files = await readdir(dir); } catch { files = []; } }
     await Promise.all(files.filter((f) => f.endsWith(".html")).map(async (f) => {
-      try { const s = await readFile(typeof dir === "string" ? dir + f : new URL(f, dir), "utf8"); const n = (s.match(/<h1>([^<]+?)\s*<span/) || [])[1]; if (n) out[lang][f.slice(0, -5).toUpperCase()] = n.trim(); } catch { /* skip */ }
+      try { const s = await readFile(typeof dir === "string" ? dir + f : new URL(f, dir), "utf8"); const n = (s.match(/<h1>([^<]+?)\s*<span/) || [])[1]; if (n) out[lang][f.slice(0, -5).toUpperCase()] = n.trim().replace(/&amp;/g, "&"); } catch { /* skip */ }
     }));
   }
   if (Object.keys(out.ko).length) _tkNames = out;
@@ -848,7 +848,7 @@ async function earningsPage(en) {
     ? [["What do 'before open' and 'after close' mean?", "Most US companies report either before the 9:30 a.m. ET open or after the 4:00 p.m. ET close. The stock usually reacts in pre-market or after-hours trading."], ["What is an EPS surprise?", "The difference between reported earnings per share and the analyst consensus estimate. A beat or miss often moves the stock more than the absolute number."], ["Where does the schedule come from?", "From a market-data earnings calendar (Finnhub), refreshed hourly. Companies can change dates; check investor-relations pages before trading."]]
     : [["'장 시작 전/장 마감 후'는 한국 시간으로 언제인가요?", "미국 장 시작 전 발표는 한국 시간 밤 10시 무렵(미국 서머타임 기간엔 9시 무렵), 장 마감 후 발표는 한국 시간 다음 날 새벽 6시 무렵(서머타임 기간엔 5시 무렵)입니다. 주가는 프리마켓·애프터마켓에서 먼저 반응합니다."], ["EPS 서프라이즈가 뭔가요?", "실제 주당순이익(EPS)이 애널리스트 예상치보다 얼마나 높거나 낮은지입니다. 숫자 자체보다 예상 대비 상회·하회 여부가 주가를 더 크게 움직이는 경우가 많습니다."], ["일정은 어디서 가져오나요?", "시장 데이터 제공사(Finnhub)의 실적 캘린더를 1시간마다 자동으로 가져옵니다. 기업 사정으로 날짜가 바뀔 수 있으니 중요한 판단 전에는 기업 IR 공지를 함께 확인하세요."]];
   body += `<h2>${en ? "FAQ" : "자주 묻는 질문"}</h2>` + faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
-  body += `<div class="rel"><div class="rt">${en ? "Related" : "함께 보기"}</div><a href="${en ? "/en/" : "/"}calendar">${en ? "US economic calendar (CPI, jobs, FOMC)" : "미국 경제지표 발표 일정 (CPI·고용·FOMC)"}</a><a href="${en ? "/en" : ""}/stocks/">${en ? "All US stock pages" : "미국주식 종목 전체 보기"}</a><a href="${en ? "/en" : ""}/weekly">${en ? "Last week's market recap" : "지난주 미국 증시 주간 정리"}</a></div>`;
+  body += `<div class="rel"><div class="rt">${en ? "Related" : "함께 보기"}</div><a href="${en ? "/en/" : "/"}calendar">${en ? "US economic calendar (CPI, jobs, FOMC)" : "미국 경제지표 발표 일정 (CPI·고용·FOMC)"}</a><a href="${en ? "/en" : ""}/stocks/">${en ? "All US stock pages" : "미국주식 종목 전체 보기"}</a><a href="${en ? "/en" : ""}/weekly">${en ? "Last week's market recap" : "지난주 미국 증시 주간 정리"}</a><a href="${en ? "/en/" : "/"}dividends">${en ? "US dividend calendar" : "미국 배당 일정 (배당락일)"}</a></div>`;
   const big = rows.filter((r) => r.date >= today && typeof r.epsActual !== "number" && has(r.symbol)).slice(0, 4).map((r) => (en ? names.en[r.symbol] : names.ko[r.symbol]) || r.symbol);
   const title = (en ? "US Earnings Calendar This Week — Dates, EPS Estimates & Results" : "이번 주 미국 실적 발표 일정 · EPS 예상치와 결과") + " | ASTRO IRON";
   const desc = (big.length ? (en ? `Coming up: ${big.join(", ")}. ` : `발표 예정: ${big.join("·")}. `) : "")
@@ -864,6 +864,87 @@ async function earningsPage(en) {
     h1: en ? "US Earnings Calendar — This Week & Next" : "미국 기업 실적 발표 일정 (이번 주·다음 주)",
     lead: en ? `Dates are US dates. ${nReported ? nReported + (nReported === 1 ? " company has" : " companies have") + " already reported; " : ""}${nNext} more are scheduled. Updated hourly.` : `날짜는 미국 현지 날짜 기준입니다. ${nReported ? "이미 발표한 기업 " + nReported + "곳, " : ""}발표 예정 ${nNext}곳 · 1시간마다 갱신됩니다.`,
     body, disc: en ? "Not investment advice. Dates and estimates come from third-party data and may change." : "투자 권유가 아닙니다. 날짜와 예상치는 외부 데이터 기준이며 바뀔 수 있습니다." }) };
+}
+// ── 미국 배당 일정 (/dividends): 종목 페이지가 있는 종목의 배당 이력(Yahoo)으로 다음 배당락일 추정·배당수익률 정리 ──
+let _divCache = null, _divTs = 0;
+async function divHist(sym) {
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1mo&events=div`);
+  const r = j?.chart?.result?.[0]; if (!r) return null;
+  const divs = Object.values(r.events?.dividends || {}).filter((x) => x && x.amount > 0 && x.date).map((x) => ({ d: etDayOf(x.date * 1000), a: +x.amount })).sort((a, b) => (a.d < b.d ? -1 : 1));
+  return { price: r.meta?.regularMarketPrice ?? null, divs };
+}
+async function dividendData() {
+  if (_divCache && Date.now() - _divTs < 6 * 3600e3) return _divCache;
+  const names = await stockNames(), tks = Object.keys(names.ko), today = etDayOf(Date.now());
+  const res = await pooled(tks, 24, (t) => divHist(t));
+  const out = [];
+  tks.forEach((t, i) => {
+    const h = res[i]; if (!h || !h.divs.length || !h.price) return;
+    const yearAgo = addDays(today, -365), last12 = h.divs.filter((x) => x.d > yearAgo);
+    if (!last12.length) return; // 최근 1년 배당 없음 → 제외
+    const n = last12.length, freq = n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1;
+    const gaps = []; for (let k = 1; k < h.divs.length; k++) gaps.push((Date.parse(h.divs[k].d) - Date.parse(h.divs[k - 1].d)) / 86400e3);
+    const recent = gaps.slice(-6).sort((a, b) => a - b), med = recent.length ? recent[Math.floor(recent.length / 2)] : 365 / freq;
+    const gap = Math.round(Math.min(400, Math.max(25, med)));
+    const lastDiv = h.divs[h.divs.length - 1];
+    let next = addDays(lastDiv.d, gap); while (next < today) next = addDays(next, gap);
+    for (let k = 0; k < 4; k++) { const wd = new Date(next + "T12:00:00Z").getUTCDay(); if (wd === 0 || wd === 6 || /-(01-01|12-25|07-04)$/.test(next)) next = addDays(next, 1); else break; } // 주말·휴장일 → 다음 평일
+    const ttm = last12.reduce((s, x) => s + x.a, 0);
+    out.push({ sym: t, ko: names.ko[t], en: names.en[t] || t, price: h.price, freq, last: lastDiv, next, ttm, yld: (ttm / h.price) * 100, hist: h.divs.slice(-8) });
+  });
+  if (out.length) { _divCache = out; _divTs = Date.now(); }
+  return out;
+}
+async function dividendsPage(en) {
+  const rows = await dividendData(), today = etDayOf(Date.now()), in45 = addDays(today, 45), ago30 = addDays(today, -30);
+  const nm = (r) => (en ? r.en : r.ko);
+  const link = (r) => `${en ? "/en" : ""}/stocks/${r.sym.toLowerCase()}.html`;
+  const dL = (d) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", month: "short", day: "numeric", weekday: "short" }).format(new Date(d + "T12:00:00Z"));
+  const fL = (f) => en ? ({ 12: "Monthly", 4: "Quarterly", 2: "Semiannual", 1: "Annual" }[f]) : ({ 12: "월배당", 4: "분기배당", 2: "반기배당", 1: "연배당" }[f]);
+  const a4 = (v) => "$" + (v >= 1 ? v.toFixed(2) : v.toFixed(4).replace(/0+$/, "").replace(/\.$/, ""));
+  const up = rows.filter((r) => r.next <= in45).sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : b.yld - a.yld));
+  const past = rows.filter((r) => r.last.d >= ago30 && r.last.d <= today).sort((a, b) => (a.last.d < b.last.d ? 1 : -1));
+  const rank = rows.slice().sort((a, b) => b.yld - a.yld);
+  let body = "";
+  if (!rows.length) body += `<p class="note">${en ? "Dividend data could not be loaded right now. Please check back shortly." : "지금 배당 데이터를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
+  if (up.length) {
+    body += `<h2>${en ? "Expected ex-dividend dates (next 45 days)" : "다가오는 배당락일 (45일 이내, 예상)"}</h2><p class="note" style="margin:0 0 6px">${en ? "Estimated from each stock's past dividend schedule. To receive the dividend you must own the shares before the ex-dividend date." : "지난 배당 주기로 추정한 날짜입니다. 배당을 받으려면 배당락일 전날까지 주식을 보유해야 합니다."}</p>`;
+    let lastD = "";
+    for (const r of up) {
+      if (r.next !== lastD) { body += `<div class="cal-day${r.next === today ? " today" : ""}">${escH(dL(r.next))}${r.next === today ? (en ? " · Today" : " · 오늘") : ""}</div>`; lastD = r.next; }
+      body += `<div class="cal-row"><span class="tm">${escH(r.sym)}</span><span class="nm"><b>${escH(nm(r))}</b><span class="sub">${escH(fL(r.freq))} · ${en ? "last" : "직전"} ${escH(a4(r.last.a))}/${en ? "share" : "주"} · ${en ? "yield" : "배당수익률"} ${r.yld.toFixed(2)}%</span></span><a class="go" href="${link(r)}">${en ? "Stock →" : "종목 →"}</a></div>`;
+    }
+  }
+  if (past.length) {
+    body += `<h2>${en ? "Recent ex-dividend dates (last 30 days)" : "최근 배당락 (지난 30일)"}</h2><ul class="past">` + past.map((r) => `<li><span>${escH(dL(r.last.d))}</span><a href="${link(r)}">${escH(nm(r))}</a>&nbsp;<span class="meta" style="min-width:0">${escH(r.sym)} · ${escH(a4(r.last.a))}</span></li>`).join("") + `</ul>`;
+  }
+  if (rank.length) {
+    body += `<h2>${en ? "Dividend yield ranking (trailing 12 months)" : "배당수익률 순위 (최근 12개월 배당 기준)"}</h2><table class="wt"><tr><th>${en ? "Stock / ETF" : "종목"}</th><th>${en ? "Yield" : "수익률"}</th><th>${en ? "12M div." : "연 배당"}</th><th>${en ? "Freq." : "주기"}</th></tr>`
+      + rank.map((r) => `<tr><td><a href="${link(r)}">${escH(nm(r))}</a> <span class="meta">${escH(r.sym)}</span></td><td><b>${r.yld.toFixed(2)}%</b></td><td>${escH(a4(r.ttm))}</td><td>${escH(fL(r.freq))}</td></tr>`).join("") + `</table>`;
+  }
+  body += `<a class="cta" href="${en ? "/en/" : "/"}">📈 ${en ? "Open live quotes & AI analysis →" : "실시간 시세·AI 분석 열기 →"}</a>`;
+  const faq = en
+    ? [["What is the ex-dividend date?", "The first trading day on which a stock trades without its upcoming dividend. You must own the shares at the close of the trading day before the ex-dividend date to receive the payment."], ["How are the dates on this page estimated?", "From each stock's own dividend history: we take the most recent ex-dividend date and add its usual interval (about 30 days for monthly payers, about 91 days for quarterly). Companies announce the official dates a few weeks ahead, so always check the issuer's announcement."], ["How is the dividend yield calculated?", "Dividends paid over the last 12 months divided by the latest share price. Future dividends can be higher or lower."]]
+    : [["배당락일이 뭔가요? 언제까지 사야 배당을 받나요?", "배당락일은 그 회차 배당을 받을 권리가 사라진 채로 거래되는 첫날입니다. 배당을 받으려면 배당락일 전 거래일 장 마감까지 주식을 보유하고 있어야 합니다. 한국 시간으로는 배당락일 전날 밤 미국 장 마감(한국 시간 다음 날 새벽 6시, 서머타임 기간 5시)까지입니다."], ["이 페이지의 날짜는 어떻게 정해지나요?", "종목별 과거 배당 이력에서 가장 최근 배당락일에 평소 배당 간격(월배당 약 30일, 분기배당 약 91일)을 더해 추정한 날짜입니다. 공식 날짜는 보통 몇 주 전에 회사·운용사가 발표하므로 매수 전에 꼭 공지를 확인하세요."], ["배당수익률은 어떻게 계산하나요? 세금은요?", "최근 12개월 동안 지급된 주당 배당금 합계를 현재 주가로 나눈 값입니다. 한국 투자자는 미국 배당에 대해 보통 15%가 원천징수된 금액을 받습니다."]];
+  body += `<h2>${en ? "FAQ" : "자주 묻는 질문"}</h2>` + faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
+  body += `<div class="rel"><div class="rt">${en ? "Related" : "함께 보기"}</div><a href="${en ? "/en/" : "/"}earnings">${en ? "Earnings calendar this week" : "이번 주 실적 발표 일정"}</a><a href="${en ? "/en/" : "/"}calendar">${en ? "US economic calendar" : "미국 경제지표 발표 일정"}</a><a href="${en ? "/en" : ""}/weekly">${en ? "Last week's market recap" : "지난주 미국 증시 주간 정리"}</a><a href="${en ? "/en" : ""}/stocks/">${en ? "All US stock pages" : "미국주식 종목 전체 보기"}</a></div>`;
+  body = `<style>.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}.wt td,.wt th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.wt td:first-child,.wt th:first-child{text-align:left}</style>` + body;
+  const PRI = ["SCHD", "JEPI", "JEPQ", "O", "KO", "PG", "JNJ", "PEP", "ABBV", "MRK", "VOO", "SPY", "MSFT", "AAPL"];
+  const big = up.slice().sort((a, b) => ((PRI.indexOf(a.sym) + 1 || 99) - (PRI.indexOf(b.sym) + 1 || 99))).slice(0, 4).map((r) => (/ETF/.test(nm(r)) ? r.sym : nm(r)));
+  const title = (en ? "US Dividend Calendar — Upcoming Ex-Dividend Dates & Yields" : "미국 배당 일정 · 배당락일·배당수익률 (SCHD·JEPI·배당주)") + " | ASTRO IRON";
+  const desc = (big.length ? (en ? `Coming up: ${big.join(", ")}. ` : `배당락 예정: ${big.join("·")}. `) : "")
+    + (en ? "Expected ex-dividend dates, dividend per share, payout frequency and yield for popular US stocks and ETFs." : "인기 미국 배당주·ETF의 다가오는 배당락일, 주당 배당금, 배당 주기와 배당수익률을 한국어로 정리했습니다.");
+  const base = "https://astroiron.com", url = base + (en ? "/en/" : "/") + "dividends";
+  const ld = [
+    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "US dividend calendar" : "미국 배당 일정", item: url }] },
+  ];
+  return { ttl: rows.length ? 21600 : 600, html: relShell({ en, k: "dividends", title, desc: desc.slice(0, 158), url, ld,
+    kw: en ? "dividend calendar,ex-dividend date,dividend yield,monthly dividend ETF,SCHD ex-dividend date" : "미국 배당 일정,배당락일,미국 배당주,배당수익률,월배당 ETF,SCHD 배당락일,JEPI 배당",
+    ogTitle: en ? "US dividend calendar" : "미국 배당 일정 · 배당락일", name: en ? "Dividend calendar" : "배당 일정",
+    h1: en ? "US Dividend Calendar — Ex-Dividend Dates & Yields" : "미국 배당 일정 · 배당락일과 배당수익률",
+    lead: en ? `${rows.length} dividend-paying stocks and ETFs from our stock pages. ${up.length} expected to go ex-dividend in the next 45 days. Dates are US dates.` : `ASTRO IRON 종목 중 배당을 주는 ${rows.length}개 종목·ETF를 정리했습니다. 45일 안에 배당락 예정 ${up.length}개 · 날짜는 미국 현지 기준입니다.`,
+    body, disc: en ? "Not investment advice. Upcoming dates are estimates based on past schedules; dividends and yields come from third-party data and may change." : "투자 권유가 아닙니다. 다가오는 날짜는 과거 주기로 추정한 값이며, 배당금·수익률은 외부 데이터 기준으로 바뀔 수 있습니다." }) };
 }
 // ── 미국 증시 주간 정리 (/weekly = 직전 완료 주, /weekly/YYYY-MM-DD = 그 주 월요일) ──
 // 매주 자동으로 새 글이 생기는 셈: 지수·자산·섹터·종목 주간 등락, 그 주 실적 결과와 경제지표 발표를 데이터로 정리.
@@ -1210,8 +1291,8 @@ export default async function handler(req, res) {
       }
       case "release_page": {
         const k = String(req.query.k || ""), en = req.query.lang === "en";
-        if (!REL_PAGES[k] && k !== "calendar" && k !== "earnings") return res.status(404).send("Not found");
-        const { html, ttl } = k === "calendar" ? await calendarPage(en) : k === "earnings" ? await earningsPage(en) : await releasePage(k, en);
+        if (!REL_PAGES[k] && k !== "calendar" && k !== "earnings" && k !== "dividends") return res.status(404).send("Not found");
+        const { html, ttl } = k === "calendar" ? await calendarPage(en) : k === "earnings" ? await earningsPage(en) : k === "dividends" ? await dividendsPage(en) : await releasePage(k, en);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${ttl}, stale-while-revalidate=${ttl < 21600 ? 60 : 604800}`);
         return res.status(200).send(html);
