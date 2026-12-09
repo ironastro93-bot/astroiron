@@ -1,5 +1,8 @@
 {
+  "functions": { "api/finance.js": { "includeFiles": "stock-tpl/**" } },
   "rewrites": [
+    { "source": "/stocks/:t([a-z0-9-]+).html", "destination": "/api/finance?type=stock_page&t=:t&lang=ko" },
+    { "source": "/en/stocks/:t([a-z0-9-]+).html", "destination": "/api/finance?type=stock_page&t=:t&lang=en" },
     { "source": "/ppi", "destination": "/api/finance?type=release_page&k=ppi&lang=ko" },
     { "source": "/en/ppi", "destination": "/api/finance?type=release_page&k=ppi&lang=en" },
     { "source": "/pce", "destination": "/api/finance?type=release_page&k=pce&lang=ko" },
@@ -22,6 +25,7 @@
     { "source": "/en/market-hours", "destination": "/en/market-hours.html" }
   ],
   "redirects": [
+    { "source": "/stock-tpl/:path*", "destination": "/stocks/", "permanent": false },
     { "source": "/aapl.html", "destination": "/stocks/aapl.html", "permanent": true },
     { "source": "/abnb.html", "destination": "/stocks/abnb.html", "permanent": true },
     { "source": "/adbe.html", "destination": "/stocks/adbe.html", "permanent": true },

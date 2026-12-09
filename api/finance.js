@@ -136,7 +136,7 @@ async function yahooSpark(symbols) {
 
 // 단일 종목 시세 (chart meta)
 async function yahooQuote(sym) {
-  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5d&interval=1d`);
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d`); // range=1d → chartPreviousClose = 직전 거래일 종가 (5d면 5일 전 종가가 잡힘)
   const m = j?.chart?.result?.[0]?.meta;
   if (!m || m.regularMarketPrice == null) return null;
   const prev = m.chartPreviousClose ?? m.previousClose ?? null;
@@ -788,6 +788,131 @@ async function heatList(list) { // [sym,name] → Yahoo spark 배치
   return list.map(([s, name]) => ({ symbol: s, name, price: sparks[s]?.price ?? null, changePercent: sparks[s]?.changePercent ?? null, spark: sparks[s]?.spark || [] }));
 }
 
+// ── 종목 검색용 페이지 (/stocks/xxx.html, /en/stocks/xxx.html) ──
+// 정적 틀(stock-tpl/)에 실제 데이터(시세·재무·실적·투자의견·뉴스)를 채워 서버에서 완성해 내려준다.
+// 데이터 일부가 실패해도 해당 블록만 빠지고 페이지는 항상 나온다.
+const _stockCache = new Map();
+async function stockTemplate(t, en) {
+  const { readFile } = await import("node:fs/promises");
+  const rel = `../stock-tpl/${en ? "en" : "ko"}/${t}.html`;
+  try { return await readFile(new URL(rel, import.meta.url), "utf8"); }
+  catch { try { return await readFile(`${process.cwd()}/stock-tpl/${en ? "en" : "ko"}/${t}.html`, "utf8"); } catch { return null; } }
+}
+async function stockData(sym) {
+  const hit = _stockCache.get(sym);
+  if (hit && Date.now() - hit.t < 20 * 60000) return hit.d;
+  const safe = (p) => p.catch(() => null);
+  const today = new Date(), iso = (d) => d.toISOString().slice(0, 10);
+  const fq = async () => { // Finnhub 시세(앱과 같은 출처) → 실패 시 Yahoo
+    if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc }; } catch { /* fallback */ } }
+    return yahooQuote(sym);
+  };
+  const [yq, met, earn, rec, news, cal] = await Promise.all([
+    safe(fq()),
+    KEY ? safe(fh(`/stock/metric?symbol=${sym}&metric=all`)) : null,
+    KEY ? safe(fh(`/stock/earnings?symbol=${sym}`)) : null,
+    KEY ? safe(fh(`/stock/recommendation?symbol=${sym}`)) : null,
+    KEY ? safe(fh(`/company-news?symbol=${sym}&from=${iso(new Date(Date.now() - 10 * 86400000))}&to=${iso(today)}`)) : null,
+    KEY ? safe(fh(`/calendar/earnings?from=${iso(today)}&to=${iso(new Date(Date.now() + 100 * 86400000))}&symbol=${sym}`)) : null,
+  ]);
+  const m = (met && met.metric) || {};
+  const seen = new Set();
+  const d = {
+    q: yq, m,
+    earn: (Array.isArray(earn) ? earn : []).filter((x) => x && x.actual != null).slice(0, 4),
+    rec: Array.isArray(rec) && rec[0] ? rec[0] : null,
+    news: (Array.isArray(news) ? news : []).filter((x) => { const k = String(x.headline || "").toLowerCase().slice(0, 50); if (!x.headline || !x.url || seen.has(k) || isClickbait(x.headline)) return false; seen.add(k); return true; }).slice(0, 5)
+      .map((x) => ({ title: x.headline, url: x.url, source: x.source, dt: x.datetime })),
+    next: ((cal && cal.earningsCalendar) || []).map((e) => e.date).filter(Boolean).sort()[0] || null,
+    at: Date.now(),
+  };
+  if (_stockCache.size > 300) _stockCache.clear();
+  _stockCache.set(sym, { t: Date.now(), d });
+  return d;
+}
+function stockBlock(sym, name, d, en, koNews) {
+  const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
+  const usd = (v) => (num(v) == null ? null : "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const pct = (v, sign) => (num(v) == null ? null : (sign && v > 0 ? "+" : "") + v.toFixed(2) + "%");
+  const x2 = (v) => (num(v) == null || v <= 0 ? null : v.toFixed(1) + (en ? "x" : "배"));
+  const cap = (mil) => { if (num(mil) == null || mil <= 0) return null; const v = mil * 1e6;
+    if (en) return v >= 1e12 ? "$" + (v / 1e12).toFixed(2) + "T" : v >= 1e9 ? "$" + (v / 1e9).toFixed(1) + "B" : "$" + (v / 1e6).toFixed(0) + "M";
+    return v >= 1e12 ? (v / 1e12).toFixed(2) + "조 달러" : v >= 1e8 ? Math.round(v / 1e8).toLocaleString("ko-KR") + "억 달러" : Math.round(v / 1e4).toLocaleString("ko-KR") + "만 달러"; };
+  const q = d.q, m = d.m || {};
+  const L = en
+    ? { snap: "Price & key numbers", asof: "As of", price: "Price", chg: "Change", range: "Day range", prev: "Prev. close", cap: "Market cap", hi: "52-week high", lo: "52-week low", per: "P/E (TTM)", pbr: "P/B", roe: "ROE (TTM)", eps: "EPS (TTM)", dy: "Dividend yield", beta: "Beta",
+        earn: "Recent earnings (EPS)", qtr: "Quarter", act: "Actual", est: "Estimate", sur: "Surprise", next: "Next earnings date", rec: "Analyst ratings", recN: (r) => `Strong buy ${r.strongBuy} · Buy ${r.buy} · Hold ${r.hold} · Sell ${r.sell} · Strong sell ${r.strongSell}`,
+        news: "Latest news", sum: "At a glance", note: "Numbers update automatically and may be delayed. Not investment advice." }
+    : { snap: "현재 시세와 주요 지표", asof: "기준", price: "현재가", chg: "전일 대비", range: "오늘 범위", prev: "전일 종가", cap: "시가총액", hi: "52주 최고", lo: "52주 최저", per: "PER(TTM)", pbr: "PBR", roe: "ROE(TTM)", eps: "EPS(TTM)", dy: "배당수익률", beta: "베타",
+        earn: "최근 실적 (주당순이익 EPS)", qtr: "분기", act: "실제", est: "예상", sur: "서프라이즈", next: "다음 실적 발표일", rec: "애널리스트 투자의견", recN: (r) => `적극 매수 ${r.strongBuy} · 매수 ${r.buy} · 보유 ${r.hold} · 매도 ${r.sell} · 적극 매도 ${r.strongSell}`,
+        news: "최근 뉴스", sum: "한눈에 보기", note: "수치는 자동으로 갱신되며 지연될 수 있습니다. 투자 권유가 아닙니다." };
+  const rows = [
+    [L.price, q && usd(q.price)], [L.chg, q && pct(q.changePercent, true)], [L.range, q && q.low != null && q.high != null ? usd(q.low) + " – " + usd(q.high) : null], [L.prev, q && usd(q.prevClose)],
+    [L.cap, cap(m.marketCapitalization)], [L.hi, usd(m["52WeekHigh"])], [L.lo, usd(m["52WeekLow"])], [L.per, x2(m.peTTM)], [L.pbr, x2(m.pbQuarterly)],
+    [L.roe, pct(m.roeTTM)], [L.eps, num(m.epsTTM) == null ? null : "$" + m.epsTTM.toFixed(2)], [L.dy, num(m.dividendYieldIndicatedAnnual) && m.dividendYieldIndicatedAnnual > 0 ? pct(m.dividendYieldIndicatedAnnual) : null], [L.beta, num(m.beta) == null ? null : m.beta.toFixed(2)],
+  ].filter((r) => r[1]);
+  const when = fmtWhen(d.at, en, true);
+  // 한눈에 보기: 데이터로 만든 문장 (종목마다 내용이 달라짐)
+  const S = [];
+  if (q && num(q.price) != null) {
+    const cp = num(q.changePercent);
+    S.push(en ? `${name} (${sym}) last traded at ${usd(q.price)}${cp != null ? `, ${cp >= 0 ? "up" : "down"} ${Math.abs(cp).toFixed(2)}% from the previous close` : ""}.`
+              : `${name}(${sym}) 주가는 ${usd(q.price)}${cp != null ? `로 전일보다 ${Math.abs(cp).toFixed(2)}% ${cp >= 0 ? "올랐습니다" : "내렸습니다"}` : "입니다"}.`);
+    const hi = num(m["52WeekHigh"]), lo = num(m["52WeekLow"]);
+    if (hi && lo && hi > lo) {
+      const off = ((q.price - hi) / hi) * 100, posn = Math.round(((q.price - lo) / (hi - lo)) * 100);
+      S.push(en ? `That is ${Math.abs(off).toFixed(1)}% ${off >= 0 ? "above" : "below"} its 52-week high, around the ${Math.min(100, Math.max(0, posn))}th percentile of its 52-week range.`
+                : `52주 최고가보다 ${Math.abs(off).toFixed(1)}% ${off >= 0 ? "높고" : "낮고"}, 52주 가격 범위에서 아래부터 약 ${Math.min(100, Math.max(0, posn))}% 위치입니다.`);
+    }
+  }
+  if (num(m.peTTM) && m.peTTM > 0) S.push(en ? `It trades at about ${m.peTTM.toFixed(1)} times trailing earnings.` : `최근 12개월 이익 기준 PER은 약 ${m.peTTM.toFixed(1)}배입니다.`);
+  if (d.earn.length) {
+    const beat = d.earn.filter((e) => num(e.actual) != null && num(e.estimate) != null && e.actual > e.estimate).length;
+    S.push(en ? `EPS beat estimates in ${beat} of the last ${d.earn.length} reported quarters.` : `최근 ${d.earn.length}개 분기 중 ${beat}개 분기에 EPS가 시장 예상치를 웃돌았습니다.`);
+  }
+  if (d.rec) {
+    const r = d.rec, buy = (r.strongBuy || 0) + (r.buy || 0), tot = buy + (r.hold || 0) + (r.sell || 0) + (r.strongSell || 0);
+    if (tot) S.push(en ? `${buy} of ${tot} analysts rate it a buy.` : `애널리스트 ${tot}명 중 ${buy}명이 매수 의견입니다.`);
+  }
+  if (d.next) S.push(en ? `The next earnings report is expected on ${d.next}.` : `다음 실적 발표 예정일은 ${d.next}입니다.`);
+  let h = `<div class="card live"><h2>${L.snap}</h2><div class="asof">${L.asof}: ${escH(when)}</div>`;
+  if (S.length) h += `<p class="sum"><b>${L.sum}</b> — ${escH(S.join(" "))}</p>`;
+  if (rows.length) h += `<dl class="kv">` + rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${escH(v)}</dd></div>`).join("") + `</dl>`;
+  h += `</div>`;
+  if (d.earn.length || d.next) {
+    h += `<div class="card"><h2>${L.earn}</h2>`;
+    if (d.earn.length) h += `<table class="et"><tr><th>${L.qtr}</th><th>${L.act}</th><th>${L.est}</th><th>${L.sur}</th></tr>` + d.earn.map((e) => `<tr><td>${escH(e.year + " Q" + e.quarter)}</td><td>${num(e.actual) == null ? "–" : "$" + e.actual.toFixed(2)}</td><td>${num(e.estimate) == null ? "–" : "$" + e.estimate.toFixed(2)}</td><td class="${num(e.surprisePercent) != null && e.surprisePercent >= 0 ? "up" : "dn"}">${num(e.surprisePercent) == null ? "–" : pct(e.surprisePercent, true)}</td></tr>`).join("") + `</table>`;
+    if (d.next) h += `<p style="margin:10px 0 0">${L.next}: <b>${escH(d.next)}</b></p>`;
+    h += `</div>`;
+  }
+  if (d.rec) h += `<div class="card"><h2>${L.rec}</h2><p style="margin:0">${escH(L.recN(d.rec))} <span class="asof">(${escH(d.rec.period || "")})</span></p></div>`;
+  if (d.news.length) {
+    h += `<div class="card"><h2>${L.news}</h2><ul class="nl">` + d.news.map((n, i) => {
+      const t = (!en && koNews && koNews[i]) ? koNews[i] : n.title;
+      return `<li><a href="${escH(n.url)}" target="_blank" rel="nofollow noopener">${escH(t)}</a> <span class="asof">${escH(n.source || "")} · ${escH(fmtWhen((n.dt || 0) * 1000, en, false))}</span></li>`;
+    }).join("") + `</ul></div>`;
+  }
+  h += `<p class="asof" style="margin:4px 2px 0">${L.note}</p>`;
+  return h;
+}
+const STOCK_CSS = `<style>.card.live .asof,.asof{color:var(--faint,#8a93a6);font-size:12px}.card .sum{line-height:1.75;margin:8px 0 12px}.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0}.kv div{border:1px solid var(--line,#2a3142);border-radius:10px;padding:8px 10px}.kv dt{font-size:12px;color:var(--faint,#8a93a6)}.kv dd{margin:2px 0 0;font-weight:800;font-variant-numeric:tabular-nums}.et{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.et th,.et td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line,#2a3142)}.et th:first-child,.et td:first-child{text-align:left}.et .up{color:#16a34a}.et .dn{color:#dc2626}.nl{margin:0;padding-left:18px;line-height:1.7}.nl li{margin:4px 0}</style>`;
+async function stockPage(t, en) {
+  const tpl = await stockTemplate(t, en);
+  if (!tpl) return null;
+  const sym = t.toUpperCase();
+  const name = ((tpl.match(/<h1>([^<]+?)\s*<span/) || [])[1] || sym).trim();
+  let block = "";
+  try {
+    const d = await stockData(sym);
+    const koNews = !en && d.news.length ? await toKo(d.news.map((n) => n.title)) : null;
+    block = stockBlock(sym, name, d, en, koNews);
+  } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
+  let html = tpl.replace("</head>", STOCK_CSS + "</head>");
+  const i = html.indexOf('<div class="card"><h2>');
+  if (block && i > 0) html = html.slice(0, i) + block + "\n" + html.slice(i);
+  return html;
+}
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
   res.setHeader("Access-Control-Allow-Methods","GET,OPTIONS");
@@ -827,6 +952,15 @@ export default async function handler(req, res) {
         const { html, ttl } = k === "calendar" ? await calendarPage(en) : await releasePage(k, en);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${ttl}, stale-while-revalidate=${ttl < 21600 ? 60 : 604800}`);
+        return res.status(200).send(html);
+      }
+      case "stock_page": {
+        const t = String(req.query.t || "").toLowerCase(), en = req.query.lang === "en";
+        if (!/^[a-z0-9-]{1,8}$/.test(t)) return res.status(404).send("Not found");
+        const html = await stockPage(t, en);
+        if (!html) return res.status(404).send("Not found");
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
         return res.status(200).send(html);
       }
       case "keyword_news":
