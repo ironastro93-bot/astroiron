@@ -166,7 +166,7 @@ async function loadStock(sym){
     pushRecent(sym,profile?.name||sym);
     state.data={symbol:sym,quote,profile,candles:null,news:null,financials:null,filings:null,recommend:null,earnings:null,peers:null,ai:null,aiState:"idle"};
     state.loading=false;render();
-    finApi("candle",{symbol:sym,resolution:state.period}).then(r=>{state.data.candles=r.candles;if(state.tab==="chart")render()}).catch(()=>{state.data.candles=[]});
+    finApi("candle",{symbol:sym,resolution:state.period}).then(r=>{state.data.candles=r.candles;if(state.tab==="chart")render()}).catch(()=>{state.data.candles=[]});finApi("chart_events",{symbol:sym}).then(r=>{if(state.data&&state.data.symbol===sym){state.data.events=r;if(state.tab==="chart")render()}}).catch(()=>{});
     finApi("financials",{symbol:sym}).then(r=>{state.data.financials=r.metrics;if(state.tab==="financials")render()}).catch(()=>{});
     finApi("news",{symbol:sym}).then(r=>{state.data.news=r.news;if(state.tab==="news"){render();autoTransStock()}}).catch(()=>{state.data.news=[]});
     finApi("filings",{symbol:sym}).then(r=>{state.data.filings=r.filings;if(state.tab==="filings")render()}).catch(()=>{state.data.filings=[]});
@@ -302,6 +302,15 @@ function richChart(data,pos){
   if(e12)svg+=poly(e12,yP,"#22C55E");if(e26)svg+=poly(e26,yP,"#A855F7");
   if(vw)svg+=poly(vw,yP,"#EAB308","4 3");
   // 현재가 표시선·라벨
+  // 실적 발표(E)·배당락(D): 일·주·월봉에서만. 일봉은 그날(휴일이면 다음 거래일), 주·월봉은 그 날짜가 속한 봉
+  const evs=state.data&&state.data.events,mk={};
+  if(evs&&["1d","1w","1mo"].includes(state.period)&&v[0].t){
+    const dayOf=t=>new Date(t*1000).toLocaleDateString("en-CA",{timeZone:"America/New_York"}),days=v.map(d=>dayOf(d.t));
+    const at=day=>{if(day<days[0])return -1;if(state.period==="1d"){const i=days.findIndex(x=>x>=day);return i}let i=-1;for(let k=0;k<n;k++)if(days[k]<=day)i=k;return i};
+    (evs.earn||[]).forEach(day=>{const i=at(day);if(i>=0)(mk[i]=mk[i]||[]).push(["E","#7c3aed","Earnings release"])});
+    (evs.div||[]).forEach(x=>{const i=at(x.d);if(i>=0)(mk[i]=mk[i]||[]).push(["D","#0d9488","Ex-dividend $"+x.a.toFixed(x.a<0.1?4:2)])});
+    Object.keys(mk).forEach(i=>{i=+i;mk[i].forEach(([L,col],k)=>{const cy=Math.min(pBot-7,yP(Ll(v[i]))+10+k*15);svg+=`<circle cx="${x(i).toFixed(1)}" cy="${cy.toFixed(1)}" r="6.2" fill="${col}"/><text x="${x(i).toFixed(1)}" y="${(cy+3).toFixed(1)}" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="Inter">${L}</text>`})});
+  }
   const last=v[n-1].c,ly=yP(last),lc=pos?UP:DN;
   svg+=`<line x1="${pl}" y1="${ly.toFixed(1)}" x2="${W-pr}" y2="${ly.toFixed(1)}" stroke="${lc}" stroke-width="0.8" stroke-dasharray="3 3"/><rect x="${W-pr+1}" y="${(ly-7).toFixed(1)}" width="${pr-2}" height="14" rx="3" fill="${lc}"/><text x="${W-pr+4}" y="${(ly+3.2).toFixed(1)}" font-size="9.5" font-weight="700" fill="#fff" font-family="Inter">${last.toFixed(last<1?4:2)}</text>`;
   if(ind.vol){const vols=v.map(d=>d.v||0),mv=Math.max(...vols,1);v.forEach((d,i)=>{const h=(d.v||0)/mv*(volBot-volTop);if(h>0.4)svg+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${(volBot-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${d.c>=O(d)?UP:DN}" opacity="0.4"/>`});svg+=`<text x="2" y="${volTop+9}" font-size="8.5" fill="var(--faint)" font-family="Inter">Vol</text>`}
@@ -311,7 +320,7 @@ function richChart(data,pos){
   const lbls=v.map((d,i)=>((n-1-i)%ev===0)?`<text x="${x(i).toFixed(1)}" y="${H-4}" font-size="9" fill="var(--faint)" text-anchor="middle" font-family="Inter">${esc(d.d)}</text>`:"").join("");
   const leg=[];if(ma20)leg.push('<tspan fill="#2B7FFF">MA20</tspan>');if(ma60)leg.push('<tspan fill="#F97316">MA60</tspan>');if(e12)leg.push('<tspan fill="#22C55E">EMA12</tspan>');if(e26)leg.push('<tspan fill="#A855F7">EMA26</tspan>');if(vw)leg.push('<tspan fill="#EAB308">VWAP</tspan>');if(bb)leg.push('<tspan fill="var(--faint)">BB</tspan>');
   const legend=leg.length?`<text x="${pl}" y="9" font-size="9" font-family="Inter">${leg.join('<tspan fill="var(--faint)"> · </tspan>')}</text>`:"";
-  window._ch={v,prev:s>0?data[s-1].c:null,W,pl,step,dg};
+  window._ch={v,prev:s>0?data[s-1].c:null,W,pl,step,dg,mk};
   const zb=[[60,"60"],[90,"90"],[180,"180"],["all","All"]].filter(z=>z[0]==="all"||z[0]<N);
   const cur=state.cw||90;
   const head=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 2px 6px"><div id="chInfo" style="flex:1;min-width:200px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)">${chInfoHtml(n-1)}</div>${zb.length>1?`<div style="display:flex;gap:4px">${zb.map(z=>`<button class="chip ${cur===z[0]||(z[0]==="all"&&cur==="all")?"on":""}" style="padding:3px 8px;font-size:11px" onclick="chZoom(${z[0]==="all"?"'all'":z[0]})">${z[1]}</button>`).join("")}</div>`:""}</div>`;
@@ -320,7 +329,7 @@ function richChart(data,pos){
 function chInfoHtml(i){
   const C=window._ch;if(!C||!C.v[i])return"";const d=C.v[i],pc=i>0?C.v[i-1].c:C.prev,o=d.o!=null?d.o:d.c,f=z=>z==null?"—":Number(z).toFixed(Math.abs(z)<1?4:2);
   const ch=pc?((d.c-pc)/pc*100):null,col=d.c>=o?"var(--up)":"var(--down)";
-  return `<b style="color:var(--ink)">${esc(d.d)}</b> O <b>${f(o)}</b> H <b>${f(d.h)}</b> L <b>${f(d.l)}</b> C <b style="color:${col}">${f(d.c)}</b>${ch!=null?` <span style="color:${ch>=0?"var(--up)":"var(--down)"}">(${ch>=0?"+":""}${ch.toFixed(2)}%)</span>`:""}${d.v?` · Vol ${fmt(d.v,0)}`:""}`;
+  return `<b style="color:var(--ink)">${esc(d.d)}</b> O <b>${f(o)}</b> H <b>${f(d.h)}</b> L <b>${f(d.l)}</b> C <b style="color:${col}">${f(d.c)}</b>${ch!=null?` <span style="color:${ch>=0?"var(--up)":"var(--down)"}">(${ch>=0?"+":""}${ch.toFixed(2)}%)</span>`:""}${d.v?` · Vol ${fmt(d.v,0)}`:""}${(C.mk&&C.mk[i]||[]).map(e=>` · <b style="color:${e[1]}">${e[2]}</b>`).join("")}`;
 }
 function chHover(e){
   const C=window._ch,info=document.getElementById("chInfo"),ln=document.getElementById("chX");if(!C||!info||!ln)return;

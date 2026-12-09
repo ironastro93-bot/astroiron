@@ -693,7 +693,7 @@ async function yahooCandles(sym, period) {
     else if (interval === "60m") d = (dt.getMonth() + 1) + "/" + dt.getDate() + " " + p2(dt.getHours()) + "시";
     else if (interval === "1mo") d = String(dt.getFullYear()).slice(2) + "/" + p2(dt.getMonth() + 1);
     else d = (dt.getMonth() + 1) + "/" + dt.getDate();
-    return { d, o: x.o, h: x.h, l: x.l, c: x.c, v: x.v || 0 };
+    return { d, t: x.t, o: x.o, h: x.h, l: x.l, c: x.c, v: x.v || 0 };
   });
 }
 function ymd(dt) { return dt.toISOString().slice(0, 10).replace(/-/g, ""); }
@@ -744,6 +744,30 @@ async function getFilings(ticker) {
     }
     return out;
   } catch { return []; }
+}
+
+// ── 차트 이벤트: 실적 발표일(SEC 8-K 2.02 "실적 공시" 제출일) + 배당락일(Yahoo) ──
+// 외국 기업(6-K 제출)·ETF는 실적 표시 없음. 인스턴스별 12시간 캐시.
+const _evCache = new Map();
+async function chartEvents(sym) {
+  const hit = _evCache.get(sym); if (hit && Date.now() - hit.t < 12 * 3600e3) return hit.d;
+  const earnP = (async () => {
+    const map = await loadCikMap(), cik = map[sym]; if (!cik) return [];
+    const t = withTimeout();
+    try {
+      const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { signal: t.signal, headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
+      if (!r.ok) return [];
+      const rec = (await r.json()).filings?.recent; if (!rec) return [];
+      const out = []; const since = addDays(etDayOf(Date.now()), -800);
+      for (let i = 0; i < rec.form.length; i++) if (rec.form[i] === "8-K" && /(^|,)2.02(,|$)/.test(rec.items?.[i] || "") && rec.filingDate[i] >= since && !out.includes(rec.filingDate[i])) out.push(rec.filingDate[i]);
+      return out.sort();
+    } finally { t.done(); }
+  })().catch(() => []);
+  const [earn, dh] = await Promise.all([earnP, divHist(sym).catch(() => null)]);
+  const d = { earn, div: (dh?.divs || []).map((x) => ({ d: x.d, a: x.a })) };
+  if (_evCache.size > 500) _evCache.clear();
+  _evCache.set(sym, { t: Date.now(), d });
+  return d;
 }
 
 // ── 히트맵 목록 ─────────────────────────────
@@ -1470,7 +1494,7 @@ function sparkPath(vals, w, h, pad = 4) {
   const mn = Math.min(...vals), mx = Math.max(...vals), rg = mx - mn || 1;
   return vals.map((v, i) => `${i ? "L" : "M"}${((i / (vals.length - 1)) * w).toFixed(1)} ${(pad + (1 - (v - mn) / rg) * (h - 2 * pad)).toFixed(1)}`).join(" ");
 }
-function sparkSvg(hist, en) { // 3개월 일봉 캔들 + 거래량 (한국어: 양봉 빨강·음봉 파랑, 영어: 상승 초록·하락 빨강)
+function sparkSvg(hist, en, ev) { // 3개월 일봉 캔들 + 거래량 (한국어: 양봉 빨강·음봉 파랑, 영어: 상승 초록·하락 빨강)
   if (!hist || hist.length < 5) return "";
   const C = hist.map((x) => { const c = x[1], o = x[2] ?? c; return { d: x[0], c, o, h: Math.max(x[3] ?? c, o, c), l: Math.min(x[4] ?? c, o, c), v: x[5] || 0 }; });
   const first = C[0].c, last = C[C.length - 1].c, chg = ((last - first) / first) * 100, up = chg >= 0;
@@ -1484,6 +1508,12 @@ function sparkSvg(hist, en) { // 3개월 일봉 캔들 + 거래량 (한국어: �
   C.forEach((x, i) => { const col = x.c >= x.o ? UP : DN, cx = X(i).toFixed(1), y1 = Y(Math.max(x.o, x.c)), y2 = Y(Math.min(x.o, x.c)), vh = (x.v / mv) * (vB - vT);
     g += `<g><title>${x.d} · ${en ? "O" : "시"} ${f(x.o)} ${en ? "H" : "고"} ${f(x.h)} ${en ? "L" : "저"} ${f(x.l)} ${en ? "C" : "종"} ${f(x.c)}</title><line x1="${cx}" y1="${Y(x.h).toFixed(1)}" x2="${cx}" y2="${Y(x.l).toFixed(1)}" stroke="${col}" stroke-width="1.4"/><rect x="${(X(i) - bw / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, y2 - y1).toFixed(1)}" fill="${col}"/>`
       + (vh > 0.4 ? `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${(vB - vh).toFixed(1)}" width="${bw.toFixed(1)}" height="${vh.toFixed(1)}" fill="${col}" fill-opacity=".4"/>` : "") + "</g>"; });
+  // 실적 발표(E)·배당락(D) 표시: 그날(휴일이면 다음 거래일) 봉 아래
+  const mk = new Map(), at = (day) => { if (day < C[0].d || day > C[n - 1].d) return -1; return C.findIndex((x) => x.d >= day); };
+  (ev?.earn || []).forEach((day) => { const i = at(day); if (i >= 0) (mk.get(i) || mk.set(i, []).get(i)).push(["E", "#7c3aed", en ? "Earnings release" : "실적 발표"]); });
+  (ev?.div || []).forEach((x) => { const i = at(x.d); if (i >= 0) (mk.get(i) || mk.set(i, []).get(i)).push(["D", "#0d9488", (en ? "Ex-dividend $" : "배당락 $") + x.a.toFixed(x.a < 0.1 ? 4 : 2)]); });
+  mk.forEach((arr, i) => arr.forEach(([L, col, tip], k) => { const cy = Math.min(pB - 9, Y(C[i].l) + 13 + k * 19);
+    g += `<g><title>${C[i].d} · ${tip}</title><circle cx="${X(i).toFixed(1)}" cy="${cy.toFixed(1)}" r="8.5" fill="${col}"/><text x="${X(i).toFixed(1)}" y="${(cy + 4).toFixed(1)}" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">${L}</text></g>`; }));
   const ly = Y(last).toFixed(1), lc = up ? UP : DN;
   g += `<line x1="${pl}" y1="${ly}" x2="${W - pr}" y2="${ly}" stroke="${lc}" stroke-width=".8" stroke-dasharray="3 3"/><rect x="${W - pr + 1}" y="${(+ly - 11).toFixed(1)}" width="${pr - 2}" height="22" rx="4" fill="${lc}"/><text x="${W - pr + 4}" y="${(+ly + 5.2).toFixed(1)}" font-size="15" font-weight="700" fill="#fff">${f(last)}</text>`;
   const md = (iso) => en ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(iso + "T12:00:00Z")) : `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
@@ -1491,7 +1521,7 @@ function sparkSvg(hist, en) { // 3개월 일봉 캔들 + 거래량 (한국어: �
   return `<div class="spk"><div class="spk-h"><b>${en ? "Last 3 months (daily candles)" : "최근 3개월 일봉"}</b> <span style="color:${lc};font-weight:800">${(up ? "+" : "") + chg.toFixed(1)}%</span><span class="asof">${en ? "High" : "최고"} ${usd2(hi)} · ${en ? "Low" : "최저"} ${usd2(lo)}</span></div>`
     + `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${en ? "3-month daily candlestick chart" : "3개월 일봉 캔들 차트"}" style="height:auto" font-family="system-ui,sans-serif">${g}</svg>`
     + `<div class="spk-x" style="padding-right:${((pr / W) * 100).toFixed(1)}%"><span>${md(C[0].d)}</span><span>${md(mid)}</span><span>${md(C[n - 1].d)}</span></div>`
-    + `<div class="spk-n">${en ? "Green candle: closed above open · Red: closed below open · Bars below: volume" : "빨간 봉: 시가보다 종가가 높음(양봉) · 파란 봉: 낮음(음봉) · 아래 막대: 거래량"}</div></div>`;
+    + `<div class="spk-n">${en ? "Green candle: closed above open · Red: closed below open · Bars below: volume" + (mk.size ? " · E: earnings release · D: ex-dividend date" : "") : "빨간 봉: 시가보다 종가가 높음(양봉) · 파란 봉: 낮음(음봉) · 아래 막대: 거래량" + (mk.size ? " · E: 실적 발표 · D: 배당락일" : "")}</div></div>`;
 }
 // 한글 글꼴: Google Fonts에서 필요한 글자만 담은 TTF를 받아 씀 (전체 글꼴은 수 MB라 함수에 넣지 않음)
 const _koFont = new Map();
@@ -1560,7 +1590,7 @@ async function stockData(sym) {
     if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc }; } catch { /* fallback */ } }
     return yahooQuote(sym);
   };
-  const [yq, met, earn, rec, news, cal, hist] = await Promise.all([
+  const [yq, met, earn, rec, news, cal, hist, ev] = await Promise.all([
     safe(fq()),
     KEY ? safe(fh(`/stock/metric?symbol=${sym}&metric=all`)) : null,
     KEY ? safe(fh(`/stock/earnings?symbol=${sym}`)) : null,
@@ -1568,6 +1598,7 @@ async function stockData(sym) {
     KEY ? safe(fh(`/company-news?symbol=${sym}&from=${iso(new Date(Date.now() - 10 * 86400000))}&to=${iso(today)}`)) : null,
     KEY ? safe(fh(`/calendar/earnings?from=${iso(today)}&to=${iso(new Date(Date.now() + 100 * 86400000))}&symbol=${sym}`)) : null,
     safe(stockHist(sym)),
+    safe(chartEvents(sym)),
   ]);
   const m = (met && met.metric) || {};
   const seen = new Set();
@@ -1578,7 +1609,7 @@ async function stockData(sym) {
     news: (Array.isArray(news) ? news : []).filter((x) => { const k = String(x.headline || "").toLowerCase().slice(0, 50); if (!x.headline || !x.url || seen.has(k) || isClickbait(x.headline)) return false; seen.add(k); return true; }).slice(0, 5)
       .map((x) => ({ title: x.headline, url: x.url, source: x.source, dt: x.datetime })),
     next: ((cal && cal.earningsCalendar) || []).map((e) => e.date).filter(Boolean).sort()[0] || null,
-    hist: hist || [],
+    hist: hist || [], ev: ev || null,
     at: Date.now(),
   };
   if (_stockCache.size > 300) _stockCache.clear();
@@ -1632,7 +1663,7 @@ function stockBlock(sym, name, d, en, koNews) {
   if (d.next) S.push(en ? `The next earnings report is expected on ${d.next}.` : `다음 실적 발표 예정일은 ${d.next}입니다.`);
   let h = `<div class="card live"><h2>${L.snap}</h2><div class="asof">${L.asof}: ${escH(when)}</div>`;
   if (S.length) h += `<p class="sum"><b>${L.sum}</b> — ${escH(S.join(" "))}</p>`;
-  h += sparkSvg(d.hist, en);
+  h += sparkSvg(d.hist, en, d.ev);
   if (rows.length) h += `<dl class="kv">` + rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${escH(v)}</dd></div>`).join("") + `</dl>`;
   h += `</div>`;
   if (d.earn.length || d.next) {
@@ -1687,6 +1718,10 @@ export default async function handler(req, res) {
       case "candle":
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
         return res.status(200).json({ candles: await getCandles(sym, resolution) });
+      case "chart_events":
+        if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
+        res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
+        return res.status(200).json(await chartEvents(sym));
       case "sparkline":
         return res.status(200).json({ spark: (await getCandles(sym, "1M")).map((x) => x.c).slice(-20) });
       case "official_news":
