@@ -1366,6 +1366,76 @@ async function dailyPage(en, dayArg) {
   const complete = d.assets.length >= 8 && d.stocks.length >= 100, isLatest = day === latest;
   return { ttl: !complete ? 600 : isLatest ? 3600 : 2592000, html, day };
 }
+// ── 52주 신고가·신저가 (/52-week-highs): 종목 페이지가 있는 종목의 1년 일봉으로 계산 ──
+let _hlCache = null, _hlTs = 0;
+async function hl52One(sym) {
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1y&interval=1d`);
+  const r = j?.chart?.result?.[0], ts = r?.timestamp || [], q = r?.indicators?.quote?.[0] || {};
+  const rows = []; for (let i = 0; i < ts.length; i++) { const c = q.close?.[i]; if (typeof c === "number" && isFinite(c)) rows.push({ t: ts[i], c, h: q.high?.[i] ?? c, l: q.low?.[i] ?? c }); }
+  if (rows.length < 120) return null; // 상장 1년 미만 등은 제외
+  const last = rows[rows.length - 1], prev = rows.slice(0, -1), prevC = prev[prev.length - 1].c;
+  const prevHi = Math.max(...prev.map((x) => x.h)), prevLo = Math.min(...prev.map((x) => x.l));
+  const price = r.meta?.regularMarketPrice ?? last.c, hi = Math.max(prevHi, last.h), lo = Math.min(prevLo, last.l);
+  return { price, cp: ((price - prevC) / prevC) * 100, hi, lo, offHi: ((price - hi) / hi) * 100, offLo: ((price - lo) / lo) * 100,
+    newHi: last.h >= prevHi, newLo: last.l <= prevLo, day: etDayOf(last.t * 1000) };
+}
+async function hl52Data() {
+  if (_hlCache && Date.now() - _hlTs < 30 * 60e3) return _hlCache;
+  const names = await stockNames(), tks = Object.keys(names.ko).filter((t) => !/\d배|인버스|레버리지/.test(names.ko[t])); // 레버리지·인버스 ETF 제외
+  const res = await pooled(tks, 24, (t) => hl52One(t));
+  const rows = tks.map((t, i) => ({ sym: t, ko: names.ko[t], en: names.en[t] || t, ...res[i] })).filter((x) => x.price);
+  const out = { rows, at: Date.now() };
+  if (rows.length >= 50) { _hlCache = out; _hlTs = Date.now(); }
+  return out;
+}
+async function hl52Page(en) {
+  const d = await hl52Data(), R = d.rows, L = en ? "/en" : "";
+  const day = R.reduce((m, x) => (x.day > m ? x.day : m), "");
+  const sgn = (v, g = 1) => (v >= 0 ? "+" : "") + v.toFixed(g) + "%", cls = (v) => (v >= 0 ? "up" : "dn");
+  const nm = (x) => (en ? x.en : x.ko);
+  const nH = R.filter((x) => x.newHi && x.day === day).sort((a, b) => b.cp - a.cp), nL = R.filter((x) => x.newLo && x.day === day).sort((a, b) => a.cp - b.cp);
+  const nearH = R.filter((x) => !(x.newHi && x.day === day) && x.offHi >= -3).sort((a, b) => b.offHi - a.offHi);
+  const nearL = R.filter((x) => !(x.newLo && x.day === day) && x.offLo <= 5).sort((a, b) => a.offLo - b.offLo);
+  const farH = [...R].sort((a, b) => a.offHi - b.offHi).slice(0, 15);
+  const dayL = day ? (en ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(day + "T12:00:00Z")) : new Intl.DateTimeFormat("ko-KR", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" }).format(new Date(day + "T12:00:00Z"))) : "";
+  const S = [];
+  S.push(en ? `As of ${dayL}, ${nH.length} of the ${R.length} US stocks and ETFs we track hit a new 52-week high and ${nL.length} hit a new 52-week low.` : `${dayL} 기준 ASTRO IRON 종목 ${R.length}개 중 ${nH.length}개가 52주 신고가, ${nL.length}개가 52주 신저가를 새로 기록했습니다.`);
+  if (nearH.length) S.push(en ? `${nearH.length} more are within 3% of their 52-week high.` : `52주 최고가와 3% 이내로 가까운 종목은 ${nearH.length}개입니다.`);
+  if (farH.length) S.push(en ? `${farH[0].en} is furthest below its high (${sgn(farH[0].offHi)}).` : `52주 최고가보다 가장 많이 내려와 있는 종목은 ${farH[0].ko}(${sgn(farH[0].offHi)})입니다.`);
+  const link = (x) => `<a href="${L}/stocks/${x.sym.toLowerCase()}.html">${escH(nm(x))}</a> <span class="meta">${x.sym}</span>`;
+  const table = (list, mode) => `<table class="wt"><tr><th>${en ? "Stock" : "종목"}</th><th>${en ? "Price" : "현재가"}</th><th>${en ? "Day" : "전일 대비"}</th><th>${mode === "lo" ? (en ? "vs. 52w low" : "52주 최저가 대비") : (en ? "vs. 52w high" : "52주 최고가 대비")}</th></tr>`
+    + list.map((x) => `<tr><td>${link(x)}</td><td>${usd2(x.price)}</td><td class="${cls(x.cp)}">${sgn(x.cp, 2)}</td><td>${mode === "lo" ? sgn(x.offLo) + `<div class="meta">${en ? "Low" : "최저"} ${usd2(x.lo)}</div>` : sgn(x.offHi) + `<div class="meta">${en ? "High" : "최고"} ${usd2(x.hi)}</div>`}</td></tr>`).join("") + `</table>`;
+  const none = `<p class="note">${en ? "None today." : "오늘은 없습니다."}</p>`;
+  let body = `<style>.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}.wt td,.wt th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}.wt td:first-child,.wt th:first-child{text-align:left}.wt .meta{font-size:11.5px}.up{color:#E5484D;font-weight:700}.dn{color:#3B6FE0;font-weight:700}</style>`;
+  if (en) body = body.replace("#E5484D", "#16A34A").replace("#3B6FE0", "#DC2626");
+  if (!R.length) body += `<p class="note">${en ? "Market data could not be loaded right now. Please check back shortly." : "지금 시장 데이터를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
+  else {
+    body += `<div class="card"><p style="margin:0;line-height:1.8">${escH(S.join(" "))}</p></div>`;
+    body += `<h2>${en ? "New 52-week highs" : "52주 신고가 경신"} (${nH.length})</h2>` + (nH.length ? table(nH, "hi") : none);
+    if (nearH.length) body += `<h2>${en ? "Near 52-week highs (within 3%)" : "52주 신고가 근접 (3% 이내)"}</h2>` + table(nearH.slice(0, 20), "hi");
+    body += `<h2>${en ? "New 52-week lows" : "52주 신저가 경신"} (${nL.length})</h2>` + (nL.length ? table(nL, "lo") : none);
+    if (nearL.length) body += `<h2>${en ? "Near 52-week lows (within 5%)" : "52주 신저가 근접 (5% 이내)"}</h2>` + table(nearL.slice(0, 20), "lo");
+    body += `<h2>${en ? "Furthest below 52-week high" : "52주 최고가 대비 많이 내린 종목"}</h2>` + table(farH, "hi");
+  }
+  const faq = en ? [["What is a 52-week high?", "The highest price a stock traded at over the past year (about 252 trading days). A new 52-week high means today's high went above every price of the previous year."], ["How is this list built?", "From daily price data for the US stocks and ETFs with ASTRO IRON stock pages (leveraged and inverse ETFs excluded). It refreshes about every 30 minutes and may be delayed."]]
+    : [["52주 신고가란?", "최근 1년(약 252거래일) 동안 가장 높은 가격입니다. 신고가 경신은 오늘 고가가 지난 1년의 모든 가격보다 높아졌다는 뜻입니다."], ["이 목록은 어떻게 만드나요?", "ASTRO IRON 종목 페이지가 있는 미국 주식·ETF의 일봉 데이터로 계산합니다(레버리지·인버스 ETF 제외). 약 30분마다 갱신되며 지연될 수 있습니다."]];
+  body += `<h2>${en ? "FAQ" : "자주 묻는 질문"}</h2>` + faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
+  body += `<div class="rel"><div class="rt">${en ? "Related" : "함께 보기"}</div><a href="${L}/daily">${en ? "Daily market close recap" : "미국 증시 마감 정리"}</a><a href="${L}/weekly">${en ? "Weekly recap" : "주간 정리"}</a><a href="${L}/dividends">${en ? "Dividend calendar" : "배당 일정"}</a><a href="${L}/compare">${en ? "Stock comparisons" : "종목 비교"}</a></div>`;
+  const base = "https://astroiron.com", k = "52-week-highs", url = `${base}${en ? "/en/" : "/"}${k}`;
+  const title = (en ? `52-Week Highs & Lows Today — US Stocks${dayL ? " (" + dayL + ")" : ""}` : `미국 주식 52주 신고가·신저가 종목${dayL ? " (" + dayL + ")" : ""}`) + " | ASTRO IRON";
+  const desc = S.join(" ").slice(0, 158);
+  const ld = [
+    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
+    { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "52-week highs & lows" : "52주 신고가·신저가", item: url }] },
+  ];
+  const html = relShell({ en, k, title, desc, url, ld,
+    kw: en ? "52 week high stocks,52 week low stocks,new 52 week highs today,stocks near 52 week high" : "52주 신고가,52주 신저가,미국주식 신고가,신고가 종목,신저가 종목,미국 주식 52주 최고가",
+    ogTitle: title.replace(" | ASTRO IRON", ""), name: en ? "52-week highs & lows" : "52주 신고가·신저가",
+    h1: en ? "US Stocks at 52-Week Highs & Lows" : "미국 주식 52주 신고가·신저가",
+    lead: en ? "Stocks and ETFs that set new 52-week highs or lows today, plus those close to them. Updated automatically from market data." : "오늘 52주 신고가·신저가를 새로 쓴 미국 주식·ETF와, 신고가·신저가에 가까운 종목을 시장 데이터로 자동 정리했습니다.",
+    body, disc: en ? "Not investment advice. Based on daily highs and lows over the past year; data may be delayed." : "투자 권유가 아닙니다. 최근 1년 일봉의 고가·저가 기준이며, 데이터는 지연될 수 있습니다." });
+  return { ttl: R.length >= 50 ? 1800 : 300, html };
+}
 function dailySitemap() {
   const latest = latestTradeDay(), urls = [];
   for (let x = latest, i = 0; x >= DAILY_START && i < 260; x = prevTradeDay(x), i++) for (const p of ["/", "/en/"]) urls.push(`<url><loc>https://astroiron.com${p}daily/${x}</loc><lastmod>${addDays(x, 1)}</lastmod></url>`);
@@ -1683,6 +1753,12 @@ export default async function handler(req, res) {
         if (!out) return res.status(404).send("Not found");
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 2592000 ? 31536000 : 3600}`);
+        return res.status(200).send(out.html);
+      }
+      case "hl52_page": {
+        const out = await hl52Page(req.query.lang === "en");
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=3600`);
         return res.status(200).send(out.html);
       }
       case "daily_sitemap":

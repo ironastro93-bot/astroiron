@@ -20,6 +20,8 @@
     { "source": "/daily/:d(\\d{4}-\\d{2}-\\d{2})", "destination": "/api/finance?type=daily_page&d=:d&lang=ko" },
     { "source": "/en/daily/:d(\\d{4}-\\d{2}-\\d{2})", "destination": "/api/finance?type=daily_page&d=:d&lang=en" },
     { "source": "/sitemap-daily.xml", "destination": "/api/finance?type=daily_sitemap" },
+    { "source": "/52-week-highs", "destination": "/api/finance?type=hl52_page&lang=ko" },
+    { "source": "/en/52-week-highs", "destination": "/api/finance?type=hl52_page&lang=en" },
     { "source": "/compare", "destination": "/api/finance?type=compare_page&lang=ko" },
     { "source": "/en/compare", "destination": "/api/finance?type=compare_page&lang=en" },
     { "source": "/compare/:s([a-z0-9-]+-vs-[a-z0-9-]+)", "destination": "/api/finance?type=compare_page&s=:s&lang=ko" },
