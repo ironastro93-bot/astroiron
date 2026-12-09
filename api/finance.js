@@ -399,6 +399,7 @@ async function toKo(texts) {
   return src.map((s) => _koMemo.get(s) || "");
 }
 const splitS = (p) => p.split(/(?<=[.;])(?<!\b[A-Z]\.)\s+(?=[A-Z])/).map((s) => s.trim()).filter(Boolean);
+const usd2 = (v) => (v < 0 ? "-$" : "$") + Math.abs(v).toFixed(2); // 음수는 -$0.09 형식
 const escH = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const REL_PAGES = {
   fomc: {
@@ -821,7 +822,7 @@ async function earningsPage(en) {
                           : ({ bmo: "장 시작 전 · 한국 밤", amc: "장 마감 후 · 한국 새벽", dmh: "장중" }[h] || "시간 미정");
   const money = (v) => (typeof v !== "number" ? "–" : en ? (v >= 1e9 ? "$" + (v / 1e9).toFixed(1) + "B" : "$" + Math.round(v / 1e6) + "M")
     : v >= 1e8 ? Math.round(v / 1e8).toLocaleString("ko-KR") + "억 달러" : Math.round(v / 1e6).toLocaleString("ko-KR") + "백만 달러");
-  const eps = (v) => (typeof v === "number" ? "$" + v.toFixed(2) : "–");
+  const eps = (v) => (typeof v === "number" ? usd2(v) : "–");
   let body = "", last = "", nReported = 0, nNext = 0;
   const thisWeekEnd = iso(new Date(mon.getTime() + 6 * 86400e3));
   if (!rows.length) body += `<p class="note">${en ? "The earnings calendar could not be loaded right now. Please check back shortly." : "지금 실적 일정을 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
@@ -960,7 +961,7 @@ async function weeklyPage(en, monArg) {
     body += `<h2>${en ? "Earnings results" : "실적 발표 결과"}</h2><table class="wt"><tr><th>${en ? "Company" : "기업"}</th><th>EPS</th><th>${en ? "Est." : "예상"}</th><th>${en ? "Surprise" : "서프라이즈"}</th></tr>`
       + d.earn.map((r) => { const n = (en ? d.names.en[r.symbol] : d.names.ko[r.symbol]); const sp = typeof r.epsEstimate === "number" && r.epsEstimate !== 0 ? ((r.epsActual - r.epsEstimate) / Math.abs(r.epsEstimate)) * 100 : null;
         const label = n ? `<a href="${en ? "/en" : ""}/stocks/${r.symbol.toLowerCase()}.html">${escH(n)}</a> <span class="meta">${r.symbol}</span>` : escH(r.symbol);
-        return `<tr><td>${label}</td><td>$${r.epsActual.toFixed(2)}</td><td>${typeof r.epsEstimate === "number" ? "$" + r.epsEstimate.toFixed(2) : "–"}</td><td class="${sp == null ? "" : cls(sp)}">${sp == null ? "–" : escH(sgn(sp, 1))}</td></tr>`; }).join("") + `</table>`;
+        return `<tr><td>${label}</td><td>${usd2(r.epsActual)}</td><td>${typeof r.epsEstimate === "number" ? usd2(r.epsEstimate) : "–"}</td><td class="${sp == null ? "" : cls(sp)}">${sp == null ? "–" : escH(sgn(sp, 1))}</td></tr>`; }).join("") + `</table>`;
   }
   if (d.rel.length) {
     body += `<h2>${en ? "Economic releases" : "경제지표 발표"}</h2><ul class="past">` + d.rel.map((e) => {
@@ -1057,7 +1058,7 @@ function stockBlock(sym, name, d, en, koNews) {
   const rows = [
     [L.price, q && usd(q.price)], [L.chg, q && pct(q.changePercent, true)], [L.range, q && q.low != null && q.high != null ? usd(q.low) + " – " + usd(q.high) : null], [L.prev, q && usd(q.prevClose)],
     [L.cap, cap(m.marketCapitalization)], [L.hi, usd(m["52WeekHigh"])], [L.lo, usd(m["52WeekLow"])], [L.per, x2(m.peTTM)], [L.pbr, x2(m.pbQuarterly)],
-    [L.roe, pct(m.roeTTM)], [L.eps, num(m.epsTTM) == null ? null : "$" + m.epsTTM.toFixed(2)], [L.dy, num(m.dividendYieldIndicatedAnnual) && m.dividendYieldIndicatedAnnual > 0 ? pct(m.dividendYieldIndicatedAnnual) : null], [L.beta, num(m.beta) == null ? null : m.beta.toFixed(2)],
+    [L.roe, pct(m.roeTTM)], [L.eps, num(m.epsTTM) == null ? null : usd2(m.epsTTM)], [L.dy, num(m.dividendYieldIndicatedAnnual) && m.dividendYieldIndicatedAnnual > 0 ? pct(m.dividendYieldIndicatedAnnual) : null], [L.beta, num(m.beta) == null ? null : m.beta.toFixed(2)],
   ].filter((r) => r[1]);
   const when = fmtWhen(d.at, en, true);
   // 한눈에 보기: 데이터로 만든 문장 (종목마다 내용이 달라짐)
@@ -1089,7 +1090,7 @@ function stockBlock(sym, name, d, en, koNews) {
   h += `</div>`;
   if (d.earn.length || d.next) {
     h += `<div class="card"><h2>${L.earn}</h2>`;
-    if (d.earn.length) h += `<table class="et"><tr><th>${L.qtr}</th><th>${L.act}</th><th>${L.est}</th><th>${L.sur}</th></tr>` + d.earn.map((e) => `<tr><td>${escH(e.year + " Q" + e.quarter)}</td><td>${num(e.actual) == null ? "–" : "$" + e.actual.toFixed(2)}</td><td>${num(e.estimate) == null ? "–" : "$" + e.estimate.toFixed(2)}</td><td class="${num(e.surprisePercent) != null && e.surprisePercent >= 0 ? "up" : "dn"}">${num(e.surprisePercent) == null ? "–" : pct(e.surprisePercent, true)}</td></tr>`).join("") + `</table>`;
+    if (d.earn.length) h += `<table class="et"><tr><th>${L.qtr}</th><th>${L.act}</th><th>${L.est}</th><th>${L.sur}</th></tr>` + d.earn.map((e) => `<tr><td>${escH(e.year + " Q" + e.quarter)}</td><td>${num(e.actual) == null ? "–" : usd2(e.actual)}</td><td>${num(e.estimate) == null ? "–" : usd2(e.estimate)}</td><td class="${num(e.surprisePercent) != null && e.surprisePercent >= 0 ? "up" : "dn"}">${num(e.surprisePercent) == null ? "–" : pct(e.surprisePercent, true)}</td></tr>`).join("") + `</table>`;
     if (d.next) h += `<p style="margin:10px 0 0">${L.next}: <b>${escH(d.next)}</b></p>`;
     h += `</div>`;
   }
