@@ -1408,16 +1408,48 @@ function sparkSvg(hist, en) {
     + `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${en ? "3-month price chart" : "3개월 주가 차트"}"><path d="${line} L${W} ${H} L0 ${H} Z" fill="${col}" fill-opacity=".12"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`
     + `<div class="spk-x"><span>${md(hist[0][0])}</span><span>${md(hist[hist.length - 1][0])}</span></div></div>`;
 }
-// 종목 공유 이미지 (1200×630 PNG, 라틴 글꼴만 → 영문 이름 사용)
-async function stockOgPng(t) {
+// 한글 글꼴: Google Fonts에서 필요한 글자만 담은 TTF를 받아 씀 (전체 글꼴은 수 MB라 함수에 넣지 않음)
+const _koFont = new Map();
+async function koFont(text) {
+  const key = [...new Set(text.replace(/[^가-힣]/g, ""))].sort().join(""); // 한글 글자만 (영문·숫자는 기본 글꼴 유지)
+  if (_koFont.has(key)) return _koFont.get(key);
+  const t = withTimeout();
+  try {
+    // 오래된 브라우저 UA로 요청하면 woff2 대신 woff/TTF 주소를 줌 (이미지 렌더러는 woff2를 못 읽음)
+    const css = await (await fetch(`https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500&text=${encodeURIComponent(key)}`, { signal: t.signal, headers: { "User-Agent": "Mozilla/5.0 (Windows NT 6.1; rv:2.0) Gecko/20100101 Firefox/4.0" } })).text();
+    const src = (css.match(/src:\s*url\(([^)]+)\)\s*format\('(?:truetype|opentype|woff)'\)/) || [])[1];
+    if (!src) return null;
+    const r = await fetch(src, { signal: t.signal });
+    if (!r.ok) return null;
+    const buf = await r.arrayBuffer();
+    if (_koFont.size > 300) _koFont.clear();
+    _koFont.set(key, buf);
+    return buf;
+  } catch { return null; }
+  finally { t.done(); }
+}
+let _ogLatin = null;
+async function ogLatinFont() {
+  if (_ogLatin) return _ogLatin;
+  const [{ readFile }, { fileURLToPath }, path] = await Promise.all([import("fs/promises"), import("url"), import("path")]);
+  const dir = path.dirname(fileURLToPath(import.meta.resolve("@vercel/og")));
+  const b = await readFile(path.join(dir, "noto-sans-v27-latin-regular.ttf"));
+  return (_ogLatin = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+}
+// 종목 공유 이미지 (1200×630 PNG). 한국어 페이지용은 한글 이름(글꼴을 못 받으면 영문 이름), 영어 페이지용(-en)은 영문 이름
+async function stockOgPng(t, en) {
   const sym = t.toUpperCase(), names = await stockNames();
   if (!names.ko[sym]) return null;
-  const d = await stockData(sym);
-  const { ImageResponse } = await import("@vercel/og");
+  const [d, { ImageResponse }] = await Promise.all([stockData(sym), import("@vercel/og")]);
+  const koName = String(names.ko[sym] || "");
+  let kf = !en && /[가-힣]/.test(koName) ? await koFont(koName) : null;
+  // 글꼴을 직접 넘기면 기본 라틴 글꼴이 빠지므로 @vercel/og에 들어 있는 Noto Sans를 첫 글꼴로 같이 넘긴다 (줄 높이·숫자 모양 유지)
+  let latin = null;
+  if (kf) { try { latin = await ogLatinFont(); } catch { kf = null; } }
   const q = d.q || {}, cp = typeof q.changePercent === "number" ? q.changePercent : null, up = cp == null || cp >= 0, col = up ? "#22c55e" : "#ef4444";
   const vals = (d.hist || []).map((x) => x[1]);
   const h = (type, props, ...children) => ({ type, props: { ...props, children: children.length <= 1 ? children[0] : children } });
-  const name = String(names.en[sym] || sym).slice(0, 38);
+  const name = (kf ? koName.slice(0, 22) : String(names.en[sym] || sym).slice(0, 38));
   const chart = vals.length >= 5
     ? h("svg", { width: 1080, height: 230, viewBox: "0 0 1080 230", style: { marginTop: 18 } },
         h("path", { d: sparkPath(vals, 1080, 230, 8) + " L1080 230 L0 230 Z", fill: col, fillOpacity: 0.14 }),
@@ -1425,13 +1457,13 @@ async function stockOgPng(t) {
     : h("div", { style: { height: 248 } });
   const el = h("div", { style: { width: 1200, height: 630, display: "flex", flexDirection: "column", padding: "52px 60px", background: "linear-gradient(135deg,#0b1020 0%,#111a33 100%)", color: "#fff", fontFamily: "sans-serif" } },
     h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 28, color: "#9fb0d0" } }, h("span", {}, "ASTRO IRON"), h("span", {}, "astroiron.com")),
-    h("div", { style: { display: "flex", alignItems: "baseline", marginTop: 26 } }, h("span", { style: { fontSize: 76, fontWeight: 800 } }, sym), h("span", { style: { fontSize: 36, color: "#c7d2fe", marginLeft: 22 } }, name)),
+    h("div", { style: { display: "flex", alignItems: "baseline", marginTop: 26 } }, h("span", { style: { fontSize: 76, fontWeight: 800 } }, sym), h("span", { style: { fontSize: kf ? 38 : 36, color: "#c7d2fe", marginLeft: 22, ...(kf ? { fontFamily: "NotoKR" } : {}) } }, name)),
     h("div", { style: { display: "flex", alignItems: "baseline", marginTop: 6 } },
       h("span", { style: { fontSize: 64, fontWeight: 800 } }, typeof q.price === "number" ? usd2(q.price) : "—"),
       cp == null ? h("span", {}, "") : h("span", { style: { fontSize: 44, fontWeight: 800, color: col, marginLeft: 24 } }, (cp >= 0 ? "+" : "") + cp.toFixed(2) + "%"),
       vals.length >= 5 ? h("span", { style: { fontSize: 26, color: "#9fb0d0", marginLeft: 24 } }, "3M " + ((vals[vals.length - 1] - vals[0]) / vals[0] * 100 >= 0 ? "+" : "") + ((vals[vals.length - 1] - vals[0]) / vals[0] * 100).toFixed(1) + "%") : h("span", {}, "")),
     chart);
-  const img = new ImageResponse(el, { width: 1200, height: 630 });
+  const img = new ImageResponse(el, { width: 1200, height: 630, ...(kf ? { fonts: [{ name: "sans serif", data: latin, weight: 700, style: "normal" }, { name: "NotoKR", data: kf, weight: 400, style: "normal" }] } : {}) });
   return Buffer.from(await img.arrayBuffer());
 }
 async function stockData(sym) {
@@ -1547,7 +1579,7 @@ async function stockPage(t, en) {
     block = stockBlock(sym, name, d, en, koNews);
   } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
   let html = tpl.replace("</head>", STOCK_CSS + "</head>")
-    .replace(/content="https:\/\/astroiron\.com\/og-v2(-en)?\.png"/, `content="https://astroiron.com/og/stock/${t}.png"`);
+    .replace(/content="https:\/\/astroiron\.com\/og-v2(-en)?\.png"/, `content="https://astroiron.com/og/stock/${t}${en ? "-en" : ""}.png"`);
   const i = html.indexOf('<div class="card"><h2>');
   if (block && i > 0) html = html.slice(0, i) + block + compareLinksHtml(t, en) + "\n" + html.slice(i);
   return html;
@@ -1604,11 +1636,11 @@ export default async function handler(req, res) {
         return res.status(200).send(html);
       }
       case "stock_og": {
-        const t = String(req.query.t || "").toLowerCase();
+        const raw = String(req.query.t || "").toLowerCase(), en = raw.endsWith("-en"), t = en ? raw.slice(0, -3) : raw;
         if (!/^[a-z0-9-]{1,8}$/.test(t)) return res.status(404).send("Not found");
         let png = null;
-        try { png = await stockOgPng(t); } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
-        if (!png) { res.setHeader("Cache-Control", "public, s-maxage=300"); return res.redirect(302, "/og-v2.png"); }
+        try { png = await stockOgPng(t, en); } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
+        if (!png) { res.setHeader("Cache-Control", "public, s-maxage=300"); return res.redirect(302, en ? "/og-v2-en.png" : "/og-v2.png"); }
         res.setHeader("Content-Type", "image/png");
         res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400");
         return res.status(200).send(png);
