@@ -227,12 +227,13 @@
     var rows = [
       ["daily", T("어젯밤 미국 증시 마감 정리", "Latest market close recap"), T("지수·섹터·종목 등락과 그날 실적·지표", "Index, sector and stock moves for the session")],
       ["weekly", T("지난주 미국 증시 정리", "Last week's market recap"), T("지수·섹터·종목 주간 등락과 실적 결과", "Index, sector and stock moves plus earnings")],
+      ["monthly", T("지난달 미국 증시 정리", "Last month's market recap"), T("지수·섹터·종목 월간 등락 TOP 10", "Monthly index, sector and top stock moves")],
       ["earnings", T("이번 주 실적 발표 일정", "Earnings calendar this week"), T("EPS 예상치와 발표 결과·서프라이즈", "EPS estimates, results and surprises")],
       ["52-week-highs", T("52주 신고가·신저가 종목", "52-week highs & lows"), T("오늘 신고가·신저가를 쓴 종목과 근접 종목", "New highs and lows today, and stocks close to them")],
       ["dividends", T("미국 배당 일정 · 배당락일", "US dividend calendar"), T("SCHD·JEPI 등 배당락일 예상과 배당수익률", "Expected ex-dividend dates and yields")],
       ["calendar", T("경제지표 발표 일정", "Economic release schedule"), T("CPI·고용·FOMC 발표 시각(한국 시간)", "CPI, jobs report and FOMC release times")],
       ["compare", T("종목 비교 · 엔비디아 vs AMD 등", "Stock comparisons"), T("많이 비교하는 134쌍을 데이터로 나란히", "134 popular pairs side by side")],
-      ["stocks/", T("미국 종목 139개 한눈에", "139 US stock pages"), T("종목별 주가·실적·애널리스트 의견", "Price, earnings and analyst views by stock")]
+      ["stocks/", T("미국 종목 249개 한눈에", "249 US stock pages"), T("종목별 주가·실적·애널리스트 의견", "Price, earnings and analyst views by stock")]
     ];
     return '<section class="card h-sec"><div class="sec-h"><h2>' + T("시장 정리 · 발표 일정", "Market recaps & schedules") + '</h2></div><div style="padding:0 12px 8px">' +
       rows.map(function (r) { return '<a href="' + pre + r[0] + '" style="display:flex;align-items:center;gap:10px;padding:12px 6px;border-top:1px solid var(--line);text-decoration:none;color:var(--ink)"><span style="flex:1;min-width:0"><span style="display:block;font-weight:700;font-size:14px">' + r[1] + '</span><span style="display:block;font-size:12px;color:var(--faint);margin-top:2px">' + r[2] + '</span></span><span aria-hidden="true" style="color:var(--steel);font-weight:700;font-size:18px">›</span></a>'; }).join("") +
