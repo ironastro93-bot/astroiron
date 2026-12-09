@@ -63,6 +63,14 @@
   <url><loc>https://astroiron.com/stocks/qqq.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://astroiron.com/stocks/spy.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://astroiron.com/stocks/schd.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://astroiron.com/stocks/vym.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://astroiron.com/stocks/vig.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://astroiron.com/stocks/dgro.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://astroiron.com/stocks/hdv.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://astroiron.com/stocks/spyd.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://astroiron.com/stocks/nobl.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://astroiron.com/stocks/divo.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://astroiron.com/stocks/qyld.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://astroiron.com/stocks/rklb.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://astroiron.com/stocks/asml.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://astroiron.com/stocks/qcom.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
@@ -131,6 +139,14 @@
   <url><loc>https://astroiron.com/en/stock/SCHD</loc></url>
   <url><loc>https://astroiron.com/en/stocks/</loc></url>
   <url><loc>https://astroiron.com/en/stocks/aapl.html</loc></url>
+  <url><loc>https://astroiron.com/en/stocks/vym.html</loc></url>
+  <url><loc>https://astroiron.com/en/stocks/vig.html</loc></url>
+  <url><loc>https://astroiron.com/en/stocks/dgro.html</loc></url>
+  <url><loc>https://astroiron.com/en/stocks/hdv.html</loc></url>
+  <url><loc>https://astroiron.com/en/stocks/spyd.html</loc></url>
+  <url><loc>https://astroiron.com/en/stocks/nobl.html</loc></url>
+  <url><loc>https://astroiron.com/en/stocks/divo.html</loc></url>
+  <url><loc>https://astroiron.com/en/stocks/qyld.html</loc></url>
   <url><loc>https://astroiron.com/en/stocks/tsla.html</loc></url>
   <url><loc>https://astroiron.com/en/stocks/nvda.html</loc></url>
   <url><loc>https://astroiron.com/en/stocks/msft.html</loc></url>
@@ -628,4 +644,24 @@
   <url><loc>https://astroiron.com/en/compare/lmt-vs-ba</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/compare/cat-vs-gev</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/en/compare/cat-vs-gev</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/compare/schd-vs-vym</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/compare/schd-vs-vym</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/compare/schd-vs-dgro</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/compare/schd-vs-dgro</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/compare/vig-vs-dgro</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/compare/vig-vs-dgro</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/compare/schd-vs-vig</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/compare/schd-vs-vig</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/compare/vym-vs-hdv</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/compare/vym-vs-hdv</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/compare/spyd-vs-schd</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/compare/spyd-vs-schd</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/compare/nobl-vs-vig</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/compare/nobl-vs-vig</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/compare/jepi-vs-divo</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/compare/jepi-vs-divo</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/compare/qyld-vs-jepq</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/compare/qyld-vs-jepq</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/compare/jepi-vs-qyld</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/en/compare/jepi-vs-qyld</loc><changefreq>daily</changefreq></url>
 </urlset>

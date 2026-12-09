@@ -974,7 +974,7 @@ const CMP_PAIRS = [
   ["금융·핀테크·코인", "Finance, fintech & crypto", ["v-ma", "jpm-bac", "jpm-gs", "coin-hood", "hood-sofi", "pypl-v", "mstr-coin", "ibit-mstr", "gld-ibit", "v-axp", "ma-axp", "mara-mstr", "crcl-coin", "afrm-pypl", "sofi-upst"]],
   ["소비재·헬스케어·에너지", "Consumer, health & energy", ["ko-pep", "wmt-cost", "amzn-wmt", "mcd-sbux", "lly-nvo", "pfe-mrk", "jnj-pg", "xom-cvx", "baba-pdd", "cpng-amzn", "abbv-lly", "mrk-lly", "jnj-pfe", "hims-nvo", "xom-oxy", "cvx-oxy", "pg-ko"]],
   ["산업·방산", "Industrials & defense", ["lmt-rtx", "ba-rtx", "lmt-ba", "cat-gev"]],
-  ["ETF", "ETFs", ["spy-voo", "voo-vti", "qqq-qqqm", "spy-qqq", "schd-jepi", "jepi-jepq", "schd-voo", "tqqq-soxl", "soxx-smh", "qqq-tqqq", "qqq-voo", "vti-qqq", "spy-iwm", "spy-dia", "tqqq-sqqq", "soxl-soxx", "arkk-qqq", "gld-tlt", "schd-jepq", "schd-qqq", "nvdl-nvda"]],
+  ["ETF", "ETFs", ["spy-voo", "voo-vti", "qqq-qqqm", "spy-qqq", "schd-jepi", "jepi-jepq", "schd-voo", "tqqq-soxl", "soxx-smh", "qqq-tqqq", "qqq-voo", "vti-qqq", "spy-iwm", "spy-dia", "tqqq-sqqq", "soxl-soxx", "arkk-qqq", "gld-tlt", "schd-jepq", "schd-qqq", "nvdl-nvda", "schd-vym", "schd-dgro", "vig-dgro", "schd-vig", "vym-hdv", "spyd-schd", "nobl-vig", "jepi-divo", "qyld-jepq", "jepi-qyld"]],
 ];
 for (const g of CMP_PAIRS) g[2] = g[2].map((s) => s.replace("-", "-vs-"));
 const CMP_ALL = CMP_PAIRS.flatMap((g) => g[2]);
@@ -1586,7 +1586,7 @@ async function stockPage(t, en) {
   const tpl = await stockTemplate(t, en);
   if (!tpl) return null;
   const sym = t.toUpperCase();
-  const name = ((tpl.match(/<h1>([^<]+?)\s*<span/) || [])[1] || sym).trim();
+  const name = ((tpl.match(/<h1>([^<]+?)\s*<span/) || [])[1] || sym).trim().replace(/&amp;/g, "&"); // 템플릿의 &amp; → & (출력할 때 다시 이스케이프)
   let block = "";
   try {
     const d = await stockData(sym);
