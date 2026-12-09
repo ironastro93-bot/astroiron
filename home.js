@@ -217,6 +217,19 @@
 
   /* ---------- the home screen ---------- */
   function sec(title, id, extra, body) { return '<section class="card h-sec"><div class="sec-h"><h2>' + title + "</h2>" + (extra || "") + '</div><div id="' + id + '">' + (body || '<div class="h-pad"><div class="skel" style="height:120px"></div></div>') + "</div></section>"; }
+  // 서버에서 만드는 정리 페이지(주간 정리·실적 일정·경제지표·종목) 바로가기
+  function guide() {
+    var pre = EN ? "/en/" : "/";
+    var rows = [
+      ["weekly", T("지난주 미국 증시 정리", "Last week's market recap"), T("지수·섹터·종목 주간 등락과 실적 결과", "Index, sector and stock moves plus earnings")],
+      ["earnings", T("이번 주 실적 발표 일정", "Earnings calendar this week"), T("EPS 예상치와 발표 결과·서프라이즈", "EPS estimates, results and surprises")],
+      ["calendar", T("경제지표 발표 일정", "Economic release schedule"), T("CPI·고용·FOMC 발표 시각(한국 시간)", "CPI, jobs report and FOMC release times")],
+      ["stocks/", T("미국 종목 131개 한눈에", "131 US stock pages"), T("종목별 주가·실적·애널리스트 의견", "Price, earnings and analyst views by stock")]
+    ];
+    return '<section class="card h-sec"><div class="sec-h"><h2>' + T("시장 정리 · 발표 일정", "Market recaps & schedules") + '</h2></div><div style="padding:0 12px 8px">' +
+      rows.map(function (r) { return '<a href="' + pre + r[0] + '" style="display:flex;align-items:center;gap:10px;padding:12px 6px;border-top:1px solid var(--line);text-decoration:none;color:var(--ink)"><span style="flex:1;min-width:0"><span style="display:block;font-weight:700;font-size:14px">' + r[1] + '</span><span style="display:block;font-size:12px;color:var(--faint);margin-top:2px">' + r[2] + '</span></span><span aria-hidden="true" style="color:var(--steel);font-weight:700;font-size:18px">›</span></a>'; }).join("") +
+      "</div></section>";
+  }
   window.renderHome = function () {
     state.homeMore = true;
     var recent = getList("recent"), watch = getList("watchlist");
@@ -241,6 +254,7 @@
       sec(T("실시간 인기 종목", "Trending now") + ' <span class="live"><span class="live-dot"></span>LIVE</span>', "dashRank", '<span class="sec-note">' + T("거래량 순", "By volume") + "</span>") +
       sec(T("오늘의 뉴스", "Top stories"), "hNews", '<button class="sec-link" onclick="switchView(\'news\')">' + T("더보기", "More") + " →</button>") +
       "</div>" +
+      guide() +
       sec(T("섹터 히트맵", "Sector heatmap"), "dashSectors", '<span class="sec-note">' + T("SPDR 섹터 ETF", "SPDR sector ETFs") + "</span>") +
       '<section class="card h-sec"><div class="sec-h"><h2>' + T("금리 · 달러 · 원자재", "Rates, dollar & commodities") + '</h2></div><div id="dashTreasury"></div><div id="dashMacro"></div></section>' +
       (recent.length ? '<section class="h-recent"><h2>' + T("최근 본 종목", "Recently viewed") + '</h2><div class="wl-row">' + recent.map(function (r) { return '<button type="button" class="wl" onclick="loadStock(\'' + e(r.ticker) + '\')">' + logo(r.ticker, 26) + '<span class="wl-sym">' + e(r.ticker) + "</span></button>"; }).join("") + "</div></section>" : "");
@@ -442,7 +456,7 @@
         hero +
         '<div class="cv-legend"><span><i class="econ"></i>' + T("경제지표·금리", "Macro & rates") + '</span><span><i class="earn"></i>' + T("관심종목 실적", "Watchlist earnings") + '</span><span><i class="mine"></i>' + T("내 일정", "My events") + '</span></div>' +
         '<div class="cv-cal"><div class="cv-wd">' + WD.map(function (w, i) { return '<span class="' + (i === 0 ? "sun" : i === 6 ? "sat" : "") + '">' + w + '</span>'; }).join("") + '</div><div class="cv-grid">' + cells + '</div></div>' +
-        panel + upcoming + '</div>';
+        panel + upcoming + '<div style="margin-top:16px">' + guide() + '</div></div>';
 
       var ek = y + "|" + m + "|" + getList("watchlist").length;
       if (window._earnCalKey !== ek && typeof loadEarningsCal === "function") { window._earnCalKey = ek; setTimeout(loadEarningsCal, 20); }
