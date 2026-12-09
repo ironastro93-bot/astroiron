@@ -1389,9 +1389,10 @@ async function stockTemplate(t, en) {
 // 최근 3개월 일별 종가 (미니 차트·공유 이미지용)
 async function stockHist(sym) {
   const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=3mo&interval=1d`);
-  const r = j?.chart?.result?.[0], ts = r?.timestamp || [], cl = r?.indicators?.quote?.[0]?.close || [];
-  const out = [];
-  for (let i = 0; i < ts.length; i++) if (typeof cl[i] === "number" && isFinite(cl[i])) out.push([etDayOf(ts[i] * 1000), cl[i]]);
+  const r = j?.chart?.result?.[0], ts = r?.timestamp || [], q = r?.indicators?.quote?.[0] || {}, cl = q.close || [];
+  const out = [], n = (v) => (typeof v === "number" && isFinite(v) ? v : null);
+  // [날짜, 종가, 시가, 고가, 저가, 거래량] — 앞의 두 칸만 쓰는 곳(비교 차트·공유 이미지)과 호환
+  for (let i = 0; i < ts.length; i++) if (n(cl[i]) != null) out.push([etDayOf(ts[i] * 1000), cl[i], n(q.open?.[i]), n(q.high?.[i]), n(q.low?.[i]), n(q.volume?.[i])]);
   return out.length >= 5 ? out : [];
 }
 // 종가 배열 → SVG 경로 (w×h 안에 맞춤)
@@ -1399,15 +1400,28 @@ function sparkPath(vals, w, h, pad = 4) {
   const mn = Math.min(...vals), mx = Math.max(...vals), rg = mx - mn || 1;
   return vals.map((v, i) => `${i ? "L" : "M"}${((i / (vals.length - 1)) * w).toFixed(1)} ${(pad + (1 - (v - mn) / rg) * (h - 2 * pad)).toFixed(1)}`).join(" ");
 }
-function sparkSvg(hist, en) {
+function sparkSvg(hist, en) { // 3개월 일봉 캔들 + 거래량 (한국어: 양봉 빨강·음봉 파랑, 영어: 상승 초록·하락 빨강)
   if (!hist || hist.length < 5) return "";
-  const vals = hist.map((x) => x[1]), first = vals[0], last = vals[vals.length - 1], chg = ((last - first) / first) * 100;
-  const up = chg >= 0, col = up ? "#16a34a" : "#dc2626", W = 600, H = 120, line = sparkPath(vals, W, H);
-  const hi = Math.max(...vals), lo = Math.min(...vals);
+  const C = hist.map((x) => { const c = x[1], o = x[2] ?? c; return { d: x[0], c, o, h: Math.max(x[3] ?? c, o, c), l: Math.min(x[4] ?? c, o, c), v: x[5] || 0 }; });
+  const first = C[0].c, last = C[C.length - 1].c, chg = ((last - first) / first) * 100, up = chg >= 0;
+  const UP = en ? "#16a34a" : "#e5484d", DN = en ? "#dc2626" : "#3b6fe0";
+  const hi = Math.max(...C.map((x) => x.h)), lo = Math.min(...C.map((x) => x.l)), pad = (hi - lo || 1) * 0.04, mn = lo - pad, rg = hi + pad - mn || 1;
+  const W = 600, pl = 2, pr = 72, pT = 8, pB = 228, vT = 240, vB = 296, H = 300, n = C.length, step = (W - pl - pr) / n, bw = Math.max(1.5, step * 0.66);
+  const X = (i) => pl + step * (i + 0.5), Y = (v) => pT + (1 - (v - mn) / rg) * (pB - pT), mv = Math.max(...C.map((x) => x.v), 1);
+  const f = (v) => v.toFixed(v < 1 ? 4 : 2), dg = hi - lo < 2 ? 3 : hi - lo < 20 ? 2 : hi - lo < 500 ? 1 : 0;
+  let g = "";
+  for (let k = 0; k <= 3; k++) { const v = lo + ((hi - lo) * k) / 3, y = Y(v).toFixed(1); g += `<line x1="${pl}" y1="${y}" x2="${W - pr}" y2="${y}" stroke="#8a93a6" stroke-opacity=".25" stroke-width=".6"/><text x="${W - pr + 4}" y="${(+y + 5).toFixed(1)}" font-size="15" fill="#8a93a6">${v.toFixed(dg)}</text>`; }
+  C.forEach((x, i) => { const col = x.c >= x.o ? UP : DN, cx = X(i).toFixed(1), y1 = Y(Math.max(x.o, x.c)), y2 = Y(Math.min(x.o, x.c)), vh = (x.v / mv) * (vB - vT);
+    g += `<g><title>${x.d} · ${en ? "O" : "시"} ${f(x.o)} ${en ? "H" : "고"} ${f(x.h)} ${en ? "L" : "저"} ${f(x.l)} ${en ? "C" : "종"} ${f(x.c)}</title><line x1="${cx}" y1="${Y(x.h).toFixed(1)}" x2="${cx}" y2="${Y(x.l).toFixed(1)}" stroke="${col}" stroke-width="1.4"/><rect x="${(X(i) - bw / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, y2 - y1).toFixed(1)}" fill="${col}"/>`
+      + (vh > 0.4 ? `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${(vB - vh).toFixed(1)}" width="${bw.toFixed(1)}" height="${vh.toFixed(1)}" fill="${col}" fill-opacity=".4"/>` : "") + "</g>"; });
+  const ly = Y(last).toFixed(1), lc = up ? UP : DN;
+  g += `<line x1="${pl}" y1="${ly}" x2="${W - pr}" y2="${ly}" stroke="${lc}" stroke-width=".8" stroke-dasharray="3 3"/><rect x="${W - pr + 1}" y="${(+ly - 11).toFixed(1)}" width="${pr - 2}" height="22" rx="4" fill="${lc}"/><text x="${W - pr + 4}" y="${(+ly + 5.2).toFixed(1)}" font-size="15" font-weight="700" fill="#fff">${f(last)}</text>`;
   const md = (iso) => en ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(iso + "T12:00:00Z")) : `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
-  return `<div class="spk"><div class="spk-h"><b>${en ? "Last 3 months" : "최근 3개월 주가"}</b> <span class="${up ? "up" : "dn"}">${(up ? "+" : "") + chg.toFixed(1)}%</span><span class="asof">${en ? "High" : "최고"} ${usd2(hi)} · ${en ? "Low" : "최저"} ${usd2(lo)}</span></div>`
-    + `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${en ? "3-month price chart" : "3개월 주가 차트"}"><path d="${line} L${W} ${H} L0 ${H} Z" fill="${col}" fill-opacity=".12"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`
-    + `<div class="spk-x"><span>${md(hist[0][0])}</span><span>${md(hist[hist.length - 1][0])}</span></div></div>`;
+  const mid = C[Math.floor(n / 2)].d;
+  return `<div class="spk"><div class="spk-h"><b>${en ? "Last 3 months (daily candles)" : "최근 3개월 일봉"}</b> <span style="color:${lc};font-weight:800">${(up ? "+" : "") + chg.toFixed(1)}%</span><span class="asof">${en ? "High" : "최고"} ${usd2(hi)} · ${en ? "Low" : "최저"} ${usd2(lo)}</span></div>`
+    + `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${en ? "3-month daily candlestick chart" : "3개월 일봉 캔들 차트"}" style="height:auto" font-family="system-ui,sans-serif">${g}</svg>`
+    + `<div class="spk-x" style="padding-right:${((pr / W) * 100).toFixed(1)}%"><span>${md(C[0].d)}</span><span>${md(mid)}</span><span>${md(C[n - 1].d)}</span></div>`
+    + `<div class="spk-n">${en ? "Green candle: closed above open · Red: closed below open · Bars below: volume" : "빨간 봉: 시가보다 종가가 높음(양봉) · 파란 봉: 낮음(음봉) · 아래 막대: 거래량"}</div></div>`;
 }
 // 한글 글꼴: Google Fonts에서 필요한 글자만 담은 TTF를 받아 씀 (전체 글꼴은 수 MB라 함수에 넣지 않음)
 const _koFont = new Map();
@@ -1567,7 +1581,7 @@ function stockBlock(sym, name, d, en, koNews) {
   h += `<p class="asof" style="margin:4px 2px 0">${L.note}</p>`;
   return h;
 }
-const STOCK_CSS = `<style>.card.live .asof,.asof{color:var(--faint,#8a93a6);font-size:12px}.card .sum{line-height:1.75;margin:8px 0 12px}.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}@media(min-width:640px){.kv{grid-template-columns:repeat(4,minmax(0,1fr))}}.kv div{border:1px solid var(--line,#2a3142);border-radius:10px;padding:8px 10px}.kv dt{font-size:12px;color:var(--faint,#8a93a6)}.kv dd{margin:2px 0 0;font-weight:800;font-variant-numeric:tabular-nums}.et{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.et th,.et td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line,#2a3142)}.et th:first-child,.et td:first-child{text-align:left}.et .up{color:#16a34a}.et .dn{color:#dc2626}.nl{margin:0;padding-left:18px;line-height:1.7}.nl li{margin:4px 0}.spk{margin:0 0 12px}.spk-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-size:13.5px;margin-bottom:6px}.spk-h .asof{margin-left:auto}.spk .up{color:#16a34a;font-weight:800}.spk .dn{color:#dc2626;font-weight:800}.spk svg{display:block;width:100%;height:110px}.spk-x{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint,#8a93a6);margin-top:4px}</style>`;
+const STOCK_CSS = `<style>.card.live .asof,.asof{color:var(--faint,#8a93a6);font-size:12px}.card .sum{line-height:1.75;margin:8px 0 12px}.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}@media(min-width:640px){.kv{grid-template-columns:repeat(4,minmax(0,1fr))}}.kv div{border:1px solid var(--line,#2a3142);border-radius:10px;padding:8px 10px}.kv dt{font-size:12px;color:var(--faint,#8a93a6)}.kv dd{margin:2px 0 0;font-weight:800;font-variant-numeric:tabular-nums}.et{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.et th,.et td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line,#2a3142)}.et th:first-child,.et td:first-child{text-align:left}.et .up{color:#16a34a}.et .dn{color:#dc2626}.nl{margin:0;padding-left:18px;line-height:1.7}.nl li{margin:4px 0}.spk{margin:0 0 12px}.spk-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-size:13.5px;margin-bottom:6px}.spk-h .asof{margin-left:auto}.spk .up{color:#16a34a;font-weight:800}.spk .dn{color:#dc2626;font-weight:800}.spk svg{display:block;width:100%;height:auto}.spk-n{font-size:11.5px;color:var(--faint,#8a93a6);margin-top:4px}.spk-x{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint,#8a93a6);margin-top:4px}</style>`;
 async function stockPage(t, en) {
   const tpl = await stockTemplate(t, en);
   if (!tpl) return null;
