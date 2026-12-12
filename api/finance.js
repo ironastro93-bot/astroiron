@@ -2031,6 +2031,28 @@ export default async function handler(req, res) {
       case "candle":
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
         return res.status(200).json({ candles: await getCandles(sym, resolution) });
+      case "fb_check": { // 임시 점검: FIREBASE_SERVICE_ACCOUNT 형식·인증 확인 (비밀 키는 응답에 없음, 푸시 안 보냄)
+        res.setHeader("Cache-Control", "no-store");
+        const raw = process.env.FIREBASE_SERVICE_ACCOUNT || "";
+        const out = { present: !!raw, length: raw.length, json: false };
+        let sa = null; try { sa = JSON.parse(raw); out.json = true; } catch { /* 형식 오류 */ }
+        if (sa) {
+          out.type = sa.type || null; out.project_id = sa.project_id || null;
+          out.email_domain = String(sa.client_email || "").split("@")[1] || null;
+          out.has_private_key = /BEGIN PRIVATE KEY/.test(String(sa.private_key || "").replace(/\\n/g, "\n"));
+          try {
+            const crypto = await import("crypto"), b64 = (b) => Buffer.from(b).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+            const now = Math.floor(Date.now() / 1000);
+            const inp = b64(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + b64(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 600 }));
+            const sg = crypto.createSign("RSA-SHA256"); sg.update(inp);
+            const jwt = inp + "." + b64(sg.sign(String(sa.private_key).replace(/\\n/g, "\n")));
+            const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=" + encodeURIComponent(jwt) });
+            const d = await r.json().catch(() => ({}));
+            out.google_auth = r.ok && !!d.access_token ? "ok" : "fail:" + (d.error || r.status) + (d.error_description ? " " + d.error_description : "");
+          } catch (e) { out.google_auth = "error:" + String(e.message || e).slice(0, 120); }
+        }
+        return res.status(200).json(out);
+      }
       case "watch_events": { // 캘린더용: 관심종목 실적(추정)·배당락일
         const list = String(req.query.symbols || "").toUpperCase().split(",").filter((x) => /^[A-Z0-9.]{1,6}$/.test(x)).slice(0, 40);
         const out = await pooled(list, 8, async (s) => {
