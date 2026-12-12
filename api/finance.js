@@ -1111,7 +1111,7 @@ async function comparePage(slug, en) {
     [en ? "Price" : "현재가", (x) => (x.price == null ? "–" : usd2(x.price))], [en ? "Day change" : "전일 대비", (x) => pct(x.cp)],
     [en ? "3-month return" : "3개월 수익률", (x) => pct(x.r3, true, 1)], [en ? "vs. 52-week high" : "52주 최고가 대비", (x) => pct(x.off, true, 1)],
     [en ? "Market cap" : "시가총액", (x) => capS(x.cap)], [en ? "P/E (TTM)" : "PER(TTM)", (x) => xS(x.pe)], [en ? "P/B" : "PBR", (x) => xS(x.pb)],
-    [en ? "ROE (TTM)" : "ROE(TTM)", (x) => pct(x.roe, false, 1)], [en ? "EPS (TTM)" : "EPS(TTM)", (x) => (x.eps == null ? "–" : usd2(x.eps))],
+    [en ? "ROE (TTM)" : "ROE(TTM)", (x) => pct(x.roe, false, 1)], [en ? "EPS (TTM)" : "EPS(TTM)", (x) => (x.eps == null ? "–" : curMoney(x.eps, x.d.cur))],
     [en ? "Dividend yield" : "배당수익률", (x) => (x.dy ? pct(x.dy, false) : "–")],
     [en ? "Dividends (12M)" : "연 배당금(12개월)", (x) => (x.ttmDiv ? usd2(x.ttmDiv) : "–")], [en ? "Payout frequency" : "배당 주기", (x) => fL(x.freq)], [en ? "Beta" : "베타", (x) => (x.beta == null ? "–" : x.beta.toFixed(2))],
     [en ? "Buy ratings" : "매수 의견 비율", (x) => (x.buyPct == null ? "–" : Math.round(x.buyPct) + "% (" + x.nAn + (en ? ")" : "명)"))],
@@ -1765,6 +1765,22 @@ async function recapOgPng(kind, key, en) {
   const img = new ImageResponse(el, { width: 1200, height: 630, ...(fonts ? { fonts } : {}) });
   return { png: Buffer.from(await img.arrayBuffer()), latest: kind === "daily" ? key === latestTradeDay() : key === latestWeekMonday() };
 }
+// ── 해외 상장 종목(ADR): Finnhub 재무 수치는 본국 통화라서 달러로 환산하거나 통화를 표시 ──
+const _fxCache = new Map(), _curCache = new Map();
+async function fxToUsd(cur) { // 본국 통화 1단위 = ? 달러
+  if (!cur || cur === "USD") return 1;
+  const hit = _fxCache.get(cur); if (hit && Date.now() - hit.t < 6 * 3600e3) return hit.v;
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${cur}USD=X?range=5d&interval=1d`);
+  const v = j?.chart?.result?.[0]?.meta?.regularMarketPrice;
+  if (!(typeof v === "number" && v > 0)) return null;
+  _fxCache.set(cur, { t: Date.now(), v }); return v;
+}
+async function listCurrency(sym) { // Finnhub 재무 통화 (없으면 USD로 간주)
+  const hit = _curCache.get(sym); if (hit && Date.now() - hit.t < 24 * 3600e3) return hit.v;
+  let v = "USD"; if (KEY) { try { const p = await fh(`/stock/profile2?symbol=${sym}`); if (p && p.currency) v = String(p.currency).toUpperCase(); } catch { return "USD"; } }
+  if (_curCache.size > 500) _curCache.clear(); _curCache.set(sym, { t: Date.now(), v }); return v;
+}
+const curMoney = (v, cur) => (cur && cur !== "USD" ? (v < 0 ? "-" : "") + cur + " " + Math.abs(v).toFixed(2) : usd2(v));
 async function stockData(sym) {
   const hit = _stockCache.get(sym);
   if (hit && Date.now() - hit.t < 20 * 60000) return hit.d;
@@ -1774,7 +1790,7 @@ async function stockData(sym) {
     if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc }; } catch { /* fallback */ } }
     return yahooQuote(sym);
   };
-  const [yq, met, earn, rec, news, cal, hist, ev, hl] = await Promise.all([
+  const [yq, met, earn, rec, news, cal, hist, ev, hl, cur] = await Promise.all([
     safe(fq()),
     KEY ? safe(fh(`/stock/metric?symbol=${sym}&metric=all`)) : null,
     KEY ? safe(fh(`/stock/earnings?symbol=${sym}`)) : null,
@@ -1784,8 +1800,13 @@ async function stockData(sym) {
     safe(stockHist(sym)),
     safe(chartEvents(sym)),
     safe(hl52One(sym)),
+    safe(listCurrency(sym)),
   ]);
-  const m = (met && met.metric) || {};
+  let m = (met && met.metric) || {};
+  if (cur && cur !== "USD") { // 시가총액은 달러 환산, 52주 범위는 Yahoo 달러 값, EPS는 통화 표시
+    const fx = await fxToUsd(cur).catch(() => null), mc = m.marketCapitalization;
+    m = { ...m, marketCapitalization: fx && typeof mc === "number" ? mc * fx : null, "52WeekHigh": hl ? hl.hi : null, "52WeekLow": hl ? hl.lo : null };
+  }
   const seen = new Set();
   const d = {
     q: yq, m,
@@ -1794,7 +1815,7 @@ async function stockData(sym) {
     news: (Array.isArray(news) ? news : []).filter((x) => { const k = String(x.headline || "").toLowerCase().slice(0, 50); if (!x.headline || !x.url || seen.has(k) || isClickbait(x.headline)) return false; seen.add(k); return true; }).slice(0, 5)
       .map((x) => ({ title: x.headline, url: x.url, source: x.source, dt: x.datetime })),
     next: ((cal && cal.earningsCalendar) || []).map((e) => e.date).filter(Boolean).sort()[0] || null,
-    hist: hist || [], ev: ev || null, hl: hl || null,
+    hist: hist || [], ev: ev || null, hl: hl || null, cur: cur || "USD",
     at: Date.now(),
   };
   if (_stockCache.size > 300) _stockCache.clear();
@@ -1820,7 +1841,7 @@ function stockBlock(sym, name, d, en, koNews) {
   const rows = [
     [L.price, q && usd(q.price)], [L.chg, q && pct(q.changePercent, true)], [L.range, q && q.low != null && q.high != null ? usd(q.low) + " – " + usd(q.high) : null], [L.prev, q && usd(q.prevClose)],
     [L.cap, cap(m.marketCapitalization)], [L.hi, usd(m["52WeekHigh"])], [L.lo, usd(m["52WeekLow"])], [L.per, x2(m.peTTM)], [L.pbr, x2(m.pbQuarterly)],
-    [L.roe, pct(m.roeTTM)], [L.eps, num(m.epsTTM) == null ? null : usd2(m.epsTTM)], [L.dy, num(m.dividendYieldIndicatedAnnual) && m.dividendYieldIndicatedAnnual > 0 ? pct(m.dividendYieldIndicatedAnnual) : null], [L.beta, num(m.beta) == null ? null : m.beta.toFixed(2)],
+    [L.roe, pct(m.roeTTM)], [L.eps, num(m.epsTTM) == null ? null : curMoney(m.epsTTM, d.cur)], [L.dy, num(m.dividendYieldIndicatedAnnual) && m.dividendYieldIndicatedAnnual > 0 ? pct(m.dividendYieldIndicatedAnnual) : null], [L.beta, num(m.beta) == null ? null : m.beta.toFixed(2)],
   ].filter((r) => r[1]);
   const when = fmtWhen(d.at, en, true);
   // 한눈에 보기: 데이터로 만든 문장 (종목마다 내용이 달라짐)
@@ -1853,7 +1874,7 @@ function stockBlock(sym, name, d, en, koNews) {
   h += `</div>`;
   if (d.earn.length || d.next) {
     h += `<div class="card"><h2>${L.earn}</h2>`;
-    if (d.earn.length) h += `<table class="et"><tr><th>${L.qtr}</th><th>${L.act}</th><th>${L.est}</th><th>${L.sur}</th></tr>` + d.earn.map((e) => `<tr><td>${escH(e.year + " Q" + e.quarter)}</td><td>${num(e.actual) == null ? "–" : usd2(e.actual)}</td><td>${num(e.estimate) == null ? "–" : usd2(e.estimate)}</td><td class="${num(e.surprisePercent) != null && e.surprisePercent >= 0 ? "up" : "dn"}">${num(e.surprisePercent) == null ? "–" : pct(e.surprisePercent, true)}</td></tr>`).join("") + `</table>`;
+    if (d.earn.length) h += `<table class="et"><tr><th>${L.qtr}</th><th>${L.act}</th><th>${L.est}</th><th>${L.sur}</th></tr>` + d.earn.map((e) => `<tr><td>${escH(e.year + " Q" + e.quarter)}</td><td>${num(e.actual) == null ? "–" : curMoney(e.actual, d.cur)}</td><td>${num(e.estimate) == null ? "–" : curMoney(e.estimate, d.cur)}</td><td class="${num(e.surprisePercent) != null && e.surprisePercent >= 0 ? "up" : "dn"}">${num(e.surprisePercent) == null ? "–" : pct(e.surprisePercent, true)}</td></tr>`).join("") + `</table>`;
     if (d.next) h += `<p style="margin:10px 0 0">${L.next}: <b>${escH(d.next)}</b></p>`;
     h += `</div>`;
   }
@@ -1864,6 +1885,7 @@ function stockBlock(sym, name, d, en, koNews) {
       return `<li><a href="${escH(n.url)}" target="_blank" rel="nofollow noopener">${escH(t)}</a> <span class="asof">${escH(n.source || "")} · ${escH(fmtWhen((n.dt || 0) * 1000, en, false))}</span></li>`;
     }).join("") + `</ul></div>`;
   }
+  if (d.cur && d.cur !== "USD") h += `<p class="asof" style="margin:4px 2px 0">${en ? `Market cap is converted to US dollars. EPS figures are in ${d.cur} per local share and may differ from one US-listed (ADR) share.` : `시가총액은 달러로 환산한 값입니다. EPS는 본국 통화(${d.cur})·본국 주식 1주 기준이라 미국 상장(ADR) 1주와 다를 수 있습니다.`}</p>`;
   h += `<p class="asof" style="margin:4px 2px 0">${L.note}</p>`;
   return h;
 }
@@ -1944,7 +1966,7 @@ async function earnPage(t, en) {
   if (re.length) body += `<h2>${en ? "Stock reaction to recent earnings" : "최근 실적 발표와 주가 반응"}</h2>${earnChartSvg(re.px, re, en)}<table class="wt"><tr><th>${en ? "Report date" : "발표일"}</th><th>${en ? "Close before" : "발표 전 종가"}</th><th>${en ? "Close after" : "발표 후 종가"}</th><th>${en ? "Move" : "변동"}</th></tr>`
     + re.map((x) => `<tr><td>${escH(fmtDay(x.day, en))}</td><td>${x.before ? usd2(x.before[1]) : "–"}</td><td>${x.after ? usd2(x.after[1]) : "–"}</td><td class="${x.pct == null ? "" : cls(x.pct)}">${x.pct == null ? "–" : sgn(x.pct)}</td></tr>`).join("") + `</table><p class="note">${en ? "Report date = the day the company filed its earnings 8-K with the SEC. Move = previous trading day's close to next trading day's close." : "발표일은 회사가 SEC에 실적 공시(8-K)를 낸 날입니다. 변동은 발표 직전 거래일 종가 → 다음 거래일 종가 기준입니다."}</p>`;
   if (d.earn.length) body += `<h2>${en ? "EPS vs. estimates" : "주당순이익(EPS) 실제 vs 예상"}</h2><table class="wt"><tr><th>${en ? "Quarter" : "분기"}</th><th>${en ? "Actual" : "실제"}</th><th>${en ? "Estimate" : "예상"}</th><th>${en ? "Surprise" : "서프라이즈"}</th></tr>`
-    + d.earn.map((e) => `<tr><td>${escH(e.year + " Q" + e.quarter)}</td><td>${typeof e.actual === "number" ? usd2(e.actual) : "–"}</td><td>${typeof e.estimate === "number" ? usd2(e.estimate) : "–"}</td><td class="${typeof e.surprisePercent === "number" ? cls(e.surprisePercent) : ""}">${typeof e.surprisePercent === "number" ? sgn(e.surprisePercent) : "–"}</td></tr>`).join("") + `</table>`;
+    + d.earn.map((e) => `<tr><td>${escH(e.year + " Q" + e.quarter)}</td><td>${typeof e.actual === "number" ? curMoney(e.actual, d.cur) : "–"}</td><td>${typeof e.estimate === "number" ? curMoney(e.estimate, d.cur) : "–"}</td><td class="${typeof e.surprisePercent === "number" ? cls(e.surprisePercent) : ""}">${typeof e.surprisePercent === "number" ? sgn(e.surprisePercent) : "–"}</td></tr>`).join("") + `</table>`;
   const faq = [];
   if (ne) faq.push([en ? `When is ${name}'s next earnings date?` : `${name} 다음 실적 발표일은 언제인가요?`, en ? `${ne.est ? "Around" : "On"} ${fmtDay(ne.day, en)}${ne.est ? ", estimated from its past reporting schedule; the company has not confirmed it yet." : "."}` : `${fmtDay(ne.day, en)}${ne.est ? " 전후로 예상됩니다. 지난 발표 주기로 추정한 날짜이며, 회사가 아직 확정하지 않았습니다." : "로 예정되어 있습니다."}`]);
   if (moves.length) faq.push([en ? `How much does ${sym} stock usually move after earnings?` : `${name} 주가는 실적 발표 후 보통 얼마나 움직이나요?`, en ? `Over the last ${moves.length} reports, about ${avgAbs.toFixed(1)}% on average (up or down) from the close before to the close after. It rose after ${ups} of them.` : `최근 ${moves.length}번 기준으로 발표 전날 종가에서 다음 날 종가까지 평균 약 ${avgAbs.toFixed(1)}%(오르내림 합산) 움직였고, 그중 ${ups}번 올랐습니다.`]);
@@ -2246,7 +2268,7 @@ export default async function handler(req, res) {
         return res.status(200).json({ symbol: sym, price: null });
       }
       case "profile": {
-        if (KEY) { try { const p = await fh(`/stock/profile2?symbol=${sym}`); if (p && p.name) return res.status(200).json(p); } catch { /* fallback */ } }
+        if (KEY) { try { const p = await fh(`/stock/profile2?symbol=${sym}`); if (p && p.name) { if (p.currency && p.currency !== "USD" && typeof p.marketCapitalization === "number") { const fx = await fxToUsd(p.currency).catch(() => null); p.marketCapitalizationLocal = p.marketCapitalization; p.marketCapitalization = fx ? p.marketCapitalization * fx : null; } return res.status(200).json(p); } } catch { /* fallback */ } }
         const y = await yahooQuote(sym);
         return res.status(200).json({ name: y?.name || sym, finnhubIndustry: "", marketCapitalization: null, country: "US" });
       }

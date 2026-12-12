@@ -2057,7 +2057,7 @@ async function initFirebase(){
     try{
       _fb.auth=firebase.auth();
       try{await _fb.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){}
-      _fb.auth.onAuthStateChanged(function(u){_fb.user=u||null;try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
+      _fb.auth.onAuthStateChanged(function(u){_fb.user=u||null;if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
     }catch(e){}
     try{await _fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
     try{if(state.view==="board")render()}catch(e){}
@@ -2128,9 +2128,22 @@ function _boot(){
   try{ _deferHeavy() }catch(e){}
 }
 function _idle(fn,timeout){try{if(window.requestIdleCallback){requestIdleCallback(function(){try{fn()}catch(e){}},{timeout:timeout})}else{setTimeout(function(){try{fn()}catch(e){}},Math.min(timeout,1200))}}catch(e){try{setTimeout(fn,800)}catch(_){}}}
+function _fbHint(){return new Promise(function(res){try{
+  if(localStorage.getItem("fbOn")||localStorage.getItem("pendingInvite"))return res(true);
+  if(!window.indexedDB)return res(true);
+  var done=false,fin=function(v){if(!done){done=true;res(v)}};
+  var rq=indexedDB.open("firebaseLocalStorageDb");
+  rq.onupgradeneeded=function(){try{rq.transaction.abort()}catch(e){}fin(false)};
+  rq.onerror=function(){fin(false)};
+  rq.onsuccess=function(){try{var db=rq.result;if(!db.objectStoreNames.contains("firebaseLocalStorage")){db.close();return fin(false)}
+    var g=db.transaction("firebaseLocalStorage","readonly").objectStore("firebaseLocalStorage").getAllKeys();
+    g.onsuccess=function(){var ks=g.result||[];db.close();fin(ks.some(function(k){return String(k).indexOf("firebase:authUser:")===0}))};
+    g.onerror=function(){try{db.close()}catch(e){}fin(true)}}catch(e){fin(true)}};
+  setTimeout(function(){fin(true)},3000);
+}catch(e){res(true)}})}
 function _deferHeavy(){
   var fired=false;
-  function go(){if(fired)return;fired=true;try{initAds()}catch(e){}try{initFirebase()}catch(e){}}
+  function go(){if(fired)return;fired=true;try{initAds()}catch(e){}try{_fbHint().then(function(y){if(y)initFirebase()})}catch(e){}}
   ["pointerdown","keydown","scroll","touchstart"].forEach(function(t){try{window.addEventListener(t,go,{passive:true,once:true})}catch(e){}});
   _idle(go,3500);
 }
