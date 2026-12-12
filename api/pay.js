@@ -23,7 +23,7 @@ const TOSS_CK = process.env.TOSS_CLIENT_KEY || "";
 const TOSS_SK = process.env.TOSS_SECRET_KEY || "";
 const LS_URL = process.env.LS_CHECKOUT_URL || "";
 const LS_SECRET = process.env.LS_WEBHOOK_SECRET || "";
-const STORE_OK = !!(process.env.FIREBASE_PROJECT_ID && process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
+const STORE_OK = !!(process.env.FIREBASE_PROJECT_ID && (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL) && (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN));
 
 async function grant(uid, days) {
   const cur = await readUntil(uid);

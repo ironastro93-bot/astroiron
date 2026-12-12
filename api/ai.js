@@ -59,8 +59,8 @@ function rateLimited(ip) {
 
 // ─── 서버측 사용량 제한(Upstash, 다중 인스턴스에서 공유·durable) ───
 // 미설정(UURL/UTOK 없음)이면 모든 함수가 no-op/통과 → 기존 동작 그대로.
-const Q_URL = process.env.UPSTASH_REDIS_REST_URL || "";
-const Q_TOK = process.env.UPSTASH_REDIS_REST_TOKEN || "";
+const Q_URL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "");
+const Q_TOK = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "");
 const FREE_DAILY = +(process.env.FREE_AI_DAILY || 5);    // 무료: 하루 N회(서버 검증)
 const PRO_DAILY  = +(process.env.PRO_AI_DAILY  || 120);  // Premium 공정사용 소프트캡
 const AI_BURST   = +(process.env.AI_BURST || 12);        // 10초당 최대 요청(버스트/중복/동시 폭주 방지)

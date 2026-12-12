@@ -11,8 +11,8 @@ import crypto from "crypto";
 import { makeToken } from "./redeem.js";
 
 const PROJECT = process.env.FIREBASE_PROJECT_ID || "";
-const UURL = process.env.UPSTASH_REDIS_REST_URL || "";
-const UTOK = process.env.UPSTASH_REDIS_REST_TOKEN || "";
+const UURL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "");
+const UTOK = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "");
 const CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
 
 let _certs = { at: 0, map: null };

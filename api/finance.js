@@ -1203,7 +1203,7 @@ async function weekMove(sym, mon) { // 그 주 마지막 종가 vs 직전 주 �
 }
 async function pooled(items, n, fn) { const out = new Array(items.length); let k = 0; await Promise.all(Array.from({ length: n }, async () => { while (k < items.length) { const i = k++; out[i] = await fn(items[i]).catch(() => null); } })); return out; }
 // ── 지난 마감·주간 정리 스냅샷 (Upstash Redis): 확정된 날의 데이터는 한 번 만들면 저장해 두고 다시 씀 ──
-const SNAP_URL = process.env.UPSTASH_REDIS_REST_URL || "", SNAP_TOK = process.env.UPSTASH_REDIS_REST_TOKEN || "";
+const SNAP_URL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || ""), SNAP_TOK = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "");
 let _snapState = "off";
 async function snapCmd(cmd, ms) {
   const r = await fetch(SNAP_URL, { method: "POST", headers: { Authorization: "Bearer " + SNAP_TOK, "Content-Type": "application/json" }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(ms) });
