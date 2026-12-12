@@ -1775,10 +1775,18 @@ async function fxToUsd(cur) { // 본국 통화 1단위 = ? 달러
   if (!(typeof v === "number" && v > 0)) return null;
   _fxCache.set(cur, { t: Date.now(), v }); return v;
 }
-async function listCurrency(sym) { // Finnhub 재무 통화 (없으면 USD로 간주)
+async function listCurrency(sym) { // Finnhub 재무 통화·발행 주식 수(백만) (없으면 USD로 간주)
   const hit = _curCache.get(sym); if (hit && Date.now() - hit.t < 24 * 3600e3) return hit.v;
-  let v = "USD"; if (KEY) { try { const p = await fh(`/stock/profile2?symbol=${sym}`); if (p && p.currency) v = String(p.currency).toUpperCase(); } catch { return "USD"; } }
+  let v = { cur: "USD", so: null }; if (KEY) { try { const p = await fh(`/stock/profile2?symbol=${sym}`); if (p && p.currency) v = { cur: String(p.currency).toUpperCase(), so: typeof p.shareOutstanding === "number" ? p.shareOutstanding : null }; } catch { return v; } }
   if (_curCache.size > 500) _curCache.clear(); _curCache.set(sym, { t: Date.now(), v }); return v;
+}
+// 해외 종목 시가총액(백만 달러): Finnhub 값이 본국 통화일 때도, 이미 달러일 때도 있어
+// 두 후보 중 "현재가 × 발행 주식 수"로 검산한 ADR 비율(1주=본국 k주)이 자연스러운 값만 채택, 없으면 null(숨김)
+function adrCapUsd(mc, fx, so, price) {
+  if (!(typeof mc === "number" && mc > 0 && so > 0 && price > 0)) return null;
+  const c = [fx ? mc * fx : null, mc].filter((v) => v > 0).map((v) => ({ v, k: (price * so) / v }))
+    .filter((x) => x.k >= 0.9 && x.k <= 20).map((x) => ({ ...x, s: Math.abs(x.k - Math.round(x.k)) / x.k })).filter((x) => x.s < 0.06);
+  c.sort((a, b) => a.s - b.s); return c[0] ? c[0].v : null;
 }
 const curMoney = (v, cur) => (cur && cur !== "USD" ? (v < 0 ? "-" : "") + cur + " " + Math.abs(v).toFixed(2) : usd2(v));
 async function stockData(sym) {
@@ -1803,9 +1811,9 @@ async function stockData(sym) {
     safe(listCurrency(sym)),
   ]);
   let m = (met && met.metric) || {};
-  if (cur && cur !== "USD") { // 시가총액은 달러 환산, 52주 범위는 Yahoo 달러 값, EPS는 통화 표시
-    const fx = await fxToUsd(cur).catch(() => null), mc = m.marketCapitalization;
-    m = { ...m, marketCapitalization: fx && typeof mc === "number" ? mc * fx : null, "52WeekHigh": hl ? hl.hi : null, "52WeekLow": hl ? hl.lo : null };
+  if (cur && cur.cur !== "USD") { // 시가총액은 검산한 달러 값, 52주 범위는 Yahoo 달러 값, EPS는 통화 표시
+    const fx = await fxToUsd(cur.cur).catch(() => null);
+    m = { ...m, marketCapitalization: adrCapUsd(m.marketCapitalization, fx, cur.so, yq && yq.price), "52WeekHigh": hl ? hl.hi : null, "52WeekLow": hl ? hl.lo : null };
   }
   const seen = new Set();
   const d = {
@@ -1815,7 +1823,7 @@ async function stockData(sym) {
     news: (Array.isArray(news) ? news : []).filter((x) => { const k = String(x.headline || "").toLowerCase().slice(0, 50); if (!x.headline || !x.url || seen.has(k) || isClickbait(x.headline)) return false; seen.add(k); return true; }).slice(0, 5)
       .map((x) => ({ title: x.headline, url: x.url, source: x.source, dt: x.datetime })),
     next: ((cal && cal.earningsCalendar) || []).map((e) => e.date).filter(Boolean).sort()[0] || null,
-    hist: hist || [], ev: ev || null, hl: hl || null, cur: cur || "USD",
+    hist: hist || [], ev: ev || null, hl: hl || null, cur: (cur && cur.cur) || "USD",
     at: Date.now(),
   };
   if (_stockCache.size > 300) _stockCache.clear();
@@ -2268,7 +2276,7 @@ export default async function handler(req, res) {
         return res.status(200).json({ symbol: sym, price: null });
       }
       case "profile": {
-        if (KEY) { try { const p = await fh(`/stock/profile2?symbol=${sym}`); if (p && p.name) { if (p.currency && p.currency !== "USD" && typeof p.marketCapitalization === "number") { const fx = await fxToUsd(p.currency).catch(() => null); p.marketCapitalizationLocal = p.marketCapitalization; p.marketCapitalization = fx ? p.marketCapitalization * fx : null; } return res.status(200).json(p); } } catch { /* fallback */ } }
+        if (KEY) { try { const p = await fh(`/stock/profile2?symbol=${sym}`); if (p && p.name) { if (p.currency && p.currency !== "USD" && typeof p.marketCapitalization === "number") { const [fx, yq] = await Promise.all([fxToUsd(p.currency).catch(() => null), yahooQuote(sym).catch(() => null)]); p.marketCapitalizationLocal = p.marketCapitalization; p.marketCapitalization = adrCapUsd(p.marketCapitalization, fx, p.shareOutstanding, yq && yq.price); } return res.status(200).json(p); } } catch { /* fallback */ } }
         const y = await yahooQuote(sym);
         return res.status(200).json({ name: y?.name || sym, finnhubIndustry: "", marketCapitalization: null, country: "US" });
       }
