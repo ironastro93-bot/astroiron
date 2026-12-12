@@ -13,8 +13,10 @@
 import crypto from "crypto";
 
 const SITE = (process.env.SITE_URL || "https://astroiron.com").replace(/\/+$/, "");
-const SA_EMAIL = process.env.FIREBASE_CLIENT_EMAIL || "";
-const SA_KEY = (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n");
+// 서비스 계정: FIREBASE_CLIENT_EMAIL/PRIVATE_KEY가 없으면 FIREBASE_SERVICE_ACCOUNT(JSON 전체)에서 읽음
+const SA_JSON = (() => { try { return JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "") || {}; } catch { return {}; } })();
+const SA_EMAIL = process.env.FIREBASE_CLIENT_EMAIL || SA_JSON.client_email || "";
+const SA_KEY = (process.env.FIREBASE_PRIVATE_KEY || SA_JSON.private_key || "").replace(/\\n/g, "\n");
 const KAKAO = { id: process.env.KAKAO_REST_KEY || "", secret: process.env.KAKAO_CLIENT_SECRET || "" };
 const NAVER = { id: process.env.NAVER_CLIENT_ID || "", secret: process.env.NAVER_CLIENT_SECRET || "" };
 
