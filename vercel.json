@@ -1,5 +1,4 @@
 {
-  "crons": [{ "path": "/api/push-earnings", "schedule": "0 11 * * *" }],
   "functions": { "api/finance.js": { "includeFiles": "stock-tpl/**" } },
   "rewrites": [
     { "source": "/stocks/:t([a-z0-9-]+).html", "destination": "/api/finance?type=stock_page&t=:t&lang=ko" },
