@@ -14,7 +14,7 @@ function b64url(buf) {
   return Buffer.from(buf).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function loadServiceAccount() {
+export function loadServiceAccount() {
   let sa = null;
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (raw) {
@@ -33,7 +33,7 @@ function loadServiceAccount() {
 }
 
 // 서비스계정 → OAuth2 access_token (firebase.messaging + datastore 스코프)
-async function getAccessToken(sa) {
+export async function getAccessToken(sa) {
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: "RS256", typ: "JWT" };
   const claims = {
@@ -108,7 +108,7 @@ async function sendOne(sa, accessToken, token, msg) {
   return { ok: false, dead, status };
 }
 
-async function deleteDoc(accessToken, docName) {
+export async function deleteDoc(accessToken, docName) {
   try {
     await fetch("https://firestore.googleapis.com/v1/" + docName, {
       method: "DELETE",
@@ -118,7 +118,7 @@ async function deleteDoc(accessToken, docName) {
 }
 
 // 동시성 제한 풀
-async function pool(items, size, fn) {
+export async function pool(items, size, fn) {
   const results = []; let i = 0;
   async function worker() { while (i < items.length) { const idx = i++; results[idx] = await fn(items[idx], idx); } }
   await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));

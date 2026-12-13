@@ -1,4 +1,5 @@
 {
+  "crons": [{ "path": "/api/push-earnings", "schedule": "0 11 * * *" }],
   "functions": { "api/finance.js": { "includeFiles": "stock-tpl/**" } },
   "rewrites": [
     { "source": "/stocks/:t([a-z0-9-]+).html", "destination": "/api/finance?type=stock_page&t=:t&lang=ko" },
@@ -27,6 +28,10 @@
     { "source": "/en/daily/:d(\\d{4}-\\d{2}-\\d{2})", "destination": "/api/finance?type=daily_page&d=:d&lang=en" },
     { "source": "/sitemap-daily.xml", "destination": "/api/finance?type=daily_sitemap" },
     { "source": "/52-week-highs", "destination": "/api/finance?type=hl52_page&lang=ko" },
+    { "source": "/screener", "destination": "/api/finance?type=screener_page&lang=ko" },
+    { "source": "/en/screener", "destination": "/api/finance?type=screener_page&lang=en" },
+    { "source": "/etf", "destination": "/api/finance?type=etf_page&lang=ko" },
+    { "source": "/en/etf", "destination": "/api/finance?type=etf_page&lang=en" },
     { "source": "/earnings/:t([a-z0-9-]+)", "destination": "/api/finance?type=earn_page&t=:t&lang=ko" },
     { "source": "/en/earnings/:t([a-z0-9-]+)", "destination": "/api/finance?type=earn_page&t=:t&lang=en" },
     { "source": "/og/daily/:d([0-9a-z-]+).png", "destination": "/api/finance?type=recap_og&k=daily&d=:d" },

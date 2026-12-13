@@ -2093,7 +2093,7 @@ window.enablePush=async()=>{
     let reg;try{reg=await navigator.serviceWorker.getRegistration("/firebase-messaging-sw.js")||await navigator.serviceWorker.register("/firebase-messaging-sw.js")}catch(e){}
     const token=await _fb.messaging.getToken({vapidKey:FCM_VAPID_KEY,serviceWorkerRegistration:reg});
     if(!token){toast("Failed to issue push token");return}
-    await _fb.db.collection("users").doc(_fb.user.uid).collection("devices").doc(token).set({platform:String(navigator.userAgent).slice(0,120),createdAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    await _fb.db.collection("users").doc(_fb.user.uid).collection("devices").doc(token).set({platform:String(navigator.userAgent).slice(0,120),lang:"en",createdAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
     toast("Background notifications are on 🔔");render();
   }catch(e){toast("Push setup failed · Check the console (F12) message")}
 };

@@ -1232,4 +1232,8 @@
   <url><loc>https://astroiron.com/en/compare/qyld-vs-jepq</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/compare/jepi-vs-qyld</loc><changefreq>daily</changefreq></url>
   <url><loc>https://astroiron.com/en/compare/jepi-vs-qyld</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://astroiron.com/screener</loc><lastmod>2026-12-13</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://astroiron.com/en/screener</loc><lastmod>2026-12-13</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://astroiron.com/etf</loc><lastmod>2026-12-13</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://astroiron.com/en/etf</loc><lastmod>2026-12-13</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
 </urlset>

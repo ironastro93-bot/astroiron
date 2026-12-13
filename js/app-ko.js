@@ -2091,7 +2091,7 @@ window.enablePush=async()=>{
     let reg;try{reg=await navigator.serviceWorker.getRegistration("/firebase-messaging-sw.js")||await navigator.serviceWorker.register("/firebase-messaging-sw.js")}catch(e){}
     const token=await _fb.messaging.getToken({vapidKey:FCM_VAPID_KEY,serviceWorkerRegistration:reg});
     if(!token){toast("푸시 토큰 발급 실패");return}
-    await _fb.db.collection("users").doc(_fb.user.uid).collection("devices").doc(token).set({platform:String(navigator.userAgent).slice(0,120),createdAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    await _fb.db.collection("users").doc(_fb.user.uid).collection("devices").doc(token).set({platform:String(navigator.userAgent).slice(0,120),lang:"ko",createdAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
     toast("백그라운드 푸시가 켜졌어요 🔔");render();
   }catch(e){toast("푸시 설정 실패 · 콘솔(F12) 메시지를 확인해 주세요")}
 };
