@@ -1248,6 +1248,18 @@ async function compareIndexPage(en) {
     h1: en ? "US Stock & ETF Comparisons" : "미국 주식·ETF 종목 비교", lead: en ? "Pick a pair to compare live numbers side by side." : "비교하고 싶은 쌍을 고르면 실시간 데이터로 나란히 비교해 드립니다.",
     body, disc: en ? "Not investment advice." : "투자 권유가 아닙니다." }) };
 }
+// 종목 페이지: 같은 섹터 종목 (시가총액 큰 순) — 저장된 상세 데이터만 사용(추가 요청 없음)
+async function sectorPeersHtml(sym, en) {
+  const [m, names] = await Promise.all([fundMap(), stockNames()]), me = m[sym];
+  if (!me || me.etf || !me.sec) return "";
+  const L = en ? "/en" : "", secN = en ? me.sec : SECTOR_KO[me.sec] || me.sec;
+  const peers = Object.keys(m).filter((s) => s !== sym && names.ko[s] && m[s] && !m[s].etf && m[s].sec === me.sec && m[s].mc).sort((a, b) => m[b].mc - m[a].mc).slice(0, 8);
+  if (peers.length < 2) return "";
+  const row = (s) => { const f = m[s]; return "<tr><td><a href=\"" + L + "/stocks/" + s.toLowerCase() + ".html\">" + escH(en ? names.en[s] || s : names.ko[s]) + "</a> <span class=\"meta\">" + s + "</span></td><td>" + escH(capFmt(f.mc, en)) + "</td><td>" + (f.pe > 0 ? f.pe.toFixed(1) + (en ? "x" : "배") : "–") + "</td><td>" + (f.dy > 0 ? (f.dy * 100).toFixed(2) + "%" : "–") + "</td></tr>"; };
+  return "<div class=\"card\"><h2>" + escH(en ? "Other " + secN + " stocks" : secN + " 섹터의 다른 종목") + "</h2><table class=\"pt\" style=\"width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums\"><tr><th style=\"text-align:left\">" + (en ? "Stock" : "종목") + "</th><th>" + (en ? "Market cap" : "시가총액") + "</th><th>PER</th><th>" + (en ? "Yield" : "배당") + "</th></tr>"
+    + row(sym).replace("<tr>", "<tr style=\"font-weight:700;background:var(--soft)\">") + peers.map(row).join("") + "</table><p style=\"margin:10px 0 0\"><a href=\"" + L + "/screener?t=stock&amp;sec=" + encodeURIComponent(secN) + "\" style=\"font-weight:700\">" + escH(en ? "See all " + secN + " stocks in the screener →" : secN + " 섹터 전체를 종목 찾기에서 보기 →") + "</a></p>"
+    + "<style>.pt th,.pt td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.pt td:first-child{text-align:left}.pt th{font-size:12.5px;color:var(--sub)}</style></div>";
+}
 function compareLinksHtml(t, en) {
   const list = CMP_ALL.filter((s) => s.split("-vs-").includes(t)); if (!list.length) return "";
   return `<div class="card"><h2>${en ? "Compare" : "비교해 보기"}</h2><p style="margin:0;line-height:2">` + list.map((s) => { const [x, y] = s.split("-vs-"); return `<a href="${en ? "/en" : ""}/compare/${s}" style="margin-right:14px;font-weight:700">${x.toUpperCase()} vs ${y.toUpperCase()}</a>`; }).join("") + `</p></div>`;
@@ -1766,6 +1778,7 @@ document.querySelectorAll(".st th[data-k]").forEach(function(th){th.addEventList
 document.querySelectorAll(".flt [data-f]").forEach(function(el){el.addEventListener("input",function(){set(el.dataset.f,el.value);draw()})});
 function set(k,v){var spec=(D.filters||{})[k];if(spec&&v!==""){var p=v.split(":"),op=p[0],n=parseFloat(p[1]);F[k]=op===">="?function(x){return x!=null&&x>=n}:op==="<="?function(x){return x!=null&&x>0&&x<=n}:op===">"?function(x){return x!=null&&x>n}:op==="<"?function(x){return x!=null&&x<n}:p[0]}else F[k]=v}
 document.querySelectorAll(".pre button").forEach(function(b){b.addEventListener("click",function(){var on=!b.classList.contains("on");document.querySelectorAll(".pre button").forEach(function(x){x.classList.remove("on")});document.querySelectorAll(".flt [data-f]").forEach(function(el){el.value="";F[el.dataset.f]=""});if(on){b.classList.add("on");var p=JSON.parse(b.dataset.p);for(var k in p){var el=document.querySelector('.flt [data-f="'+k+'"]');if(el)el.value=p[k];set(k,p[k])}if(b.dataset.sort){sk=b.dataset.sort;sd=b.dataset.asc?1:-1}}draw()})});
+try{new URLSearchParams(location.search).forEach(function(v,k){var el=document.querySelector('.flt [data-f="'+k+'"]');if(el){el.value=v;if(el.value===v)set(k,v)}})}catch(e){}
 draw();
 })();</script>`;
 function tblHtml(cols, rows, en, sortKey) { // 서버에서 미리 그린 표 (검색 로봇·JS 꺼진 환경용) + 데이터
@@ -2282,7 +2295,8 @@ async function stockPage(t, en) {
   let html = tpl.replace(/<title>([^<]*)<\/title>/, (m0, t0) => (t0.replace(/&amp;/g, "&").length > 70 ? `<title>${t0.replace(/ \| ASTRO IRON$/, "")}</title>` : m0)).replace("</head>", STOCK_CSS + "</head>")
     .replace(/content="https:\/\/astroiron\.com\/og-v2(-en)?\.png"/, `content="https://astroiron.com/og/stock/${t}${en ? "-en" : ""}.png"`);
   const i = html.indexOf('<div class="card"><h2>');
-  if (block && i > 0) html = html.slice(0, i) + block + up.html + compareLinksHtml(t, en) + "\n" + html.slice(i);
+  const peersH = block ? await sectorPeersHtml(sym, en).catch(() => "") : "";
+  if (block && i > 0) html = html.slice(0, i) + block + up.html + compareLinksHtml(t, en) + peersH + "\n" + html.slice(i);
   if (up.faq.length) { // 데이터로 채운 FAQ를 기존 FAQ 앞에 (화면 + 구조화 데이터)
     const fq = up.faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
     html = html.replace(/(<div class="card"><h2>(?:자주 묻는 질문|FAQ)<\/h2>)/, (m0) => m0 + fq);
