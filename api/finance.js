@@ -1225,7 +1225,7 @@ async function comparePage(slug, en) {
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Stock comparisons" : "종목 비교", item: `${base}${en ? "/en/" : "/"}compare` }, { "@type": "ListItem", position: 3, name: `${nmP} vs ${nmQ}`, item: url }] },
   ];
   const complete = P.price != null && Q.price != null;
-  return { ttl: complete ? 3600 : 300, html: relShell({ en, k, title, desc, url, ld,
+  return { ttl: complete ? 3600 : 300, html: relShell({ en, k, title, desc, url, ld, ogImage: "https://astroiron.com/og/compare/" + slug + (en ? "-en" : "") + ".png",
     kw: en ? `${A} vs ${B},${nmP} vs ${nmQ},${A} or ${B},${A} ${B} comparison` : `${nmP} vs ${nmQ},${nmP} ${nmQ} 비교,${A} ${B} 비교,${A} vs ${B},${nmP} ${nmQ} 뭐 살까`,
     ogTitle: `${nmP} vs ${nmQ}`, name: en ? "Comparison" : "종목 비교",
     h1: en ? `${nmP} vs ${nmQ}: Stock Comparison` : `${nmP} vs ${nmQ} 비교`,
@@ -1825,7 +1825,7 @@ async function screenerPage(en) {
   const desc = en ? "Free US stock screener for " + rows.length + " stocks and ETFs: filter by sector, market cap, P/E, dividend yield and distance from the 52-week high, then sort." : "미국 주식·ETF " + rows.length + "개를 섹터·시가총액·PER·배당수익률·52주 고점 대비로 걸러 보는 무료 종목 찾기(스크리너)입니다. 배당주·저PER·신고가 근접 조건을 바로 쓸 수 있습니다.";
   const ld = [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Stock screener" : "종목 찾기", item: url }] }];
-  const html = relShell({ en, k, title, desc, url, ld, kw: en ? "stock screener,free stock screener,dividend stock screener,low pe stocks,us stock screener" : "주식 스크리너,미국 주식 스크리너,종목 찾기,배당주 찾기,저PER 종목,미국 배당주",
+  const html = relShell({ en, k, title, desc, url, ld, ogImage: base + "/img/og/screener" + (en ? "-en" : "") + ".png", kw: en ? "stock screener,free stock screener,dividend stock screener,low pe stocks,us stock screener" : "주식 스크리너,미국 주식 스크리너,종목 찾기,배당주 찾기,저PER 종목,미국 배당주",
     ogTitle: title.replace(" | ASTRO IRON", ""), name: en ? "Stock screener" : "종목 찾기", h1: en ? "US Stock Screener" : "미국 주식 종목 찾기",
     lead: en ? "Filter " + rows.length + " US stocks and ETFs by sector, size, valuation, dividend yield and momentum." : "미국 주식·ETF " + rows.length + "개를 섹터·규모·PER·배당·주가 위치로 걸러 보세요.",
     body: pageUpDn(body, en), disc: en ? "Not investment advice. Data may be delayed or incomplete." : "투자 권유가 아닙니다. 데이터는 지연되거나 빠질 수 있습니다." });
@@ -1862,7 +1862,7 @@ async function etfPage(en) {
   const desc = en ? "Compare " + rows.length + " popular US ETFs such as SPY, VOO, QQQ and SCHD by expense ratio, assets, distribution yield, 1-year and 3-year returns." : "SPY·VOO·QQQ·SCHD 등 인기 미국 ETF " + rows.length + "개를 총보수·운용자산·분배율·1년 수익률·3년 연평균 수익률로 비교합니다. 보수 낮은 순·고배당 순 정렬도 됩니다.";
   const ld = [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "ETF comparison" : "ETF 비교", item: url }] }];
-  const html = relShell({ en, k, title, desc, url, ld, kw: en ? "etf comparison,compare etfs,etf expense ratio,best dividend etf,spy vs voo" : "ETF 비교,미국 ETF 비교,ETF 총보수,고배당 ETF,미국 ETF 추천 순위,SCHD JEPI 비교",
+  const html = relShell({ en, k, title, desc, url, ld, ogImage: base + "/img/og/etf" + (en ? "-en" : "") + ".png", kw: en ? "etf comparison,compare etfs,etf expense ratio,best dividend etf,spy vs voo" : "ETF 비교,미국 ETF 비교,ETF 총보수,고배당 ETF,미국 ETF 추천 순위,SCHD JEPI 비교",
     ogTitle: title.replace(" | ASTRO IRON", ""), name: en ? "ETF comparison" : "ETF 비교", h1: en ? "Compare US ETFs" : "미국 ETF 비교",
     lead: en ? "Fees, size, income and returns for " + rows.length + " popular US-listed ETFs, side by side." : "인기 미국 ETF " + rows.length + "개의 총보수·규모·분배율·수익률을 한 표에서 비교하세요.",
     body: pageUpDn(body, en), disc: en ? "Not investment advice. Fund data may be delayed; check the issuer's documents before investing." : "투자 권유가 아닙니다. 펀드 데이터는 지연될 수 있으니 투자 전 운용사 자료를 확인하세요." });
@@ -1988,6 +1988,30 @@ async function stockOgPng(t, en) {
       vals.length >= 5 ? h("span", { style: { fontSize: 26, color: "#9fb0d0", marginLeft: 24 } }, "3M " + ((vals[vals.length - 1] - vals[0]) / vals[0] * 100 >= 0 ? "+" : "") + ((vals[vals.length - 1] - vals[0]) / vals[0] * 100).toFixed(1) + "%") : h("span", {}, "")),
     chart);
   const img = new ImageResponse(el, { width: 1200, height: 630, ...(kf ? { fonts: [{ name: "sans serif", data: latin, weight: 700, style: "normal" }, { name: "NotoKR", data: kf, weight: 400, style: "normal" }] } : {}) });
+  return Buffer.from(await img.arrayBuffer());
+}
+// 종목 비교 공유 이미지 (1200×630): 두 티커, 3개월 수익률, 수익률 선 두 개
+async function compareOgPng(slug, en) {
+  if (!CMP_ALL.includes(slug)) return null;
+  const [a, b] = slug.split("-vs-").map((x) => x.toUpperCase());
+  const [ha, hb, { ImageResponse }] = await Promise.all([stockHist(a).catch(() => []), stockHist(b).catch(() => []), import("@vercel/og")]);
+  if (ha.length < 5 || hb.length < 5) return null;
+  const days = ha.map((x) => x[0]).filter((d) => hb.some((y) => y[0] === d)); if (days.length < 5) return null;
+  const ma = new Map(ha), mb = new Map(hb), va = days.map((d) => (ma.get(d) / ma.get(days[0]) - 1) * 100), vb = days.map((d) => (mb.get(d) / mb.get(days[0]) - 1) * 100);
+  const mn = Math.min(0, ...va, ...vb), mx = Math.max(0, ...va, ...vb), rg = mx - mn || 1, W = 1072, H = 250;
+  const P = (vs) => vs.map((v, i) => (i ? "L" : "M") + ((i / (vs.length - 1)) * W).toFixed(1) + " " + (8 + (1 - (v - mn) / rg) * (H - 16)).toFixed(1)).join(" ");
+  const y0 = (8 + (1 - (0 - mn) / rg) * (H - 16)).toFixed(1);
+  const h = (type, props, ...children) => ({ type, props: { ...props, children: children.length <= 1 ? children[0] : children } });
+  const sg = (v) => (v >= 0 ? "+" : "") + v.toFixed(1) + "%";
+  const tk = (sym, v, col) => h("div", { style: { display: "flex", alignItems: "center" } }, h("div", { style: { width: 22, height: 22, borderRadius: 6, background: col, marginRight: 14 } }, ""), h("span", { style: { fontSize: 72, fontWeight: 800 } }, sym), h("span", { style: { fontSize: 40, marginLeft: 18, color: v >= 0 ? (en ? "#22c55e" : "#f05252") : (en ? "#ef4444" : "#4f86f7"), fontWeight: 800 } }, sg(v)));
+  const el = h("div", { style: { width: 1200, height: 630, display: "flex", flexDirection: "column", padding: "48px 64px", background: "linear-gradient(135deg,#0b1020 0%,#111a33 100%)", color: "#fff" } },
+    h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 26, color: "#9fb0d0" } }, h("span", {}, "ASTRO IRON · " + (en ? "Compare" : "COMPARE")), h("span", {}, "astroiron.com")),
+    h("div", { style: { display: "flex", alignItems: "center", marginTop: 26 } }, tk(a, va[va.length - 1], "#2F6BFF"), h("span", { style: { fontSize: 40, color: "#9fb0d0", margin: "0 34px" } }, "vs"), tk(b, vb[vb.length - 1], "#F59E0B")),
+    h("div", { style: { fontSize: 26, color: "#9fb0d0", marginTop: 6 } }, "3M return"),
+    h("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, style: { marginTop: 18 } },
+      h("line", { x1: 0, x2: W, y1: y0, y2: y0, stroke: "#3a4566", strokeWidth: 2, strokeDasharray: "6 6" }),
+      h("path", { d: P(va), fill: "none", stroke: "#2F6BFF", strokeWidth: 6 }), h("path", { d: P(vb), fill: "none", stroke: "#F59E0B", strokeWidth: 6 })));
+  const img = new ImageResponse(el, { width: 1200, height: 630 });
   return Buffer.from(await img.arrayBuffer());
 }
 // 마감·주간 정리 공유 이미지 (1200×630): 날짜, 3대 지수 등락, 가장 강한·약한 섹터
@@ -2437,6 +2461,15 @@ export default async function handler(req, res) {
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=86400`);
         return res.status(200).send(out.html);
+      }
+      case "compare_og": {
+        const raw = String(req.query.s || "").toLowerCase(), en = raw.endsWith("-en"), s = en ? raw.slice(0, -3) : raw;
+        let png = null;
+        try { png = await compareOgPng(s, en); } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
+        if (!png) { res.setHeader("Cache-Control", "public, s-maxage=300"); return res.redirect(302, en ? "/og-v2-en.png" : "/og-v2.png"); }
+        res.setHeader("Content-Type", "image/png");
+        res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400");
+        return res.status(200).send(png);
       }
       case "recap_og": {
         const kind = req.query.k === "weekly" ? "weekly" : "daily", raw = String(req.query.d || ""), en = raw.endsWith("-en"), key = en ? raw.slice(0, -3) : raw;
