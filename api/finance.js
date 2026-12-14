@@ -1248,6 +1248,32 @@ async function compareIndexPage(en) {
     h1: en ? "US Stock & ETF Comparisons" : "미국 주식·ETF 종목 비교", lead: en ? "Pick a pair to compare live numbers side by side." : "비교하고 싶은 쌍을 고르면 실시간 데이터로 나란히 비교해 드립니다.",
     body, disc: en ? "Not investment advice." : "투자 권유가 아닙니다." }) };
 }
+// ETF 종목 페이지: 총보수·운용자산·분배율·수익률·상위 보유 종목 + 데이터로 채운 FAQ
+async function etfInfoBlock(sym, en) {
+  const [f, names] = await Promise.all([fundOne(sym).catch(() => null), stockNames()]);
+  if (!f || !f.etf) return { html: "", faq: [] };
+  const L = en ? "/en" : "", pc = (v, dg = 2) => (v == null ? null : (v * 100).toFixed(dg) + "%");
+  const rows = [
+    [en ? "Issuer" : "운용사", f.fam], [en ? "Category" : "유형", f.cat], [en ? "Expense ratio" : "총보수(연)", pc(f.er)], [en ? "Fund assets" : "운용자산", f.ta ? capFmt(f.ta, en) : null],
+    [en ? "Distribution yield (12M)" : "분배율(최근 12개월)", f.dy != null && f.dy > 0 ? pc(f.dy) : null], [en ? "3-year avg. return" : "3년 연평균 수익률", f.y3 != null ? pctF(f.y3 * 100, true) : null], [en ? "5-year avg. return" : "5년 연평균 수익률", f.y5 != null ? pctF(f.y5 * 100, true) : null],
+  ].filter(([, v]) => v);
+  const hold = (f.hold || []).filter((h) => h[1] || h[0]);
+  const link = (h) => (h[0] && names.ko[h[0].toUpperCase()] ? '<a href="' + L + "/stocks/" + h[0].toLowerCase() + '.html">' + escH(en ? names.en[h[0].toUpperCase()] || h[1] : names.ko[h[0].toUpperCase()]) + "</a>" : escH(h[1] || h[0]));
+  let html = '<div class="card"><h2>' + (en ? "ETF facts" : "ETF 기본 정보") + "</h2>";
+  if (rows.length) html += '<table class="pt" style="width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums">' + rows.map(([k, v]) => '<tr><td style="color:var(--sub)">' + escH(k) + "</td><td>" + escH(String(v)) + "</td></tr>").join("") + "</table>";
+  if (hold.length) {
+    const sum = hold.reduce((s, h) => s + (h[2] || 0), 0);
+    html += '<h3 style="font-size:15px;margin:16px 0 6px">' + (en ? "Top " + hold.length + " holdings" : "상위 보유 종목 " + hold.length + "개") + (sum > 0 ? ' <span class="meta">(' + (en ? "together " : "합계 ") + (sum * 100).toFixed(1) + "%)</span>" : "") + "</h3>"
+      + '<ol style="margin:0;padding-left:20px;font-size:14px">' + hold.map((h) => '<li style="padding:4px 0;border-bottom:1px solid var(--line)">' + link(h) + (h[0] ? ' <span class="meta">' + escH(h[0]) + "</span>" : "") + '<b style="float:right;font-variant-numeric:tabular-nums">' + (h[2] != null ? (h[2] * 100).toFixed(2) + "%" : "–") + "</b></li>").join("") + "</ol>";
+  }
+  html += '<p style="margin:12px 0 0"><a href="' + L + '/etf" style="font-weight:700">' + (en ? "Compare with other ETFs →" : "다른 ETF와 총보수·분배율 비교하기 →") + '</a></p><p class="meta" style="margin:6px 0 0">' + (en ? "Fund data: Yahoo Finance, refreshed every few days." : "펀드 데이터: Yahoo Finance, 며칠마다 갱신.") + "</p>"
+    + "<style>.pt td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.pt td:first-child{text-align:left}</style></div>";
+  const faq = [];
+  if (f.er != null) faq.push(en ? ["What is " + sym + "'s expense ratio?", sym + " charges " + pc(f.er) + " a year" + (f.fam ? " (" + f.fam + ")" : "") + ", or about $" + (f.er * 10000).toFixed(f.er * 10000 < 10 ? 1 : 0) + " per $10,000 invested."] : [sym + " 총보수는 얼마인가요?", sym + "의 총보수는 연 " + pc(f.er) + "입니다" + (f.fam ? "(운용사 " + f.fam + ")" : "") + ". 1,000만 원을 1년 맡기면 약 " + Math.round(f.er * 1e7).toLocaleString("ko-KR") + "원입니다."]);
+  if (hold.length >= 3) faq.push(en ? ["What are " + sym + "'s top holdings?", hold.slice(0, 5).map((h) => (h[1] || h[0]) + (h[2] != null ? " " + (h[2] * 100).toFixed(1) + "%" : "")).join(", ") + "."] : [sym + " 상위 보유 종목은 무엇인가요?", hold.slice(0, 5).map((h) => (h[0] && names.ko[h[0].toUpperCase()] ? names.ko[h[0].toUpperCase()] : h[1] || h[0]) + (h[2] != null ? " " + (h[2] * 100).toFixed(1) + "%" : "")).join(", ") + " 순입니다."]);
+  if (f.dy != null && f.dy > 0) faq.push(en ? ["What is " + sym + "'s yield?", "Its distribution yield over the past 12 months is about " + pc(f.dy) + "."] : [sym + " 분배율(배당수익률)은?", "최근 12개월 분배율은 약 " + pc(f.dy) + "입니다."]);
+  return { html, faq };
+}
 // 종목 페이지: 같은 섹터 종목 (시가총액 큰 순) — 저장된 상세 데이터만 사용(추가 요청 없음)
 async function sectorPeersHtml(sym, en) {
   const [m, names] = await Promise.all([fundMap(), stockNames()]), me = m[sym];
@@ -1799,10 +1825,10 @@ async function screenerPage(en) {
   const rows = d.rows.map((x) => { const f = fm[x.sym] || {}, etf = f.etf || /ETF|Trust|Fund/.test(names.en[x.sym] || "") || x.lev;
     const sec = etf ? (en ? "ETF" : "ETF") : f.sec ? (en ? f.sec : SECTOR_KO[f.sec] || f.sec) : "–";
     return { s: x.sym, n: en ? x.en : x.ko, u: L + "/stocks/" + x.sym.toLowerCase() + ".html", t: etf ? "etf" : "stock", sec, p: x.price, cp: x.cp != null ? +x.cp.toFixed(2) : null,
-      mc: etf ? (f.ta || null) : f.mc || null, pe: f.pe > 0 ? +f.pe.toFixed(1) : null, dy: f.dy != null ? +(f.dy * 100).toFixed(2) : null, off: x.offHi != null ? +x.offHi.toFixed(1) : null }; });
+      mc: etf ? (f.ta || null) : f.mc || null, pe: f.pe > 0 ? +f.pe.toFixed(1) : null, dy: f.dy != null ? +(f.dy * 100).toFixed(2) : null, r1: x.r1y != null ? +x.r1y.toFixed(1) : null, off: x.offHi != null ? +x.offHi.toFixed(1) : null }; });
   const secs = [...new Set(rows.filter((r) => r.t === "stock" && r.sec !== "–").map((r) => r.sec))].sort();
   const cols = [{ k: "n", h: en ? "Stock" : "종목" }, { k: "sec", h: en ? "Sector" : "섹터", asc: 1 }, { k: "p", h: en ? "Price" : "현재가", f: "usd" }, { k: "cp", h: en ? "Day" : "전일 대비", f: "chg", d: 2 },
-    { k: "mc", h: en ? "Market cap*" : "시가총액*", f: "cap" }, { k: "pe", h: "PER", f: "x", asc: 1 }, { k: "dy", h: en ? "Div. yield" : "배당수익률", f: "pct" }, { k: "off", h: en ? "vs 52w high" : "52주 고점 대비", f: "chg" }];
+    { k: "mc", h: en ? "Market cap*" : "시가총액*", f: "cap" }, { k: "pe", h: "PER", f: "x", asc: 1 }, { k: "dy", h: en ? "Div. yield" : "배당수익률", f: "pct" }, { k: "r1", h: en ? "1Y return" : "1년 수익률", f: "chg" }, { k: "off", h: en ? "vs 52w high" : "52주 고점 대비", f: "chg" }];
   const opt = (k, list) => '<select data-f="' + k + '" aria-label="' + k + '">' + list.map(([v, t]) => '<option value="' + escH(v) + '">' + escH(t) + "</option>").join("") + "</select>";
   const flt = '<div class="flt"><input data-f="q" type="search" placeholder="' + (en ? "Filter by name or ticker" : "이름·티커로 거르기") + '">'
     + opt("t", [["", en ? "Stocks & ETFs" : "주식·ETF 전체"], ["stock", en ? "Stocks only" : "주식만"], ["etf", en ? "ETFs only" : "ETF만"]])
@@ -2320,7 +2346,9 @@ async function stockPage(t, en) {
     .replace(/content="https:\/\/astroiron\.com\/og-v2(-en)?\.png"/, `content="https://astroiron.com/og/stock/${t}${en ? "-en" : ""}.png"`);
   const i = html.indexOf('<div class="card"><h2>');
   const peersH = block ? await sectorPeersHtml(sym, en).catch(() => "") : "";
-  if (block && i > 0) html = html.slice(0, i) + block + up.html + compareLinksHtml(t, en) + peersH + "\n" + html.slice(i);
+  const etfB = block ? await etfInfoBlock(sym, en).catch(() => ({ html: "", faq: [] })) : { html: "", faq: [] };
+  if (etfB.faq.length) up.faq = [...etfB.faq, ...(up.faq || [])];
+  if (block && i > 0) html = html.slice(0, i) + block + etfB.html + up.html + compareLinksHtml(t, en) + peersH + "\n" + html.slice(i);
   if (up.faq.length) { // 데이터로 채운 FAQ를 기존 FAQ 앞에 (화면 + 구조화 데이터)
     const fq = up.faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
     html = html.replace(/(<div class="card"><h2>(?:자주 묻는 질문|FAQ)<\/h2>)/, (m0) => m0 + fq);
