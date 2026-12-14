@@ -1680,7 +1680,7 @@ function _boardList(){
 function subBoard(){
   if(!boardShared()||window._boardSub)return;
   try{window._boardSub=_fb.db.collection("board").orderBy("ts","desc").limit(200).onSnapshot(function(snap){
-    var arr=snap.docs.map(function(d){var x=d.data();return {id:d.id,uid:x.uid,name:x.name,text:x.text,reports:(x.reports||0),t:(x.ts&&x.ts.toDate)?x.ts.toDate().getTime():Date.now()}});
+    var arr=snap.docs.map(function(d){var x=d.data();return {id:d.id,uid:x.uid,name:x.name,text:x.text,reports:(x.reports||0),bot:!!x.bot,t:(x.ts&&x.ts.toDate)?x.ts.toDate().getTime():Date.now()}});
     arr.reverse();window._boardPosts=arr;
     if(state.view==="board")paintBoardMsgs(false);
   },function(err){window._boardErr=String(err&&err.code||err);try{var box=document.getElementById("chatmsgs");if(box&&state.view==="board")box.innerHTML='<div style="margin:auto;color:var(--down);font-size:12.5px;padding:20px;text-align:center;line-height:1.7">\u26A0 \uC2E4\uC2DC\uAC04 \uC5F0\uACB0 \uC624\uB958: <b>'+esc(window._boardErr)+'</b><br>\u2460 Firestore \uBCF4\uC548\uADDC\uCE59 \uAC8C\uC2DC \uC5EC\uBD80 \u2461 App Check \uC2DC\uD589(Enforce) \uC5EC\uBD80\uB97C \uD655\uC778\uD574 \uC8FC\uC138\uC694.</div>'}catch(e){}});}catch(e){}
@@ -1692,6 +1692,7 @@ function paintBoardMsgs(stick){
   const list=_boardList().filter(x=>!hidden.includes(x.id) && (x.reports||0)<3 && !moderate(x.text).block && !_badNick(x.name) && !_modBlocked(x.id));
   const shared=boardShared();
   const mineUid=shared?boardCid():"local";
+  const authUid=(shared&&_fb.user)?_fb.user.uid:null; // 로그인 회원 uid(새 글의 작성자 확인)
   const nearBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<180;
   if(!list.length){box.innerHTML='<div class="chatEmpty"><div class="em">💬</div><div>첫 메시지를 남겨보세요</div></div>';return}
   const pad=n=>("0"+n).slice(-2);
@@ -1701,16 +1702,16 @@ function paintBoardMsgs(stick){
     var day=d.getFullYear()+". "+(d.getMonth()+1)+". "+d.getDate()+".";
     var time=pad(d.getHours())+":"+pad(d.getMinutes());
     if(day!==lastDay){html+='<div class="chatDay"><span>'+day+'</span></div>';lastDay=day;lastUid=null;}
-    var me=x.uid===mineUid;
+    var isBot=x.bot||x.uid==="__ironbot__";
+    var me=!isBot&&(x.uid===mineUid||(!!authUid&&x.uid===authUid));
     var cont=(x.uid===lastUid)&&((t-lastT)<300000);
     var nx=list[i+1], nt=nx?(nx.t||nx.id):0, nd=nx?new Date(nt):null;
     var lastOfGroup=!nx||nx.uid!==x.uid||(nt-t)>=300000||(nd&&nd.getDate()!==d.getDate());
     var timeHtml=lastOfGroup?('<div class="ctime">'+time+'</div>'):'';
     if(me){
-      var actM=shared?'':'<button class="cact" onclick="delBoard(\''+x.id+'\')">삭제</button>';
+      var actM=(!shared||(authUid&&x.uid===authUid))?'<button class="cact" onclick="delBoard(\''+x.id+'\')">삭제</button>':'';
       html+='<div class="crow me"><div class="cbrow"><div class="cbub me">'+esc(x.text)+'</div>'+timeHtml+actM+'</div></div>';
     }else{
-      var isBot=x.bot||x.uid==="__ironbot__";
       var act=isBot?'':(shared?'<button class="cact" onclick="reportBoard(\''+x.id+'\')">신고</button>':'<button class="cact" onclick="delBoard(\''+x.id+'\')">삭제</button>');
       var av=cont?'<div class="cav" style="visibility:hidden"></div>':'<div class="cav" style="background:'+(isBot?'linear-gradient(135deg,#2F6BFF,#7C4CE0)':_avatarColor(x.name))+'">'+(isBot?'🤖':esc((x.name||"?").slice(0,1)))+'</div>';
       html+='<div class="crow">'+av+'<div class="ccol">'+(cont?'':'<div class="cnm">'+(isBot?'아이언봇 <span style="font-size:9px;font-weight:800;color:var(--steel);border:1px solid var(--steel);border-radius:4px;padding:0 3px">AI</span>':esc(x.name||"익명"))+'</div>')+'<div class="cbrow"><div class="cbub'+(isBot?' bot':'')+'">'+esc(x.text)+'</div>'+timeHtml+act+'</div></div></div>';
@@ -1733,7 +1734,10 @@ function renderBoard(){
   const nick=boardNick();
   const badge=shared?'<span class="live"><span class="live-dot"></span>실시간</span>':'<span style="font-size:11px;color:var(--faint)">이 기기</span>';
   const nickChip=nick?'<div style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub)"><b style="color:var(--ink)">'+esc(nick)+'</b><button onclick="changeNick()" style="background:none;border:none;color:var(--steel);font-size:11.5px;cursor:pointer;font-weight:700">변경</button></div>':'';
-  const composer = nick
+  const needLogin=shared&&!_fb.user; // 공용 토론방 글쓰기는 로그인 회원만
+  const composer = needLogin
+    ? '<div class="chatbar"><span style="flex:1;min-width:0;font-size:13px;color:var(--sub)">글쓰기는 로그인한 회원만 할 수 있어요</span><button class="btn-sm" onclick="fbLogin()">Google 로그인</button></div>'
+    : nick
     ? '<div class="chatbar"><input id="boardIn" maxlength="300" placeholder="메시지 입력… (질문에 &#39;아이언봇&#39; 넣으면 AI 답변)" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')addBoard()"/><button class="btn-sm" onclick="addBoard()">전송</button></div>'
     : '<div class="chatbar"><input id="nickSet" maxlength="16" placeholder="닉네임을 정해주세요 (2~16자)" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')setNick()"/><button class="btn-sm" onclick="setNick()">시작</button></div>';
   app.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:2px"><h1 style="margin:0;font-size:20px">토론방</h1>'+badge+nickChip+'</div>'+'<p class="lede" style="margin:0 0 12px">미국 주식 투자자들의 실시간 라운지 🚀</p>'
@@ -1745,6 +1749,7 @@ window.setNick=async()=>{const el=document.getElementById("nickSet");const v=(el
 window.changeNick=async()=>{const cur=boardNick();const v=(window.prompt("새 닉네임 (2~16자)",cur)||"").trim();if(!v)return;const r=window.validateNick(v);if(!r.ok){toast(r.msg);return}const a=await aiModerate([{n:r.nick,t:""}],6000);if(a&&a[0]&&a[0].b){toast("닉네임에 사용할 수 없는 표현이 있어요");return}localStorage.setItem("boardNick",r.nick);toast("닉네임 변경: "+r.nick);render()};
 window.addBoard=async()=>{
   const el=document.getElementById("boardIn");const v=(el&&el.value||"").trim();if(!v)return;
+  if(boardShared()&&!_fb.user){toast("글쓰기는 로그인 후 할 수 있어요");return}
   const _m=moderate(v);if(_m.block){toast(_m.msg);return}
   const nick=boardNick();if(!nick){toast("먼저 닉네임을 정해주세요");return}
   if(window._boardSending)return;window._boardSending=true;let _a=null;
@@ -1752,7 +1757,7 @@ window.addBoard=async()=>{
   if(_a&&_a[0]&&_a[0].b){toast(_MOD_MSG[_a[0].c]||"부적절한 표현이 포함돼 등록할 수 없어요");return}
   if(boardShared()){
     if(el){el.value="";el.focus()}
-    try{await _fb.db.collection("board").add({uid:boardCid(),name:nick,text:v,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){toast("전송 실패 · 보안규칙 확인")}
+    try{await _fb.db.collection("board").add({uid:_fb.user.uid,name:nick,text:v,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){toast("전송 실패 · 잠시 후 다시 시도해 주세요")}
   }else{
     const at=new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
     const list=getList("board");list.push({id:Date.now(),name:nick,text:v,at});setList("board",list);if(el){el.value="";el.focus()}paintBoardMsgs(true);
@@ -1765,7 +1770,7 @@ async function ironbotReply(q){
     const r=await aiApi("board_qa",null,q);
     const ans=(r&&!r.aiUnavailable&&r.answer)?String(r.answer).slice(0,900):"지금은 답변을 만들지 못했어요. 잠시 후 다시 '아이언봇'을 붙여 질문해 주세요.";
     if(boardShared()){
-      try{await _fb.db.collection("board").add({uid:"__ironbot__",name:"아이언봇",text:ans,bot:true,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}
+      try{if(_fb.user)await _fb.db.collection("board").add({uid:_fb.user.uid,name:"아이언봇",text:ans,bot:true,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}
     }else{
       const at=new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
       const list=getList("board");list.push({id:Date.now(),name:"아이언봇",text:ans,bot:true,at});setList("board",list);paintBoardMsgs(true);
@@ -1775,17 +1780,17 @@ async function ironbotReply(q){
 }
 window.ironbotReply=ironbotReply;
 window.delBoard=async(id)=>{
-  if(boardShared()){try{await _fb.db.collection("board").doc(String(id)).delete()}catch(e){toast("삭제 실패")}}
+  if(boardShared()){if(!confirm("이 메시지를 삭제할까요?"))return;try{await _fb.db.collection("board").doc(String(id)).delete();toast("삭제했어요")}catch(e){toast("삭제 실패")}}
   else{setList("board",getList("board").filter(x=>String(x.id)!==String(id)));paintBoardMsgs(false)}
 };
 window.hideBoard=(id)=>{const h=getList("boardHidden");if(!h.includes(id))setListLocal("boardHidden",[...h,id]);toast("내 화면에서 숨겼어요");paintBoardMsgs(false)};
 window.reportBoard=async(id)=>{
   const h=getList("boardHidden");if(!h.includes(id))setListLocal("boardHidden",[...h,id]);
-  toast("신고 접수 · 이 메시지를 숨겼어요");paintBoardMsgs(false);
-  if(!boardShared())return;
+  toast(boardShared()&&!_fb.user?"내 화면에서 숨겼어요 · 신고 접수는 로그인 후 가능해요":"신고 접수 · 이 메시지를 숨겼어요");paintBoardMsgs(false);
+  if(!boardShared()||!_fb.user)return;
   const rep=getList("boardReported");if(rep.includes(id))return; // 이 기기 중복 신고 방지
   setListLocal("boardReported",[...rep,id]);
-  try{var ref=_fb.db.collection("board").doc(String(id));var snap=await ref.get();var cur=(snap.exists&&snap.data().reports)||0;await ref.update({reports:cur+1})}catch(e){}
+  try{await _fb.db.collection("board").doc(String(id)).update({reports:firebase.firestore.FieldValue.increment(1),reporters:firebase.firestore.FieldValue.arrayUnion(_fb.user.uid)})}catch(e){}
 };
 // ═══ 뷰: 캘린더 (월 그리드 · 경제일정 + 개인일정) ═══
 function calUpcoming(){
@@ -2057,7 +2062,7 @@ async function initFirebase(){
     try{
       _fb.auth=firebase.auth();
       try{await _fb.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){}
-      _fb.auth.onAuthStateChanged(function(u){_fb.user=u||null;if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
+      _fb.auth.onAuthStateChanged(function(u){var _pu=_fb.user?_fb.user.uid:null;_fb.user=u||null;if((u?u.uid:null)!==_pu){try{if(state.view==="board")renderBoard()}catch(e){}}if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
     }catch(e){}
     try{await _fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
     try{if(state.view==="board")render()}catch(e){}

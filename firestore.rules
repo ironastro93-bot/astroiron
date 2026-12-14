@@ -1,7 +1,8 @@
 rules_version = '2';
 // ASTRO IRON — Firestore 보안 규칙
 // 적용: Firebase 콘솔(astroiron-46437) → Firestore Database → 규칙(Rules) 탭에 붙여넣고 '게시(Publish)'.
-// 목적: 개인 데이터(관심종목·포트폴리오·알림·기기)는 본인만, 토론방은 공개, 초대 카운트는 제한적 허용.
+// 목적: 개인 데이터(관심종목·포트폴리오·알림·기기)는 본인만, 토론방은 누구나 읽기·로그인 회원만 쓰기·본인 글만 삭제, 초대 카운트는 1씩 증가만.
+// 순서: 앱(js/app-ko.js·app-en.js) 토론방 로그인 버전이 배포된 뒤에 게시할 것 (옛 앱은 로그인 없이 글을 써서 새 규칙에서 막힘).
 // 주의: 실시간 금융 데이터·Premium 권한은 Firestore가 아니라 서버(api/* + Upstash)에서 관리되므로 여기 규칙과 무관.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -15,24 +16,41 @@ service cloud.firestore {
       }
     }
 
-    // ── 초대 카운트: 민감정보 아님. 읽기 허용, 쓰기는 정해진 필드만 ──
+    // ── 초대 카운트: 민감정보 아님. 읽기 허용, 쓰기는 1씩 증가만 (임의 숫자로 바꾸기 차단) ──
     match /invites/{id} {
       allow read: if true;
-      allow write: if request.resource.data.keys().hasOnly(['count', 'updatedAt']);
+      allow create: if request.resource.data.keys().hasOnly(['count', 'updatedAt'])
+                    && request.resource.data.count == 1
+                    && request.resource.data.updatedAt == request.time;
+      allow update: if request.resource.data.keys().hasOnly(['count', 'updatedAt'])
+                    && request.resource.data.count == resource.data.get('count', 0) + 1
+                    && request.resource.data.updatedAt == request.time;
     }
 
-    // ── 토론방(board): 공개 읽기. 작성은 형식/길이 제한으로 스팸 완화 ──
+    // ── 토론방(board): 누구나 읽기. 글쓰기·신고는 로그인 회원만, 삭제는 본인 글만 ──
     match /board/{postId} {
       allow read: if true;
-      allow create: if request.resource.data.text is string
+      // 글쓰기: 작성자(uid)는 로그인한 본인으로만, 정해진 필드만, 신고 수 0·서버 시각으로 시작
+      allow create: if request.auth != null
+                    && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'reports', 'ts', 'bot'])
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.text is string
                     && request.resource.data.text.size() > 0
                     && request.resource.data.text.size() <= 2000
                     && request.resource.data.name is string
-                    && request.resource.data.name.size() <= 40;
-      // 신고(reports) 증가 등 업데이트 — 현행 동작 유지. 운영하며 악용 시 강화 권장.
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reports']);
-      // 삭제는 현재 앱이 작성자 본인 UI에서만 호출. 더 엄격히 하려면 추후 작성자 검증 추가.
-      allow delete: if true;
+                    && request.resource.data.name.size() > 0
+                    && request.resource.data.name.size() <= 40
+                    && request.resource.data.reports == 0
+                    && request.resource.data.ts == request.time
+                    && (!('bot' in request.resource.data) || request.resource.data.bot == true);
+      // 신고: 로그인 회원이 글마다 한 번, 신고 수는 1씩만 증가 (신고 3회 이상이면 앱에서 숨김)
+      allow update: if request.auth != null
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reports', 'reporters'])
+                    && !(request.auth.uid in resource.data.get('reporters', []))
+                    && request.resource.data.reporters == resource.data.get('reporters', []).concat([request.auth.uid])
+                    && request.resource.data.reports == resource.data.get('reports', 0) + 1;
+      // 삭제: 본인 글만 (로그인 전에 쓴 옛 글은 Firebase 콘솔에서만 삭제)
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
     // ── 사용자 의견(feedback): 누구나 작성만 가능, 읽기는 콘솔에서만 ──

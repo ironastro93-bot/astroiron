@@ -1682,7 +1682,7 @@ function _boardList(){
 function subBoard(){
   if(!boardShared()||window._boardSub)return;
   try{window._boardSub=_fb.db.collection("board").orderBy("ts","desc").limit(200).onSnapshot(function(snap){
-    var arr=snap.docs.map(function(d){var x=d.data();return {id:d.id,uid:x.uid,name:x.name,text:x.text,reports:(x.reports||0),t:(x.ts&&x.ts.toDate)?x.ts.toDate().getTime():Date.now()}});
+    var arr=snap.docs.map(function(d){var x=d.data();return {id:d.id,uid:x.uid,name:x.name,text:x.text,reports:(x.reports||0),bot:!!x.bot,t:(x.ts&&x.ts.toDate)?x.ts.toDate().getTime():Date.now()}});
     arr.reverse();window._boardPosts=arr;
     if(state.view==="board")paintBoardMsgs(false);
   },function(err){window._boardErr=String(err&&err.code||err);try{var box=document.getElementById("chatmsgs");if(box&&state.view==="board")box.innerHTML='<div style="margin:auto;color:var(--down);font-size:12.5px;padding:20px;text-align:center;line-height:1.7">⚠ Live connection error: <b>'+esc(window._boardErr)+'</b><br>① Check that the Firestore security rules are published ② Check whether App Check is enforced.</div>'}catch(e){}});}catch(e){}
@@ -1694,6 +1694,7 @@ function paintBoardMsgs(stick){
   const list=_boardList().filter(x=>!hidden.includes(x.id) && (x.reports||0)<3 && !moderate(x.text).block && !_badNick(x.name) && !_modBlocked(x.id));
   const shared=boardShared();
   const mineUid=shared?boardCid():"local";
+  const authUid=(shared&&_fb.user)?_fb.user.uid:null; // 로그인 회원 uid(새 글의 작성자 확인)
   const nearBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<180;
   if(!list.length){box.innerHTML='<div class="chatEmpty"><div class="em">💬</div><div>Post the first message</div></div>';return}
   const pad=n=>("0"+n).slice(-2);
@@ -1703,16 +1704,16 @@ function paintBoardMsgs(stick){
     var day=d.getFullYear()+". "+(d.getMonth()+1)+". "+d.getDate()+".";
     var time=pad(d.getHours())+":"+pad(d.getMinutes());
     if(day!==lastDay){html+='<div class="chatDay"><span>'+day+'</span></div>';lastDay=day;lastUid=null;}
-    var me=x.uid===mineUid;
+    var isBot=x.bot||x.uid==="__ironbot__";
+    var me=!isBot&&(x.uid===mineUid||(!!authUid&&x.uid===authUid));
     var cont=(x.uid===lastUid)&&((t-lastT)<300000);
     var nx=list[i+1], nt=nx?(nx.t||nx.id):0, nd=nx?new Date(nt):null;
     var lastOfGroup=!nx||nx.uid!==x.uid||(nt-t)>=300000||(nd&&nd.getDate()!==d.getDate());
     var timeHtml=lastOfGroup?('<div class="ctime">'+time+'</div>'):'';
     if(me){
-      var actM=shared?'':'<button class="cact" onclick="delBoard(\''+x.id+'\')">Delete</button>';
+      var actM=(!shared||(authUid&&x.uid===authUid))?'<button class="cact" onclick="delBoard(\''+x.id+'\')">Delete</button>':'';
       html+='<div class="crow me"><div class="cbrow"><div class="cbub me">'+esc(x.text)+'</div>'+timeHtml+actM+'</div></div>';
     }else{
-      var isBot=x.bot||x.uid==="__ironbot__";
       var act=isBot?'':(shared?'<button class="cact" onclick="reportBoard(\''+x.id+'\')">Report</button>':'<button class="cact" onclick="delBoard(\''+x.id+'\')">Delete</button>');
       var av=cont?'<div class="cav" style="visibility:hidden"></div>':'<div class="cav" style="background:'+(isBot?'linear-gradient(135deg,#2F6BFF,#7C4CE0)':_avatarColor(x.name))+'">'+(isBot?'🤖':esc((x.name||"?").slice(0,1)))+'</div>';
       html+='<div class="crow">'+av+'<div class="ccol">'+(cont?'':'<div class="cnm">'+(isBot?'Ironbot <span style="font-size:9px;font-weight:800;color:var(--steel);border:1px solid var(--steel);border-radius:4px;padding:0 3px">AI</span>':esc(x.name||"Anonymous"))+'</div>')+'<div class="cbrow"><div class="cbub'+(isBot?' bot':'')+'">'+esc(x.text)+'</div>'+timeHtml+act+'</div></div></div>';
@@ -1735,7 +1736,10 @@ function renderBoard(){
   const nick=boardNick();
   const badge=shared?'<span class="live"><span class="live-dot"></span>Live</span>':'<span style="font-size:11px;color:var(--faint)">This device</span>';
   const nickChip=nick?'<div style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub)"><b style="color:var(--ink)">'+esc(nick)+'</b><button onclick="changeNick()" style="background:none;border:none;color:var(--steel);font-size:11.5px;cursor:pointer;font-weight:700">Change</button></div>':'';
-  const composer = nick
+  const needLogin=shared&&!_fb.user; // 공용 토론방 글쓰기는 로그인 회원만
+  const composer = needLogin
+    ? '<div class="chatbar"><span style="flex:1;min-width:0;font-size:13px;color:var(--sub)">Sign in to post messages</span><button class="btn-sm" onclick="fbLogin()">Sign in with Google</button></div>'
+    : nick
     ? '<div class="chatbar"><input id="boardIn" maxlength="300" placeholder="Enter a message… (Include &#39;Ironbot&#39; in your question for an AI reply)" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')addBoard()"/><button class="btn-sm" onclick="addBoard()">Send</button></div>'
     : '<div class="chatbar"><input id="nickSet" maxlength="16" placeholder="Choose a nickname (2~16 characters)" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')setNick()"/><button class="btn-sm" onclick="setNick()">Get started</button></div>';
   app.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:2px"><h1 style="margin:0;font-size:20px">Discussion</h1>'+badge+nickChip+'</div>'+'<p class="lede" style="margin:0 0 12px">Live lounge for US-stock investors 🚀</p>'
@@ -1747,6 +1751,7 @@ window.setNick=async()=>{const el=document.getElementById("nickSet");const v=(el
 window.changeNick=async()=>{const cur=boardNick();const v=(window.prompt("New nickname (2~16 characters)",cur)||"").trim();if(!v)return;const r=window.validateNick(v);if(!r.ok){toast(r.msg);return}const a=await aiModerate([{n:r.nick,t:""}],6000);if(a&&a[0]&&a[0].b){toast("That nickname isn't allowed");return}localStorage.setItem("boardNick",r.nick);toast("Change nickname: "+r.nick);render()};
 window.addBoard=async()=>{
   const el=document.getElementById("boardIn");const v=(el&&el.value||"").trim();if(!v)return;
+  if(boardShared()&&!_fb.user){toast("Please sign in to post");return}
   const _m=moderate(v);if(_m.block){toast(_m.msg);return}
   const nick=boardNick();if(!nick){toast("Choose a nickname first");return}
   if(window._boardSending)return;window._boardSending=true;let _a=null;
@@ -1754,7 +1759,7 @@ window.addBoard=async()=>{
   if(_a&&_a[0]&&_a[0].b){toast(_MOD_MSG[_a[0].c]||"This message contains inappropriate content");return}
   if(boardShared()){
     if(el){el.value="";el.focus()}
-    try{await _fb.db.collection("board").add({uid:boardCid(),name:nick,text:v,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){toast("Send failed · Check security rules")}
+    try{await _fb.db.collection("board").add({uid:_fb.user.uid,name:nick,text:v,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){toast("Send failed · Please try again")}
   }else{
     const at=new Date().toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
     const list=getList("board");list.push({id:Date.now(),name:nick,text:v,at});setList("board",list);if(el){el.value="";el.focus()}paintBoardMsgs(true);
@@ -1767,7 +1772,7 @@ async function ironbotReply(q){
     const r=await aiApi("board_qa",null,q);
     const ans=(r&&!r.aiUnavailable&&r.answer)?String(r.answer).slice(0,900):"Could not generate a reply right now. Please try again shortly and include 'Ironbot' in your question.";
     if(boardShared()){
-      try{await _fb.db.collection("board").add({uid:"__ironbot__",name:"Ironbot",text:ans,bot:true,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}
+      try{if(_fb.user)await _fb.db.collection("board").add({uid:_fb.user.uid,name:"Ironbot",text:ans,bot:true,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}
     }else{
       const at=new Date().toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
       const list=getList("board");list.push({id:Date.now(),name:"Ironbot",text:ans,bot:true,at});setList("board",list);paintBoardMsgs(true);
@@ -1777,17 +1782,17 @@ async function ironbotReply(q){
 }
 window.ironbotReply=ironbotReply;
 window.delBoard=async(id)=>{
-  if(boardShared()){try{await _fb.db.collection("board").doc(String(id)).delete()}catch(e){toast("Delete failed")}}
+  if(boardShared()){if(!confirm("Delete this message?"))return;try{await _fb.db.collection("board").doc(String(id)).delete();toast("Deleted")}catch(e){toast("Delete failed")}}
   else{setList("board",getList("board").filter(x=>String(x.id)!==String(id)));paintBoardMsgs(false)}
 };
 window.hideBoard=(id)=>{const h=getList("boardHidden");if(!h.includes(id))setListLocal("boardHidden",[...h,id]);toast("Hidden from your view");paintBoardMsgs(false)};
 window.reportBoard=async(id)=>{
   const h=getList("boardHidden");if(!h.includes(id))setListLocal("boardHidden",[...h,id]);
-  toast("Report submitted · This message is hidden");paintBoardMsgs(false);
-  if(!boardShared())return;
+  toast(boardShared()&&!_fb.user?"Hidden on this device · Sign in to submit a report":"Report submitted · This message is hidden");paintBoardMsgs(false);
+  if(!boardShared()||!_fb.user)return;
   const rep=getList("boardReported");if(rep.includes(id))return; // Prevent duplicate reports on this device
   setListLocal("boardReported",[...rep,id]);
-  try{var ref=_fb.db.collection("board").doc(String(id));var snap=await ref.get();var cur=(snap.exists&&snap.data().reports)||0;await ref.update({reports:cur+1})}catch(e){}
+  try{await _fb.db.collection("board").doc(String(id)).update({reports:firebase.firestore.FieldValue.increment(1),reporters:firebase.firestore.FieldValue.arrayUnion(_fb.user.uid)})}catch(e){}
 };
 // ═══ 뷰: 캘린더 (월 그리드 · 경제일정 + 개인일정) ═══
 function calUpcoming(){
@@ -2059,7 +2064,7 @@ async function initFirebase(){
     try{
       _fb.auth=firebase.auth();
       try{await _fb.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){}
-      _fb.auth.onAuthStateChanged(function(u){_fb.user=u||null;if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
+      _fb.auth.onAuthStateChanged(function(u){var _pu=_fb.user?_fb.user.uid:null;_fb.user=u||null;if((u?u.uid:null)!==_pu){try{if(state.view==="board")renderBoard()}catch(e){}}if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
     }catch(e){}
     try{await _fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
     try{if(state.view==="board")render()}catch(e){}
