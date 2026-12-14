@@ -61,6 +61,8 @@
     { "source": "/en/market-hours", "destination": "/en/market-hours.html" }
   ],
   "redirects": [
+    { "source": "/:p(screener|etf|calendar|earnings|dividends|compare|52-week-highs|fomc|cpi|jobs|ppi|pce|gdp)/", "destination": "/:p", "permanent": true },
+    { "source": "/en/:p(screener|etf|calendar|earnings|dividends|compare|52-week-highs|fomc|cpi|jobs|ppi|pce|gdp)/", "destination": "/en/:p", "permanent": true },
     { "source": "/stock-tpl/:path*", "destination": "/stocks/", "permanent": false },
     { "source": "/aapl.html", "destination": "/stocks/aapl.html", "permanent": true },
     { "source": "/abnb.html", "destination": "/stocks/abnb.html", "permanent": true },

@@ -555,6 +555,18 @@ async function goTarget(q, en) {
   if (/^[A-Z][A-Z0-9.]{0,5}$/.test(up)) return L + "/stock/" + up;
   return L + "/stocks/";
 }
+// 없는 페이지: 공통 상단바(검색창)·하단바가 붙는 404 화면, 검색 색인 제외
+function notFoundHtml(en) {
+  const links = en
+    ? [["/en/stocks/", "All stocks"], ["/en/screener", "Stock screener"], ["/en/etf", "ETF comparison"], ["/en/earnings", "Earnings calendar"], ["/en/", "Home"]]
+    : [["/stocks/", "전체 종목"], ["/screener", "종목 찾기"], ["/etf", "ETF 비교"], ["/earnings", "실적 일정"], ["/", "홈"]];
+  return `<!doctype html><html lang="${en ? "en" : "ko"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${en ? "Page not found (404) | ASTRO IRON" : "페이지를 찾을 수 없어요 (404) | ASTRO IRON"}</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/ds.css">
+<script>try{var m=localStorage.getItem("theme");if(m==="dark"||(m!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<style>.nf{max-width:640px;margin:48px auto 64px;padding:0 20px}.nf h1{font-size:24px;margin:0 0 10px}.nf p{color:var(--sub,#667085);line-height:1.6}.nf ul{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-wrap:wrap;gap:8px}.nf li a{display:inline-block;padding:8px 14px;border:1px solid var(--line,#e4e7ec);border-radius:999px;text-decoration:none;font-weight:600}</style>
+</head><body class="ds-page"><main class="nf"><h1>${en ? "We couldn't find that page" : "찾는 페이지가 없어요"}</h1><p>${en ? "The ticker or address may be wrong, or the page isn't available yet. Search for a stock above, or try one of these:" : "티커나 주소가 틀렸거나 아직 준비되지 않은 페이지예요. 위 검색창에서 종목을 찾거나 아래로 이동해 보세요."}</p><ul>${links.map(([h, t]) => '<li><a href="' + h + '">' + t + "</a></li>").join("")}</ul></main></body></html>`;
+}
 function relShell(o) {
   const { en, k, title, desc, url, ld, body } = o, base = "https://astroiron.com";
   const ldS = (x) => JSON.stringify(x).replace(/</g, "\\u003c");
@@ -2131,6 +2143,7 @@ async function stockData(sym) {
   const d = {
     q: yq, m,
     earn: (Array.isArray(earn) ? earn : []).filter((x) => x && x.actual != null).slice(0, 4),
+    earnErr: earn == null, // 실적 API 호출 자체가 실패(일시적) — 빈 배열([])은 원래 데이터 없음
     rec: Array.isArray(rec) && rec[0] ? rec[0] : null,
     news: (Array.isArray(news) ? news : []).filter((x) => { const k = String(x.headline || "").toLowerCase().slice(0, 50); if (!x.headline || !x.url || seen.has(k) || isClickbait(x.headline)) return false; seen.add(k); return true; }).slice(0, 5)
       .map((x) => ({ title: x.headline, url: x.url, source: x.source, dt: x.datetime })),
@@ -2269,7 +2282,7 @@ async function earnPage(t, en) {
   if (!names.ko[sym]) return null;
   const d = await stockData(sym);
   const days = (d.ev?.earn || []).slice(-8);
-  if (!days.length && !d.earn.length) return null; // ETF·외국 기업 등 실적 데이터 없음
+  if (!days.length && !d.earn.length) return d.earnErr ? { retry: true } : null; // 실적 데이터 없음(ETF·일부 외국 기업)은 404, 실적 API가 잠깐 실패한 경우는 503(잠시 후 다시)
   const name = (en ? names.en[sym] : names.ko[sym]) || sym, L = en ? "/en" : "";
   const re = (await earnReactions(sym, days).catch(() => [])).reverse();
   const ne = nextEarn(d), moves = re.filter((x) => x.pct != null);
@@ -2367,6 +2380,7 @@ export default async function handler(req, res) {
   { const _send = res.send.bind(res); res.send = (b) => _send(applyShell(b)); } // HTML 페이지에 공통 상단바·하단바
   const { type, symbol, query, resolution, country, from, to } = req.query;
   const sym = (symbol || "").toUpperCase();
+  const notFound = () => { res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "public, s-maxage=300"); return res.status(404).send(notFoundHtml(req.query.lang === "en")); };
 
   try {
     // ── Finnhub 키 없이도 되는 것들 (Yahoo/SEC) ──
@@ -2414,7 +2428,7 @@ export default async function handler(req, res) {
       }
       case "release_page": {
         const k = String(req.query.k || ""), en = req.query.lang === "en";
-        if (!REL_PAGES[k] && k !== "calendar" && k !== "earnings" && k !== "dividends") return res.status(404).send("Not found");
+        if (!REL_PAGES[k] && k !== "calendar" && k !== "earnings" && k !== "dividends") return notFound();
         const { html, ttl } = k === "calendar" ? await calendarPage(en) : k === "earnings" ? await earningsPage(en) : k === "dividends" ? await dividendsPage(en) : await releasePage(k, en);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${ttl}, stale-while-revalidate=${ttl < 21600 ? 60 : 604800}`);
@@ -2422,9 +2436,9 @@ export default async function handler(req, res) {
       }
       case "stock_page": {
         const t = String(req.query.t || "").toLowerCase(), en = req.query.lang === "en";
-        if (!/^[a-z0-9-]{1,8}$/.test(t)) return res.status(404).send("Not found");
+        if (!/^[a-z0-9-]{1,8}$/.test(t)) return notFound();
         const html = await stockPage(t, en);
-        if (!html) return res.status(404).send("Not found");
+        if (!html) return notFound();
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
         return res.status(200).send(html);
@@ -2442,7 +2456,7 @@ export default async function handler(req, res) {
       case "compare_page": {
         const en = req.query.lang === "en", s = String(req.query.s || "").toLowerCase();
         const out = s ? await comparePage(s, en) : await compareIndexPage(en);
-        if (!out) return res.status(404).send("Not found");
+        if (!out) return notFound();
         if (out.redirect) return res.redirect(308, out.redirect);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=86400`);
@@ -2452,7 +2466,7 @@ export default async function handler(req, res) {
         const en = req.query.lang === "en", dq = req.query.d ? String(req.query.d) : "";
         _snapState = "mem";
         const out = await monthlyPage(en, dq);
-        if (!out) return res.status(404).send("Not found");
+        if (!out) return notFound();
         res.setHeader("X-Snap", _snapState);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         if (out.empty) { res.setHeader("Cache-Control", "no-store"); res.setHeader("Retry-After", "300"); return res.status(503).send(out.html); }
@@ -2463,7 +2477,7 @@ export default async function handler(req, res) {
         const en = req.query.lang === "en", dq = req.query.d ? String(req.query.d) : "";
         _snapState = "mem";
         const out = await weeklyPage(en, dq);
-        if (!out) return res.status(404).send("Not found");
+        if (!out) return notFound();
         res.setHeader("X-Snap", _snapState);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         if (out.empty) { res.setHeader("Cache-Control", "no-store"); res.setHeader("Retry-After", "300"); return res.status(503).send(out.html); } // 데이터 실패: 빈 페이지가 검색에 저장되지 않게
@@ -2474,7 +2488,7 @@ export default async function handler(req, res) {
         const en = req.query.lang === "en", dq = req.query.d ? String(req.query.d) : "";
         _snapState = "mem";
         const out = await dailyPage(en, dq);
-        if (!out) return res.status(404).send("Not found");
+        if (!out) return notFound();
         res.setHeader("X-Snap", _snapState);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         if (out.empty) { res.setHeader("Cache-Control", "no-store"); res.setHeader("Retry-After", "300"); return res.status(503).send(out.html); } // 데이터 실패: 빈 페이지가 검색에 저장되지 않게
@@ -2483,9 +2497,10 @@ export default async function handler(req, res) {
       }
       case "earn_page": {
         const t = String(req.query.t || "").toLowerCase();
-        if (!/^[a-z0-9-]{1,8}$/.test(t)) return res.status(404).send("Not found");
+        if (!/^[a-z0-9-]{1,8}$/.test(t)) return notFound();
         const out = await earnPage(t, req.query.lang === "en");
-        if (!out) return res.status(404).send("Not found");
+        if (!out) return notFound();
+        if (out.retry) { res.setHeader("Retry-After", "600"); res.setHeader("Cache-Control", "no-store"); return res.status(503).send("Temporarily unavailable. Please try again shortly."); }
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=86400`);
         return res.status(200).send(out.html);
