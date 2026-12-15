@@ -2037,7 +2037,7 @@ document.addEventListener("keydown",e=>{if(state.view!=="stock"||!state.data||st
 //     (이 값들은 공개돼도 되는 클라이언트 식별용입니다. 서버 비밀키는 절대 여기 넣지 마세요.)
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyD1sOh487RQRmvxOVA6PX2B_JhExbhDMn0",
-  authDomain: "astroiron-46437.firebaseapp.com",
+  authDomain: /(^|\.)astroiron\.com$/.test(location.hostname) ? location.hostname : "astroiron-46437.firebaseapp.com", // 같은 도메인 로그인(/__/auth 프록시): 사파리·크롬의 제3자 저장소 차단에도 페이지 이동 로그인이 되도록
   projectId: "astroiron-46437",
   storageBucket: "astroiron-46437.firebasestorage.app",
   messagingSenderId: "1053533695091",
