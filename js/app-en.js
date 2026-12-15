@@ -2070,7 +2070,17 @@ async function initFirebase(){
     try{if(state.view==="board")render()}catch(e){}
   }catch(e){}
 }
+// 카카오톡·네이버·인스타그램 등 앱 안 브라우저(웹뷰)는 Google이 로그인을 막음(disallowed_useragent) → 외부 브라우저로 넘김
+function inAppBrowser(){return /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|; wv\)/i.test(navigator.userAgent||"")}
+function openExternalBrowser(){
+  var u=navigator.userAgent||"",url=location.href;
+  if(/KAKAOTALK/i.test(u)){location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(url);return true}
+  if(/Line\//i.test(u)){location.href=url.split("#")[0]+(url.indexOf("?")>=0?"&":"?")+"openExternalBrowser=1"+(location.hash||"");return true}
+  if(/Android/i.test(u)){location.href="intent://"+location.host+location.pathname+location.search+"#Intent;scheme=https;package=com.android.chrome;end";return true}
+  return false
+}
 window.fbLogin=async()=>{
+  if(inAppBrowser()){if(openExternalBrowser())toast("Opening in your browser · please sign in there");else toast("Google sign-in is blocked inside in-app browsers. Tap the ⋯ menu and choose 'Open in browser' (Safari/Chrome) · Email sign-in works here too");return}
   if(!fbEnabled()){toast("Sign-in is not configured yet");return}
   if(!_fb.ready){await initFirebase()}
   if(!_fb.auth){toast("Could not initialize sign-in");return}

@@ -2068,7 +2068,17 @@ async function initFirebase(){
     try{if(state.view==="board")render()}catch(e){}
   }catch(e){}
 }
+// 카카오톡·네이버·인스타그램 등 앱 안 브라우저(웹뷰)는 Google이 로그인을 막음(disallowed_useragent) → 외부 브라우저로 넘김
+function inAppBrowser(){return /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|; wv\)/i.test(navigator.userAgent||"")}
+function openExternalBrowser(){
+  var u=navigator.userAgent||"",url=location.href;
+  if(/KAKAOTALK/i.test(u)){location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(url);return true}
+  if(/Line\//i.test(u)){location.href=url.split("#")[0]+(url.indexOf("?")>=0?"&":"?")+"openExternalBrowser=1"+(location.hash||"");return true}
+  if(/Android/i.test(u)){location.href="intent://"+location.host+location.pathname+location.search+"#Intent;scheme=https;package=com.android.chrome;end";return true}
+  return false
+}
 window.fbLogin=async()=>{
+  if(inAppBrowser()){if(openExternalBrowser())toast("외부 브라우저에서 열어요 · 거기서 로그인해 주세요");else toast("앱 안 브라우저에서는 Google 로그인이 막혀 있어요. 오른쪽 위 ⋯ 메뉴에서 '다른 브라우저로 열기'(Safari·Chrome)를 눌러 주세요 · 이메일 로그인은 여기서도 돼요");return}
   if(!fbEnabled()){toast("로그인 설정이 준비되지 않았어요");return}
   if(!_fb.ready){await initFirebase()}
   if(!_fb.auth){toast("로그인을 초기화하지 못했어요");return}
