@@ -1609,7 +1609,7 @@ function setDocMeta(){
     } else if(state.view==="news"){ t="미국·세계 증시 뉴스 실시간 | ASTRO IRON"; d="미국 증시 헤드라인과 전세계 뉴스를 한국어로. AI 요약·감성분석 제공."; }
     else if(state.view==="map"){ t="세계 뉴스 지도 · 나라별 오늘의 소식 | ASTRO IRON"; d="세계 지도에서 나라를 눌러 그 나라 오늘의 경제·정치 뉴스를 한국어로 확인하세요."; }
     else if(state.view==="cal"){ t="전세계 경제 캘린더 · FOMC·ECB·BoJ·한국은행 | ASTRO IRON"; d="미국·유럽·일본·한국·중국 중앙은행 금리결정과 주요 지표·관심종목 실적 일정을 한눈에."; }
-    else if(state.view==="board"){ t="미국주식 실시간 토론방 | ASTRO IRON"; d="미국 주식 투자자들의 실시간 토론·정보 공유. 로그인 없이 참여."; }
+    else if(state.view==="board"){ t="미국주식 실시간 토론방 | ASTRO IRON"; d="미국 주식 투자자들의 실시간 토론·정보 공유. 읽기는 누구나, 글쓰기는 Google 로그인."; }
     document.title=t;
     var setM=function(sel,attr,val){var el=document.querySelector(sel);if(el)el.setAttribute(attr,val)};
     setM('meta[name="description"]','content',d);

@@ -1906,10 +1906,8 @@ async function etfPage(en) {
     body: pageUpDn(body, en), disc: en ? "Not investment advice. Fund data may be delayed; check the issuer's documents before investing." : "투자 권유가 아닙니다. 펀드 데이터는 지연될 수 있으니 투자 전 운용사 자료를 확인하세요." });
   return { ttl: rows.every((r) => r.er != null) ? 3600 : 300, html };
 }
-function dailySitemap() {
-  const latest = latestTradeDay(), urls = [];
-  for (let x = latest, i = 0; x >= DAILY_START && i < 260; x = prevTradeDay(x), i++) for (const p of ["/", "/en/"]) urls.push(`<url><loc>https://astroiron.com${p}daily/${x}</loc><lastmod>${addDays(x, 1)}</lastmod></url>`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+function dailySitemap() { // 일일 시황은 noindex(얇은 자동 페이지) → 빈 사이트맵
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n`;
 }
 function weeklySitemap() {
   const latest = latestWeekMonday(), urls = [];
@@ -2458,6 +2456,7 @@ export default async function handler(req, res) {
         const out = s ? await comparePage(s, en) : await compareIndexPage(en);
         if (!out) return notFound();
         if (out.redirect) return res.redirect(308, out.redirect);
+        if (s) res.setHeader("X-Robots-Tag", "noindex, follow"); // 자동 생성 얇은 페이지: 검색 색인 제외(링크는 따라감)
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=86400`);
         return res.status(200).send(out.html);
@@ -2489,6 +2488,7 @@ export default async function handler(req, res) {
         _snapState = "mem";
         const out = await dailyPage(en, dq);
         if (!out) return notFound();
+        res.setHeader("X-Robots-Tag", "noindex, follow"); // 자동 생성 얇은 페이지: 검색 색인 제외(링크는 따라감)
         res.setHeader("X-Snap", _snapState);
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         if (out.empty) { res.setHeader("Cache-Control", "no-store"); res.setHeader("Retry-After", "300"); return res.status(503).send(out.html); } // 데이터 실패: 빈 페이지가 검색에 저장되지 않게
@@ -2501,6 +2501,7 @@ export default async function handler(req, res) {
         const out = await earnPage(t, req.query.lang === "en");
         if (!out) return notFound();
         if (out.retry) { res.setHeader("Retry-After", "600"); res.setHeader("Cache-Control", "no-store"); return res.status(503).send("Temporarily unavailable. Please try again shortly."); }
+        res.setHeader("X-Robots-Tag", "noindex, follow"); // 자동 생성 얇은 페이지: 검색 색인 제외(링크는 따라감)
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=86400`);
         return res.status(200).send(out.html);

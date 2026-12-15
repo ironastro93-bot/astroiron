@@ -61,6 +61,7 @@
     { "source": "/en/market-hours", "destination": "/en/market-hours.html" }
   ],
   "redirects": [
+    { "source": "/blog/per-pbr.html", "destination": "/blog/per-pbr-roe-guide.html", "permanent": true },
     { "source": "/:p(screener|etf|calendar|earnings|dividends|compare|52-week-highs|fomc|cpi|jobs|ppi|pce|gdp)/", "destination": "/:p", "permanent": true },
     { "source": "/en/:p(screener|etf|calendar|earnings|dividends|compare|52-week-highs|fomc|cpi|jobs|ppi|pce|gdp)/", "destination": "/en/:p", "permanent": true },
     { "source": "/stock-tpl/:path*", "destination": "/stocks/", "permanent": false },
