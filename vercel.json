@@ -1,6 +1,7 @@
 {
   "functions": { "api/finance.js": { "includeFiles": "stock-tpl/**" } },
   "rewrites": [
+    { "source": "/cron/indexnow", "destination": "/api/finance?type=indexnow_cron" },
     { "source": "/__/auth/:path*", "destination": "https://astroiron-46437.firebaseapp.com/__/auth/:path*" },
     { "source": "/stocks/:t([a-z0-9-]+).html", "destination": "/api/finance?type=stock_page&t=:t&lang=ko" },
     { "source": "/en/stocks/:t([a-z0-9-]+).html", "destination": "/api/finance?type=stock_page&t=:t&lang=en" },
@@ -148,5 +149,6 @@
       "source": "/api/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "no-store" }]
     }
-  ]
+  ],
+  "crons": [{ "path": "/cron/indexnow", "schedule": "30 23 * * *" }]
 }

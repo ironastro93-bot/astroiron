@@ -2372,6 +2372,26 @@ async function stockPage(t, en) {
 }
 
 const SHARE_BAR = { ko: "<div class=\"ax-share\" style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:20px 0;font-size:14px\"><b style=\"margin-right:2px\">공유하기</b><button type=\"button\" data-s=\"native\" hidden>카톡·앱으로 보내기</button><a data-s=\"naver\" target=\"_blank\" rel=\"noopener nofollow\">네이버</a><a data-s=\"x\" target=\"_blank\" rel=\"noopener nofollow\">X</a><a data-s=\"fb\" target=\"_blank\" rel=\"noopener nofollow\">페이스북</a><button type=\"button\" data-s=\"copy\">링크 복사</button></div><style>.ax-share a,.ax-share button{border:1px solid #E7EAF0;background:#fff;color:#1A1D24;border-radius:10px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}.ax-share a:hover,.ax-share button:hover{border-color:#2F6BFF;color:#2F6BFF}</style><script>(function(){var b=document.currentScript.previousElementSibling.previousElementSibling,c=document.querySelector('link[rel=canonical]'),u=c?c.href:location.href.split('#')[0],t=document.title.replace(/ [|·] (ASTRO IRON|AstroIron)$/,''),E=encodeURIComponent,h={naver:'https://share.naver.com/web/shareView?url='+E(u)+'&title='+E(t),x:'https://twitter.com/intent/tweet?url='+E(u)+'&text='+E(t),fb:'https://www.facebook.com/sharer/sharer.php?u='+E(u)};function ev(v){try{window.va&&va('event',{name:'share',data:{via:v,page:location.pathname}})}catch(e){}}b.querySelectorAll('a[data-s]').forEach(function(a){a.href=h[a.dataset.s];a.addEventListener('click',function(){ev(a.dataset.s)})});var n=b.querySelector('[data-s=native]');if(navigator.share){n.hidden=false;n.onclick=function(){ev('native');navigator.share({title:t,url:u}).catch(function(){})}}var k=b.querySelector('[data-s=copy]');k.onclick=function(){ev('copy');var d=function(){var o=k.textContent;k.textContent='복사됨 ✓';setTimeout(function(){k.textContent=o},1600)};navigator.clipboard?navigator.clipboard.writeText(u).then(d,function(){prompt('',u)}):prompt('',u)}})();</script>", en: "<div class=\"ax-share\" style=\"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:20px 0;font-size:14px\"><b style=\"margin-right:2px\">Share</b><button type=\"button\" data-s=\"native\" hidden>Share…</button><a data-s=\"naver\" target=\"_blank\" rel=\"noopener nofollow\">Naver</a><a data-s=\"x\" target=\"_blank\" rel=\"noopener nofollow\">X</a><a data-s=\"fb\" target=\"_blank\" rel=\"noopener nofollow\">Facebook</a><button type=\"button\" data-s=\"copy\">Copy link</button></div><style>.ax-share a,.ax-share button{border:1px solid #E7EAF0;background:#fff;color:#1A1D24;border-radius:10px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}.ax-share a:hover,.ax-share button:hover{border-color:#2F6BFF;color:#2F6BFF}</style><script>(function(){var b=document.currentScript.previousElementSibling.previousElementSibling,c=document.querySelector('link[rel=canonical]'),u=c?c.href:location.href.split('#')[0],t=document.title.replace(/ [|·] (ASTRO IRON|AstroIron)$/,''),E=encodeURIComponent,h={naver:'https://share.naver.com/web/shareView?url='+E(u)+'&title='+E(t),x:'https://twitter.com/intent/tweet?url='+E(u)+'&text='+E(t),fb:'https://www.facebook.com/sharer/sharer.php?u='+E(u)};function ev(v){try{window.va&&va('event',{name:'share',data:{via:v,page:location.pathname}})}catch(e){}}b.querySelectorAll('a[data-s]').forEach(function(a){a.href=h[a.dataset.s];a.addEventListener('click',function(){ev(a.dataset.s)})});var n=b.querySelector('[data-s=native]');if(navigator.share){n.hidden=false;n.onclick=function(){ev('native');navigator.share({title:t,url:u}).catch(function(){})}}var k=b.querySelector('[data-s=copy]');k.onclick=function(){ev('copy');var d=function(){var o=k.textContent;k.textContent='Copied ✓';setTimeout(function(){k.textContent=o},1600)};navigator.clipboard?navigator.clipboard.writeText(u).then(d,function(){prompt('',u)}):prompt('',u)}})();</script>" }; // 종목 페이지 공유 버튼
+// ── IndexNow 자동 알림 (Vercel Cron, 하루 1번) ──
+// 사이트맵·주간/월간 사이트맵·RSS 주소 중 아직 안 보낸 것만 api.indexnow.org로 전송 → 참여 검색엔진(Bing·네이버 등)에 공유됨.
+// 보낸 주소는 Redis 집합 inow:sent에 기록해 다음부터는 새 주소만 보냄. 키 파일: /38eb525d25f517fa30f2c68ccccc34e8.txt
+const INDEXNOW_KEY = "38eb525d25f517fa30f2c68ccccc34e8";
+async function indexNowRun(dry) {
+  const get = (u) => fetch(u, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+  const [sm, wk, rss] = await Promise.all(["sitemap.xml", "sitemap-weekly.xml", "rss.xml"].map((f) => get("https://astroiron.com/" + f)));
+  const pick = (s, tag) => [...s.matchAll(new RegExp(`<${tag}>(https://astroiron\\.com[^<]*)</${tag}>`, "g"))].map((m) => m[1].replace(/&amp;/g, "&"));
+  const urls = [...new Set([...pick(sm, "loc"), ...pick(wk, "loc"), ...pick(rss, "link")])];
+  if (!urls.length) return { ok: false, error: "sitemap_empty" };
+  if (!SNAP_URL || !SNAP_TOK) return { ok: false, error: "no_redis", candidates: urls.length };
+  const seen = await snapCmd(["SMISMEMBER", "inow:sent", ...urls], 5000);
+  const fresh = urls.filter((u, i) => !seen[i]).slice(0, 9000);
+  if (dry || !fresh.length) return { ok: true, dry: !!dry, candidates: urls.length, fresh: fresh.length, sample: fresh.slice(0, 15) };
+  const r = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8" },
+    body: JSON.stringify({ host: "astroiron.com", key: INDEXNOW_KEY, keyLocation: `https://astroiron.com/${INDEXNOW_KEY}.txt`, urlList: fresh }), signal: AbortSignal.timeout(15000) });
+  if (r.status !== 200 && r.status !== 202) return { ok: false, status: r.status, error: (await r.text()).slice(0, 200), fresh: fresh.length };
+  await snapCmd(["SADD", "inow:sent", ...fresh], 8000);
+  return { ok: true, status: r.status, candidates: urls.length, sent: fresh.length, sample: fresh.slice(0, 15) };
+}
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
   res.setHeader("Access-Control-Allow-Methods","GET,OPTIONS");
@@ -2542,6 +2562,11 @@ export default async function handler(req, res) {
         res.setHeader("Content-Type", "application/xml; charset=utf-8");
         res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
         return res.status(200).send(dailySitemap());
+      case "indexnow_cron": { // Vercel Cron 전용 (Authorization: Bearer CRON_SECRET)
+        res.setHeader("Cache-Control", "no-store");
+        if (!process.env.CRON_SECRET || String(req.headers.authorization || "") !== "Bearer " + process.env.CRON_SECRET) return res.status(401).json({ error: "unauthorized" });
+        return res.status(200).json(await indexNowRun(req.query.dry === "1"));
+      }
       case "weekly_sitemap":
         res.setHeader("Content-Type", "application/xml; charset=utf-8");
         res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
