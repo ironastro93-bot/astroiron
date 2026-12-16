@@ -1842,7 +1842,7 @@ async function screenerPage(en) {
   const cols = [{ k: "n", h: en ? "Stock" : "종목" }, { k: "sec", h: en ? "Sector" : "섹터", asc: 1 }, { k: "p", h: en ? "Price" : "현재가", f: "usd" }, { k: "cp", h: en ? "Day" : "전일 대비", f: "chg", d: 2 },
     { k: "mc", h: en ? "Market cap*" : "시가총액*", f: "cap" }, { k: "pe", h: "PER", f: "x", asc: 1 }, { k: "dy", h: en ? "Div. yield" : "배당수익률", f: "pct" }, { k: "r1", h: en ? "1Y return" : "1년 수익률", f: "chg" }, { k: "off", h: en ? "vs 52w high" : "52주 고점 대비", f: "chg" }];
   const opt = (k, list) => '<select data-f="' + k + '" aria-label="' + k + '">' + list.map(([v, t]) => '<option value="' + escH(v) + '">' + escH(t) + "</option>").join("") + "</select>";
-  const flt = '<div class="flt"><input data-f="q" type="search" placeholder="' + (en ? "Filter by name or ticker" : "이름·티커로 거르기") + '">'
+  const flt = '<div class="flt"><input data-f="q" type="search" aria-label="' + (en ? "Filter" : "거르기") + '" placeholder="' + (en ? "Filter by name or ticker" : "이름·티커로 거르기") + '">'
     + opt("t", [["", en ? "Stocks & ETFs" : "주식·ETF 전체"], ["stock", en ? "Stocks only" : "주식만"], ["etf", en ? "ETFs only" : "ETF만"]])
     + opt("sec", [["", en ? "All sectors" : "모든 섹터"], ...secs.map((s) => [s, s])])
     + opt("mc", [["", en ? "Any size" : "시가총액 전체"], [">=:1e12", en ? "$1T+" : "1조 달러 이상"], [">=:1e11", en ? "$100B+" : "1,000억 달러 이상"], [">=:1e10", en ? "$10B+" : "100억 달러 이상"], ["<:1e10", en ? "Under $10B" : "100억 달러 미만"]])
@@ -1881,7 +1881,7 @@ async function etfPage(en) {
   const cols = [{ k: "n", h: "ETF" }, { k: "cat", h: en ? "Category" : "유형", asc: 1 }, { k: "er", h: en ? "Expense ratio" : "총보수", f: "pct", asc: 1 }, { k: "ta", h: en ? "Assets" : "운용자산", f: "cap" },
     { k: "dy", h: en ? "Yield" : "분배율", f: "pct" }, { k: "r1", h: en ? "1Y return" : "1년 수익률", f: "chg" }, { k: "y3", h: en ? "3Y avg/yr" : "3년 연평균", f: "chg" }, { k: "off", h: en ? "vs 52w high" : "52주 고점 대비", f: "chg" }];
   const cats = [...new Set(rows.map((r) => r.cat).filter((c) => c !== "–"))].sort();
-  const flt = '<div class="flt"><input data-f="q" type="search" placeholder="' + (en ? "Filter by ticker" : "티커로 거르기") + '"><select data-f="cat" aria-label="category"><option value="">' + (en ? "All categories" : "모든 유형") + "</option>" + cats.map((c) => '<option value="' + escH(c) + '">' + escH(c) + "</option>").join("") + "</select>"
+  const flt = '<div class="flt"><input data-f="q" type="search" aria-label="' + (en ? "Filter" : "거르기") + '" placeholder="' + (en ? "Filter by ticker" : "티커로 거르기") + '"><select data-f="cat" aria-label="category"><option value="">' + (en ? "All categories" : "모든 유형") + "</option>" + cats.map((c) => '<option value="' + escH(c) + '">' + escH(c) + "</option>").join("") + "</select>"
     + '<select data-f="er" aria-label="fee"><option value="">' + (en ? "Any fee" : "총보수 전체") + '</option><option value="<=:0.1">' + (en ? "≤ 0.10%" : "0.10% 이하") + '</option><option value="<=:0.3">' + (en ? "≤ 0.30%" : "0.30% 이하") + "</option></select>"
     + '<select data-f="dy" aria-label="yield"><option value="">' + (en ? "Any yield" : "분배율 전체") + '</option><option value=">=:2">' + (en ? "≥ 2%" : "2% 이상") + '</option><option value=">=:4">' + (en ? "≥ 4%" : "4% 이상") + "</option></select></div>";
   const pre = [[en ? "Lowest fees" : "보수 낮은 순", {}, "er", 1], [en ? "Largest" : "규모 큰 순", {}, "ta"], [en ? "Income ETFs" : "고배당 ETF", { dy: ">=:3" }, "dy"], [en ? "Best 1-year" : "1년 수익률 순", {}, "r1"]];
