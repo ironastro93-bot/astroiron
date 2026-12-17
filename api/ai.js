@@ -327,7 +327,9 @@ export default async function handler(req, res) {
     const isPremium = verifyToken(body && body.proToken) || (!process.env.PRO_SECRET && !!premium);
     const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task);
     if (!_q.ok) return res.status(429).json({ error: _q.msg, aiUnavailable: true, limited: true });
-    const ctxStr = JSON.stringify(context || {}).slice(0, 4500);
+    // 소수점 긴 숫자(3.4055, 2.4298635)를 AI가 그대로 옮겨 적지 않도록 반올림: 1 이상은 소수 둘째 자리, 1 미만은 유효숫자 3자리(배당률 등 보존), 정수(시각 등)는 그대로
+    const _rn = (k, v) => (typeof v === "number" && isFinite(v) && !Number.isInteger(v)) ? (Math.abs(v) >= 1 ? Math.round(v * 100) / 100 : +v.toPrecision(3)) : v;
+    const ctxStr = JSON.stringify(context || {}, _rn).slice(0, 4500);
     const depth = isPremium ? "심층적으로 (기업 개요·성장성·경쟁 환경 포함)" : "간결하게 (핵심만)";
 
     // 캐시(챗 제외) — 비싼 작업(공시 원문 fetch 등) 전에 먼저 확인
