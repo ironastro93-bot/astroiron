@@ -15,6 +15,7 @@
     { "source": "/og/compare/:s([a-z0-9-]+).png", "destination": "/api/finance?type=compare_og&s=:s" },
     { "source": "/weekly", "destination": "/api/finance?type=weekly_page&lang=ko" },
     { "source": "/go", "destination": "/api/finance?type=go&lang=ko" },
+    { "source": "/out/:id", "destination": "/api/finance?type=aff&p=:id" },
     { "source": "/en/go", "destination": "/api/finance?type=go&lang=en" },
     { "source": "/monthly", "destination": "/api/finance?type=monthly_page&lang=ko" },
     { "source": "/en/monthly", "destination": "/api/finance?type=monthly_page&lang=en" },

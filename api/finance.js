@@ -498,7 +498,7 @@ function fmtWhen(ms, en, withTime) {
 function padDesc(s, tail) { s = String(s || "").trim(); return (s.length < 90 ? (s ? s + " " : "") + tail : s).slice(0, 158); }
 // ── 사이트 공통 틀: 상단바(로고·종목 검색·메뉴)·하단바·GA4 — API 페이지는 응답 때, 정적 페이지는 _tools/apply-shell.mjs로 넣음 ──
 const GA4 = "G-9GQYWQ2GEQ";
-const AD_CLIENT = "ca-pub-9617531470345660", AD_SLOT = ""; // AdSense 본문 광고 단위 ID (비어 있으면 자동 광고만)
+const AD_CLIENT = "ca-pub-9617531470345660", AD_SLOT = /^\d{10}$/.test(process.env.ADSENSE_SLOT_ID || "") ? process.env.ADSENSE_SLOT_ID : ""; // AdSense 본문 광고 단위 ID — Vercel 환경변수 ADSENSE_SLOT_ID(숫자 10자리). 없거나 형식이 틀리면 자동 광고만
 const SHELL_CSS = '<style data-shell>.sh{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg,#fff) 92%,transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line,#E5E8ED)}.sh-in{max-width:1080px;margin:0 auto;padding:10px 16px 4px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}.sh-logo{display:flex;align-items:center;gap:7px;font-weight:900;letter-spacing:.02em;color:var(--ink,#0F172A)!important;text-decoration:none!important;font-size:15px;white-space:nowrap}.sh-logo img{border-radius:6px}.sh-q{flex:1 1 220px;position:relative;display:flex;max-width:520px}.sh-q input{flex:1;min-width:0;height:38px;border:1px solid var(--line-d,#D3D8E0);border-radius:10px 0 0 10px;padding:0 12px;font:500 14px var(--font,system-ui,sans-serif);background:var(--soft,#F5F7FA);color:var(--ink,#0F172A);outline:none}.sh-q input:focus{border-color:var(--accent,#2563EB);background:var(--card,#fff)}.sh-q button{height:38px;border:0;border-radius:0 10px 10px 0;padding:0 14px;background:var(--accent,#2563EB);color:#fff;font:700 13.5px var(--font,system-ui,sans-serif);cursor:pointer}.sh-sug{position:absolute;top:42px;left:0;right:0;background:var(--card,#fff);border:1px solid var(--line,#E5E8ED);border-radius:12px;box-shadow:var(--sh-3,0 8px 28px rgba(15,23,42,.12));list-style:none;margin:0;padding:6px;display:none;max-height:340px;overflow:auto}.sh-sug.on{display:block}.sh-sug a{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink,#0F172A)!important;text-decoration:none!important;font-size:14px}.sh-sug a:hover,.sh-sug a.act{background:var(--accent-soft,#EFF4FF)}.sh-sug b{font-weight:700}.sh-sug span{color:var(--faint,#677284);font-size:12.5px;font-weight:700}.sh-nav{order:4;flex-basis:100%;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;margin:0 -6px}.sh-nav::-webkit-scrollbar{display:none}.sh-nav a{margin:0;padding:7px 10px;border-radius:9px;font-size:13.5px;font-weight:700;color:var(--sub,#4B5565)!important;text-decoration:none!important}.sh-nav a:hover{background:var(--soft,#F5F7FA);color:var(--ink,#0F172A)!important}.sh-cta{margin-left:auto;padding:8px 14px;border-radius:10px;font-size:13.5px;font-weight:800;background:var(--ink,#0F172A);color:var(--bg,#fff)!important;text-decoration:none!important;white-space:nowrap}@media(max-width:720px){.sh-in{gap:8px 10px}.sh-q{order:3;flex-basis:100%;max-width:none}}.sf{margin-top:48px;border-top:1px solid var(--line,#E5E8ED);background:var(--soft,#F5F7FA)}.sf-in{max-width:1080px;margin:0 auto;padding:28px 16px 36px;display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:22px;font-size:13.5px}.sf h4{margin:0 0 8px;font-size:13px;color:var(--ink,#0F172A)}.sf a{display:block;padding:4px 0;color:var(--sub,#4B5565)!important;text-decoration:none!important}.sf a:hover{color:var(--accent,#2563EB)!important}.sf p{margin:6px 0;color:var(--faint,#677284);font-size:12.5px;line-height:1.6}@media(max-width:720px){.sf-in{grid-template-columns:1fr 1fr}.sf-in>div:first-child{grid-column:1/-1}}.ad-box{margin:22px 0;min-height:120px}.ad-box .ad-l{font-size:11px;color:var(--faint,#677284);margin-bottom:4px}</style>';
 function shellParts(en) {
   const L = en ? "/en" : "";
@@ -518,10 +518,10 @@ function shellParts(en) {
     + (en
       ? col("Markets", [["/en/daily", "Daily recap"], ["/en/weekly", "Weekly recap"], ["/en/monthly", "Monthly recap"], ["/en/calendar", "Economic calendar"], ["/en/earnings", "Earnings calendar"], ["/en/dividends", "Dividends"]])
         + col("Stocks", [["/en/stocks/", "All stock pages"], ["/en/screener", "Stock screener"], ["/en/etf", "ETF comparison"], ["/en/compare", "Compare stocks"], ["/en/52-week-highs", "52-week highs & lows"], ["/en/market-hours", "Market hours"], ["/en/exchange", "Exchange rates"]])
-        + col("About", [["/en/about.html", "About"], ["/en/data-sources.html", "Data sources & editorial policy"], ["/en/faq.html", "FAQ"], ["/en/contact.html", "Contact"], ["/en/terms.html", "Terms"], ["/en/privacy.html", "Privacy"], ["/", "한국어"]])
+        + col("About", [["/en/about.html", "About"], ["/en/data-sources.html", "Data sources & editorial policy"], ["/en/faq.html", "FAQ"], ["/en/contact.html", "Contact"], ["/en/advertise.html", "Advertise"], ["/en/terms.html", "Terms"], ["/en/privacy.html", "Privacy"], ["/", "한국어"]])
       : col("시장", [["/daily", "마감 시황"], ["/weekly", "주간 정리"], ["/monthly", "월간 정리"], ["/calendar", "경제지표 일정"], ["/earnings", "실적 발표 일정"], ["/dividends", "배당 일정"]])
         + col("종목", [["/stocks/", "전체 종목"], ["/screener", "종목 찾기"], ["/etf", "ETF 비교"], ["/compare", "종목 비교"], ["/52-week-highs", "52주 신고가·신저가"], ["/market-hours", "미국 장 시간"], ["/exchange", "환율"]])
-        + col("정보", [["/about.html", "서비스 소개"], ["/data-sources.html", "데이터 출처·편집 원칙"], ["/faq.html", "자주 묻는 질문"], ["/contact.html", "문의"], ["/terms.html", "이용약관"], ["/privacy.html", "개인정보처리방침"], ["/en/", "English"]]))
+        + col("정보", [["/about.html", "서비스 소개"], ["/data-sources.html", "데이터 출처·편집 원칙"], ["/faq.html", "자주 묻는 질문"], ["/contact.html", "문의"], ["/advertise.html", "광고·제휴"], ["/terms.html", "이용약관"], ["/privacy.html", "개인정보처리방침"], ["/en/", "English"]]))
     + "</div></footer>"
     + '<script data-shell>(function(){var f=document.querySelector(".sh-q");if(!f)return;var i=f.querySelector("input"),u=f.querySelector(".sh-sug"),D=null,en=' + (en ? "true" : "false") + ',k=-1;'
     + 'function load(){if(D)return Promise.resolve(D);return fetch("/api/finance?type=search_index").then(function(r){return r.json()}).then(function(j){D=j.items||[];return D}).catch(function(){D=[];return D})}'
@@ -2401,12 +2401,21 @@ async function indexNowRun(dry) {
   await snapCmd(["SADD", "inow:sent", ...fresh], 8000);
   return { ok: true, status: r.status, candidates: urls.length, sent: fresh.length, sample: fresh.slice(0, 15) };
 }
+import { liveAffiliate, sponsorBox } from "./_monetize.js";
+// 동적 페이지(시황·일정) 상단에 진행 중인 영역 후원 한 줄. 정적 페이지(apply-shell)에는 넣지 않아 기간이 끝나면 바로 사라짐
+function withSponsor(b, slot, en) {
+  if (!slot || typeof b !== "string") return b;
+  const box = sponsorBox(slot, en); if (!box) return b;
+  const i = b.indexOf("</header>", b.indexOf('<header class="sh" data-shell>'));
+  return i > 0 ? b.slice(0, i + 9) + box + b.slice(i + 9) : b;
+}
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
   res.setHeader("Access-Control-Allow-Methods","GET,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers","Content-Type");
   if(req.method==="OPTIONS")return res.status(204).end();
-  { const _send = res.send.bind(res); res.send = (b) => _send(applyShell(b)); } // HTML 페이지에 공통 상단바·하단바
+  { const q = req.query || {}, slot = q.type === "weekly_page" ? "weekly" : q.type === "daily_page" ? "daily" : q.type === "release_page" && (q.k === "calendar" || q.k === "earnings") ? q.k : "";
+    const _send = res.send.bind(res); res.send = (b) => _send(withSponsor(applyShell(b), slot, q.lang === "en")); } // HTML 페이지에 공통 상단바·하단바 + 영역 후원
   const { type, symbol, query, resolution, country, from, to } = req.query;
   const sym = (symbol || "").toUpperCase();
   const notFound = () => { res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "public, s-maxage=300"); return res.status(404).send(notFoundHtml(req.query.lang === "en")); };
@@ -2423,6 +2432,25 @@ export default async function handler(req, res) {
       case "search_index": { // 상단 검색창 자동완성용 [티커, 한글명, 영문명]
         const n = await stockNames(); res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
         return res.status(200).json({ items: Object.keys(n.ko).sort().map((t) => [t, String(n.ko[t]).replace(/&amp;/g, "&"), String(n.en[t] || t).replace(/&amp;/g, "&")]) });
+      }
+      case "aff": { // /out/<id> → 등록부의 활성 제휴 주소로만 이동(열린 리디렉션 아님). 쿠키·IP 없이 월별·페이지별 횟수만 셈
+        res.setHeader("Cache-Control", "no-store"); res.setHeader("X-Robots-Tag", "noindex, nofollow");
+        const a = liveAffiliate(String(req.query.p || ""));
+        if (!a) return res.redirect(302, req.query.lang === "en" ? "/en/" : "/");
+        let from = ""; try { const u = new URL(String(req.headers.referer || "")); if (/(^|\.)astroiron\.com$/.test(u.hostname)) from = u.pathname.slice(0, 80); } catch {}
+        if (SNAP_URL && SNAP_TOK) { const ym = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
+          await Promise.allSettled([snapCmd(["HINCRBY", "aff:" + ym, a.id, 1], 800), from && snapCmd(["HINCRBY", "affpg:" + ym, a.id + " " + from, 1], 800)]); }
+        return res.redirect(302, a.url);
+      }
+      case "aff_stats": { // curl -H "Authorization: Bearer $CRON_SECRET" "https://astroiron.com/api/finance?type=aff_stats&m=2027-01"
+        res.setHeader("Cache-Control", "no-store");
+        const sec = process.env.CRON_SECRET || "";
+        if (!sec || String(req.headers.authorization || "") !== "Bearer " + sec) return res.status(401).json({ error: "unauthorized" });
+        if (!SNAP_URL || !SNAP_TOK) return res.status(503).json({ error: "no store" });
+        const ym = /^\d{4}-\d{2}$/.test(String(req.query.m || "")) ? String(req.query.m) : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
+        const pair = (arr) => { const o = {}; for (let i = 0; i + 1 < (arr || []).length; i += 2) o[arr[i]] = +arr[i + 1]; return o; };
+        const [byProg, byPage] = await Promise.all([snapCmd(["HGETALL", "aff:" + ym], 3000), snapCmd(["HGETALL", "affpg:" + ym], 3000)]);
+        return res.status(200).json({ month: ym, clicks: pair(byProg), byPage: pair(byPage) });
       }
       case "go": { res.setHeader("Cache-Control", "no-store"); return res.redirect(302, await goTarget(req.query.q, req.query.lang === "en")); }
       case "watch_events": { // 캘린더용: 관심종목 실적(추정)·배당락일
