@@ -127,11 +127,13 @@ export async function pool(items, size, fn) {
 
 export default async function handler(req, res) {
   // ── 인증 ──
-  if (process.env.CRON_SECRET) {
+  // CRON_SECRET이 없으면 거부 (설정이 빠져도 누구나 발송할 수 없게)
+  {
+    const secret = process.env.CRON_SECRET;
     const h = String(req.headers.authorization || "");
     const bearer = h.replace(/^Bearer\s+/i, "");
     const q = (req.query && (req.query.key || req.query.secret)) || "";
-    if (bearer !== process.env.CRON_SECRET && q !== process.env.CRON_SECRET) {
+    if (!secret || (bearer !== secret && q !== secret)) {
       return res.status(401).json({ error: "unauthorized" });
     }
   }
