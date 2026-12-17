@@ -92,6 +92,7 @@
 .wh1{fill:#26467f}.wh2{fill:#2f66bd}.wh3{fill:#4f97ec}.wh4{fill:#79c0ff}.wh5{fill:#a6dbff}
 .wheatlgd{position:absolute;right:10px;bottom:10px;z-index:4;display:flex;align-items:center;gap:6px;font-size:10px;color:rgba(200,220,255,.72);pointer-events:none}
 .wheatlgd i{width:38px;height:8px;border-radius:4px;background:linear-gradient(90deg,#26467f,#2f66bd,#4f97ec,#79c0ff,#a6dbff);display:inline-block}
+@media(max-width:900px){.worldwrap .whint,.worldwrap .wheatlgd{position:relative;left:auto;right:auto;bottom:auto}.worldwrap .whint{display:block;padding:6px 12px 0;line-height:1.45}.worldwrap .wheatlgd{padding:5px 12px 9px}} /* 좁은 화면: 안내·범례를 지도 아래 줄로(겹침 방지) */
   .chip{padding:5px 12px;font-size:12.5px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--sub);cursor:pointer}
   .chip.on{background:var(--charcoal);color:var(--bg);border-color:var(--charcoal);font-weight:700}
   .adbox{border:1px dashed var(--line-d);border-radius:12px;padding:14px;text-align:center;font-size:12px;color:var(--faint);background:var(--soft)}
