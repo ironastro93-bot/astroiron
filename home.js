@@ -241,6 +241,20 @@
       rows.map(function (r) { return '<a href="' + pre + r[0] + '" style="display:flex;align-items:center;gap:10px;padding:12px 6px;border-top:1px solid var(--line);text-decoration:none;color:var(--ink)"><span style="flex:1;min-width:0"><span style="display:block;font-weight:700;font-size:14px">' + r[1] + '</span><span style="display:block;font-size:12px;color:var(--faint);margin-top:2px">' + r[2] + '</span></span><span aria-hidden="true" style="color:var(--steel);font-weight:700;font-size:18px">›</span></a>'; }).join("") +
       "</div></section>";
   }
+  // 둘러보기 사진 배너 (한국어 홈, 닫으면 30일간 숨김)
+  function tourBanner() {
+    if (EN) return "";
+    try { var off = +localStorage.getItem("tourBnOff") || 0; if (off && Date.now() - off < 30 * 864e5) return ""; } catch (x) {}
+    return '<div class="tbn" id="tourBn"><a class="tbn-a" href="/tour.html" onclick="try{va(\'event\',{name:\'home_tour_banner\'})}catch(x){}">' +
+      '<img src="/img/tour/hero-desk.webp" width="1920" height="1315" alt="" decoding="async">' +
+      '<span class="tbn-t"><span class="tbn-k">ASTRO IRON 둘러보기</span><b>한국의 밤, 뉴욕의 시장을 읽다.</b><span class="tbn-s">처음 오셨다면 1분 만에 기능을 훑어보세요</span></span>' +
+      '<span class="tbn-go">둘러보기 <span aria-hidden="true">→</span></span></a>' +
+      '<button type="button" class="tbn-x" aria-label="둘러보기 배너 닫기" onclick="hideTourBn()">×</button></div>';
+  }
+  window.hideTourBn = function () {
+    try { localStorage.setItem("tourBnOff", String(Date.now())); } catch (x) {}
+    var b = document.getElementById("tourBn"); if (b) b.remove();
+  };
   window.renderHome = function () {
     state.homeMore = true;
     var recent = getList("recent"), watch = getList("watchlist");
@@ -249,6 +263,7 @@
     document.getElementById("app").innerHTML =
       '<div class="h-top"><div class="h-greet"><h1>' + T("오늘의 미국 증시", "US markets today") + "</h1>" + (typeof mktSessionBadge === "function" ? mktSessionBadge() : "") + "</div>" +
       '<div class="srow h-search" id="searchWrap"><svg class="h-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="tin" placeholder="' + T("종목·티커 검색 (예: 엔비디아, TSLA)", "Search stocks (e.g. NVDA, Apple)") + '" value="' + e(state.symbol || "") + '" autocomplete="off" aria-label="' + T("종목 검색", "Search stocks") + '"/><button class="btn" onclick="loadStock()">' + T("검색", "Search") + "</button></div></div>" +
+      tourBanner() +
       '<section class="card h-hero"><div id="homeHero" class="hc"><div class="hc-head"><div class="skel" style="height:14px;width:120px"></div><div class="skel" style="height:40px;width:220px;margin-top:10px"></div></div><div class="hc-plot"><div class="skel" style="height:100%"></div></div></div>' +
       '<div id="idxBoard" class="idxgrid h-idx" role="group" aria-label="' + T("지수 선택", "Choose index") + '">' + skelIdx + "</div></section>" +
       '<div id="pulseStrip" class="pstrip">' + pc + pc + pc + "</div>" +

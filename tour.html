@@ -58,12 +58,52 @@ img{display:block;max-width:100%;height:auto}
 h1{font-size:clamp(44px,8.4vw,112px);line-height:1.02;letter-spacing:-.045em;font-weight:800;margin:26px 0 0}
 h1 .l{display:block}
 h1 .m{color:var(--dim)}
+.nb{white-space:nowrap}
 .lead{max-width:560px;font-size:clamp(17px,1.6vw,20px);color:var(--sub);margin:26px 0 0;letter-spacing:-.01em}
 .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:34px;align-items:center}
 .q{display:flex;align-items:center;height:44px;border:1px solid var(--line2);border-radius:999px;padding:0 6px 0 16px;gap:8px;background:rgba(255,255,255,.03);min-width:0}
 .q input{background:none;border:0;color:var(--ink);font:inherit;font-size:15px;width:210px;outline:0;min-width:0}
 .q input::placeholder{color:var(--dim)}
 .q button{height:32px;border:0;border-radius:999px;background:rgba(255,255,255,.08);color:var(--ink);font:inherit;font-weight:700;font-size:13px;padding:0 12px;cursor:pointer}
+
+/* 진행 막대·포커스·목차 */
+.prog{position:fixed;left:0;right:0;top:0;height:2px;z-index:60;pointer-events:none}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,#4C8DFF,#9CC2FF);transform-origin:0 50%;transform:scaleX(var(--s,0))}
+a:focus-visible,button:focus-visible,input:focus-visible,.gal:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:8px}
+.top nav a{position:relative;transition:color .2s}
+.top nav a.on{color:var(--ink)}
+.top nav a.on::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:1px;background:var(--blue)}
+.hrow{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.cd{font-family:var(--mono);font-size:12.5px;color:var(--sub);letter-spacing:-.01em}
+.cd b{color:var(--ink);font-weight:600}
+
+/* 실시간 시세 띠 */
+.tick{position:relative;z-index:1;display:flex;align-items:stretch;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(7,9,13,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.tick[hidden]{display:none}
+.tick .lab{flex:none;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:0 18px;border-right:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--dim);white-space:nowrap}
+.tick .lab b{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:12px;font-weight:600}
+.tick .lab b::before{content:"";width:6px;height:6px;border-radius:50%;background:#22C55E}
+.tick .vp{flex:1;min-width:0;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.tick .tr{display:flex;width:max-content;animation:tick 70s linear infinite}
+.tick:hover .tr,.tick:focus-within .tr{animation-play-state:paused}
+@keyframes tick{to{transform:translateX(-50%)}}
+.tick a{display:inline-flex;align-items:baseline;gap:8px;padding:15px 20px;font-size:13.5px;white-space:nowrap;border-right:1px solid var(--line);transition:background .2s}
+.tick a:hover{background:rgba(255,255,255,.04)}
+.tick a b{font-weight:700;font-family:var(--mono);font-size:12.5px}
+.tick a span{color:var(--sub);font-size:12.5px}
+.tick a em{font-style:normal;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tick .u{color:var(--up)}.tick .d{color:var(--down)}.tick .z{color:var(--sub)}
+
+/* 기능 단계 표시 */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.steps button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:8px;font-size:12.5px;color:var(--dim);transition:color .3s}
+.steps button::before{content:"";height:2px;border-radius:2px;background:var(--line2);transition:background .4s}
+.steps button.on{color:var(--ink)}
+.steps button.on::before{background:var(--blue)}
+.steps button:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
+
+/* 휴대폰 사진 기울기 */
+.mohead .mph.in{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s var(--ease),opacity var(--t) var(--ease)}
 
 /* 사진 레이어 (실사 사진 + 실제 화면 합성) */
 .ph{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
@@ -200,6 +240,8 @@ footer a:hover{color:var(--ink)}
   .sec{padding:96px 0}
   .q input{width:150px}
   .spark{margin-top:44px;height:80px}
+  .tick .lab{padding:0 12px}
+  .tick a{padding:13px 16px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -207,6 +249,8 @@ footer a:hover{color:var(--ink)}
   .device{transform:none!important}
   .mapwrap{clip-path:none!important}
   .hero .ph img{transform:none!important}
+  .tick .vp{overflow-x:auto}
+  .mph{transform:none!important}
   .draw{stroke-dashoffset:0}
 }
 </style>
@@ -214,6 +258,7 @@ footer a:hover{color:var(--ink)}
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
+<div class="prog" aria-hidden="true"><i id="prog"></i></div>
 <header class="top" id="top">
   <div class="wrap">
     <a class="logo" href="/tour.html" aria-label="ASTRO IRON 둘러보기"><img src="/favicon.svg" alt="" width="22" height="22">ASTRO IRON</a>
@@ -226,8 +271,8 @@ footer a:hover{color:var(--ink)}
 <section class="hero" aria-labelledby="h">
   <div class="ph" aria-hidden="true"><picture><source media="(max-width:900px)" srcset="/img/tour/hero-desk-m.webp" width="900" height="864"><img id="hph" src="/img/tour/hero-desk.webp" width="1920" height="1315" alt="" fetchpriority="high" decoding="async"></picture></div>
   <div class="wrap">
-    <div class="clock rv" aria-live="off"><span class="dot" id="mdot"></span><span>서울 <b id="kst">--:--</b></span><span>뉴욕 <b id="nyt">--:--</b></span><span id="mst">미국 장 상태 확인 중</span></div>
-    <h1 id="h"><span class="l rv d1">한국의 밤,</span><span class="l m rv d2">뉴욕의 시장을 읽다.</span></h1>
+    <div class="hrow rv"><div class="clock" aria-live="off"><span class="dot" id="mdot"></span><span>서울 <b id="kst">--:--</b></span><span>뉴욕 <b id="nyt">--:--</b></span><span id="mst">미국 장 상태 확인 중</span></div><span class="cd" id="cd" title="미국 공휴일·조기 폐장은 반영하지 않습니다"></span></div>
+    <h1 id="h"><span class="l rv d1">한국의 밤,</span><span class="l m rv d2">뉴욕의 <span class="nb">시장을 읽다.</span></span></h1>
     <p class="lead rv d3">미국 장은 한국 시간으로 밤에 열립니다. ASTRO IRON은 그 시간을 위한 미국주식 정보 플랫폼입니다. 시세와 차트, 세계 뉴스, 경제 일정, AI 요약을 한국어로, 무료로.</p>
     <div class="cta rv d3">
       <a class="btn btn-p" href="/" data-ev="tour_cta_hero">앱 열기 <span class="ar" aria-hidden="true">→</span></a>
@@ -247,12 +292,17 @@ footer a:hover{color:var(--ink)}
   </div>
 </section>
 
+<section class="tick" id="tick" aria-label="주요 지수·종목 시세" hidden>
+  <div class="lab"><b>LIVE 시세</b><span id="tickAt">불러오는 중</span></div>
+  <div class="vp"><div class="tr" id="tickTr"></div></div>
+</section>
+
 <section class="wrap" aria-label="ASTRO IRON 한눈에">
   <div class="facts">
-    <div class="rv"><b>249</b><span>미국 주식·ETF 종목 페이지</span></div>
-    <div class="rv d1"><b>15초</b><span>시세 자동 갱신 주기</span></div>
-    <div class="rv d2"><b>34</b><span>직접 쓴 한국어 종목 해설</span></div>
-    <div class="rv d3"><b>0원</b><span>로그인 없이 바로 이용</span></div>
+    <div class="rv"><b data-n="249">249</b><span>미국 주식·ETF 종목 페이지</span></div>
+    <div class="rv d1"><b data-n="15" data-s="초">15초</b><span>시세 자동 갱신 주기</span></div>
+    <div class="rv d2"><b data-n="34">34</b><span>직접 쓴 한국어 종목 해설</span></div>
+    <div class="rv d3"><b data-n="0" data-s="원">0원</b><span>로그인 없이 바로 이용</span></div>
   </div>
 </section>
 
@@ -261,8 +311,8 @@ footer a:hover{color:var(--ink)}
     <span class="eyebrow rv">Product</span>
     <h2 id="ph" class="rv d1">장 전에 확인할 것들을<br><span class="m">한 곳에 모았습니다.</span></h2>
     <div class="story" style="margin-top:40px">
-      <div class="frame" aria-hidden="true">
-        <div class="device"><div class="bar"><i></i><i></i><i></i><span id="furl">astroiron.com</span></div>
+      <div class="frame">
+        <div class="device" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span id="furl">astroiron.com</span></div>
           <div class="shots" id="shots">
             <img class="on" src="/img/tour/desk-home.png" width="1440" height="900" alt="" loading="lazy">
             <img src="/img/tour/desk-stock.png" width="1440" height="900" alt="" loading="lazy">
@@ -270,6 +320,7 @@ footer a:hover{color:var(--ink)}
             <img src="/img/tour/desk-cal.png" width="1440" height="900" alt="" loading="lazy">
           </div>
         </div>
+        <div class="steps" role="group" aria-label="기능 단계 이동"><button type="button" class="on" data-go="0" aria-current="true">01 시장</button><button type="button" data-go="1">02 종목</button><button type="button" data-go="2">03 세계</button><button type="button" data-go="3">04 일정</button></div>
       </div>
       <div>
         <article class="chap on" data-i="0" data-url="astroiron.com">
@@ -373,11 +424,19 @@ footer a:hover{color:var(--ink)}
   // 시계·미국 장 상태 (서머타임은 Intl이 자동 반영, 휴장일은 반영 안 함)
   function hm(tz){return new Intl.DateTimeFormat("ko-KR",{timeZone:tz,hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date())}
   function ny(){var p=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()),o={};p.forEach(function(x){o[x.type]=x.value});return{d:o.weekday,m:(+o.hour%24)*60+ +o.minute}}
+  function dur(min){var d=Math.floor(min/1440),hh=Math.floor(min%1440/60),mm=min%60;return d?d+"일 "+hh+"시간":hh?hh+"시간 "+mm+"분":mm+"분"}
   function tick(){
     document.getElementById("kst").textContent=hm("Asia/Seoul");document.getElementById("nyt").textContent=hm("America/New_York");
     var n=ny(),wk=!/Sat|Sun/.test(n.d),s="장 마감",on=false;
     if(wk&&n.m>=570&&n.m<960){s="정규장 시간";on=true}else if(wk&&n.m>=240&&n.m<570)s="프리마켓 시간";else if(wk&&n.m>=960&&n.m<1200)s="애프터마켓 시간";else if(!wk)s="주말 휴장";
     document.getElementById("mst").textContent=s;document.getElementById("mdot").classList.toggle("on",on);
+    // 정규장 개장·마감까지 남은 시간 (공휴일 미반영)
+    var cd=document.getElementById("cd"),wd={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[n.d],left,txt;
+    if(on){left=960-n.m;txt="정규장 마감까지 <b>"+dur(left)+"</b>"}
+    else{var add=0;if(wk&&n.m<570)add=0;else{add=1;var w=(wd+1)%7;while(w===0||w===6){add++;w=(w+1)%7}}
+      left=add*1440+570-n.m;var at=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(Date.now()+left*60000));
+      txt="정규장 개장까지 <b>"+dur(left)+"</b> · 한국 시간 "+at}
+    cd.innerHTML=txt;
   }
   tick();setInterval(tick,20000);
 
@@ -391,6 +450,26 @@ footer a:hover{color:var(--ink)}
     if(!RM){var len=l.getTotalLength?Math.ceil(l.getTotalLength()):1200;l.style.setProperty("--len",len);l.classList.add("draw")}
   }).catch(function(){});
 
+  // 실시간 시세 띠 (실제 API, 지연 가능)
+  function q(t){return fetch("/api/finance?type="+t).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
+  Promise.all([q("indices"),q("movers")]).then(function(v){
+    var rows=((v[0]&&v[0].indices)||[]).concat((v[1]&&v[1].movers)||[]).filter(function(x){return x&&x.symbol&&typeof x.price==="number"});
+    if(rows.length<4)return;
+    var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+    var one=rows.map(function(x){var c=x.changePercent,cl=typeof c!=="number"?"z":c>0?"u":c<0?"d":"z",ct=typeof c!=="number"?"–":(c>0?"▲ ":c<0?"▼ ":"")+Math.abs(c).toFixed(2)+"%";
+      return '<a href="/stock/'+encodeURIComponent(x.symbol)+'" data-ev="tour_tick"><b>'+esc(x.symbol)+'</b><span>'+esc(x.name||"")+'</span><em>'+x.price.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+'</em><em class="'+cl+'">'+ct+'</em></a>'}).join("");
+    var tr=document.getElementById("tickTr");tr.innerHTML=one+(RM?"":one.replace(/<a /g,'<a tabindex="-1" aria-hidden="true" '));
+    document.getElementById("tickAt").textContent=hm("Asia/Seoul")+" 기준 · 지연 가능";document.getElementById("tick").hidden=false;
+  });
+
+  // 숫자 올라가기
+  var nums=document.querySelectorAll(".facts b[data-n]");
+  if(!RM&&"IntersectionObserver" in window){
+    var no=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;no.unobserve(e.target);var el=e.target,n=+el.dataset.n,s=el.dataset.s||"",t0=performance.now();
+      if(!n)return;(function step(t){var k=Math.min(1,(t-t0)/1100),v=Math.round(n*(1-Math.pow(1-k,3)));el.textContent=v+s;if(k<1)requestAnimationFrame(step)})(t0)})},{threshold:.6});
+    nums.forEach(function(el){if(el.getBoundingClientRect().top>innerHeight&&+el.dataset.n){el.textContent="0"+(el.dataset.s||"")}no.observe(el)});
+  }
+
   // 등장 애니메이션
   var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{rootMargin:"0px 0px -8% 0px"});
   document.querySelectorAll("main .rv:not(.hero .rv)").forEach(function(el){io.observe(el)});
@@ -398,12 +477,28 @@ footer a:hover{color:var(--ink)}
   // 챕터 ↔ 화면 전환
   var shots=document.querySelectorAll("#shots img"),furl=document.getElementById("furl"),chs=document.querySelectorAll(".chap");
   var co=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;var i=+e.target.dataset.i;
-    chs.forEach(function(c){c.classList.toggle("on",c===e.target)});shots.forEach(function(s,k){s.classList.toggle("on",k===i)});furl.textContent=e.target.dataset.url})},{rootMargin:"-45% 0px -45% 0px"});
+    chs.forEach(function(c){c.classList.toggle("on",c===e.target)});shots.forEach(function(s,k){s.classList.toggle("on",k===i)});furl.textContent=e.target.dataset.url;
+    stp.forEach(function(b,k){b.classList.toggle("on",k===i);if(k===i)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current")})})},{rootMargin:"-45% 0px -45% 0px"});
+  var stp=document.querySelectorAll(".steps button");
   chs.forEach(function(c){co.observe(c)});
+  stp.forEach(function(b){b.addEventListener("click",function(){var c=chs[+b.dataset.go];if(c)c.scrollIntoView({behavior:RM?"auto":"smooth",block:"center"})})});
+
+  // 상단 목차 현재 위치
+  var nav=document.querySelectorAll(".top nav a"),so=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;nav.forEach(function(a){a.classList.toggle("on",a.getAttribute("href")==="#"+e.target.id)})})},{rootMargin:"-50% 0px -50% 0px"});
+  ["product","map","mobile","trust"].forEach(function(id){var s=document.getElementById(id);if(s)so.observe(s)});
+
+  // 휴대폰 사진 기울기 (마우스 환경만)
+  var mph=document.querySelector(".mph");
+  if(mph&&!RM&&matchMedia("(hover:hover) and (pointer:fine)").matches){
+    mph.addEventListener("pointermove",function(ev){var r=mph.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width-.5,y=(ev.clientY-r.top)/r.height-.5;mph.style.setProperty("--ry",(x*8).toFixed(2)+"deg");mph.style.setProperty("--rx",(-y*8).toFixed(2)+"deg")});
+    mph.addEventListener("pointerleave",function(){mph.style.setProperty("--ry","0deg");mph.style.setProperty("--rx","0deg")});
+  }
 
   // 스크롤 진행도: 상단 바, 히어로 기기 각도, 지도 마스크
   var top=document.getElementById("top"),dev=document.getElementById("dev"),mw=document.getElementById("mw"),hph=document.getElementById("hph"),wide=matchMedia("(min-width:901px)"),raf=0;
+  var prog=document.getElementById("prog");
   function onScroll(){raf=0;var y=scrollY,vh=innerHeight;top.classList.toggle("solid",y>20);
+    prog.style.setProperty("--s",Math.min(1,y/Math.max(1,document.documentElement.scrollHeight-vh)).toFixed(4));
     if(RM)return;
     if(wide.matches&&y<vh*1.2)hph.style.transform="translate3d(0,"+(y*.22).toFixed(1)+"px,0) scale(1.04)";
     var r=dev.getBoundingClientRect();dev.style.setProperty("--p",Math.max(0,Math.min(1,1-(r.top-vh*.12)/(vh*.7))).toFixed(3));

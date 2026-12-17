@@ -892,3 +892,20 @@ html[data-size="xl"] #app{zoom:1.17}
 /* brand mark logo */
 .logo.logo-mark{background:none;padding:0;overflow:hidden;box-shadow:0 2px 8px rgba(59,130,246,.25)}
 .logo-mark img{width:100%;height:100%;display:block;border-radius:inherit}
+/* 홈 둘러보기 사진 배너 */
+.tbn{position:relative;margin:0 0 var(--s3);border-radius:var(--r-lg,16px);overflow:hidden;background:#07090D;box-shadow:var(--sh-2);isolation:isolate}
+.tbn-a{position:relative;display:flex;align-items:center;gap:16px;min-height:132px;padding:22px 64px 22px 26px;color:#F2F4F7;text-decoration:none}
+.tbn-a img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:82% 46%;z-index:-2;transform:scale(1.02);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.tbn-a::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(7,9,13,.94) 0%,rgba(7,9,13,.8) 38%,rgba(7,9,13,.2) 72%,rgba(7,9,13,.1) 100%)}
+.tbn-a:hover img{transform:scale(1.06)}
+.tbn-t{display:flex;flex-direction:column;gap:4px;min-width:0;flex:0 1 auto}
+.tbn-k{font-size:11px;font-weight:700;letter-spacing:.12em;color:#7FB0FF;text-transform:uppercase}
+.tbn-t b{font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.25;word-break:keep-all}
+.tbn-s{font-size:13px;color:rgba(242,244,247,.72);word-break:keep-all}
+.tbn-go{flex:none;margin-left:14px;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:999px;background:#F2F4F7;color:#07090D;font-weight:800;font-size:13.5px;transition:transform .2s}
+.tbn-a:hover .tbn-go{transform:translateX(3px)}
+.tbn-a:focus-visible{outline:2px solid #7FB0FF;outline-offset:-4px}
+.tbn-x{position:absolute;top:10px;right:10px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(7,9,13,.55);color:rgba(242,244,247,.85);font-size:18px;line-height:30px;cursor:pointer}
+.tbn-x:hover{background:rgba(7,9,13,.85);color:#fff}
+@media(max-width:640px){.tbn-a{flex-direction:column;align-items:flex-start;min-height:168px;padding:20px 50px 20px 20px}.tbn-go{margin-left:0}.tbn-a img{object-position:78% 44%}.tbn-a::before{background:linear-gradient(90deg,rgba(7,9,13,.92) 0%,rgba(7,9,13,.7) 55%,rgba(7,9,13,.35) 100%)}.tbn-t b{font-size:19px}.tbn-go{height:34px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){.tbn-a img,.tbn-go{transition:none}.tbn-a:hover img{transform:scale(1.02)}}
