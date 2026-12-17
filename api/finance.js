@@ -2709,7 +2709,7 @@ export default async function handler(req, res) {
       }
       case "fx": {
         const y = await yahooQuote("KRW=X");
-        return res.status(200).json({ usdkrw: y?.price ?? null });
+        return res.status(200).json({ usdkrw: y?.price ?? null, usdkrwChg: y?.changePercent ?? null });
       }
     }
 

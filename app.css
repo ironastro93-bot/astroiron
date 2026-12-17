@@ -520,6 +520,66 @@ footer{margin-top:48px;border-radius:16px;background:var(--charcoal-d);color:var
   .nw-t2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;font-weight:700;line-height:1.45;margin-bottom:4px}
   .nw-top:hover .nw-t,.nw-row:hover .nw-t2{color:var(--accent)}
   a.nw-top,a.nw-row{text-decoration:none}
+  /* ===== home v4: 상단 시세 띠 · 데스크톱 2단 · 카드별 출처/기준 시각 ===== */
+  .h-tape{display:flex;align-items:stretch;min-height:40px;margin:0 0 var(--s4);border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden}
+  .h-tape-vp{flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%)}
+  .h-tape-track{display:flex;align-items:center;width:max-content}
+  .h-tape-track.run{animation:hTape 60s linear infinite}
+  .h-tape-track:not(.run) .tp-dup{display:none}
+  .h-tape:hover .h-tape-track,.h-tape:focus-within .h-tape-track,.h-tape.paused .h-tape-track{animation-play-state:paused}
+  @keyframes hTape{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .tp-g{display:flex;align-items:center}
+  .tp-i{display:inline-flex;align-items:baseline;gap:6px;padding:10px 16px;border:0;border-right:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:12.5px;line-height:1.2;white-space:nowrap;cursor:default}
+  button.tp-i{cursor:pointer}
+  button.tp-i:hover .tp-n{color:var(--accent)}
+  .tp-n{font-weight:700;color:var(--sub)}
+  .tp-t{font-size:10px;font-weight:700;color:var(--faint);letter-spacing:.03em}
+  .tp-v{font-weight:800;font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums}
+  .tp-c{font-size:11.5px;font-weight:700;font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;color:var(--faint)}
+  .tp-c.up{color:var(--up)}.tp-c.down{color:var(--down)}
+  .h-tape-pp{flex:0 0 40px;display:flex;align-items:center;justify-content:center;border:0;border-left:1px solid var(--line);background:var(--card);color:var(--faint);cursor:pointer}
+  .h-tape-pp:hover{color:var(--ink)}
+  .h-tape-pp svg{width:11px;height:11px;fill:currentColor}
+  @media(prefers-reduced-motion:reduce){.h-tape-track.run{animation:none}.h-tape-vp{overflow-x:auto;scrollbar-width:none;-webkit-mask-image:none;mask-image:none}.h-tape-vp::-webkit-scrollbar{display:none}.tp-dup{display:none}.h-tape-pp{display:none}}
+  /* 출처 · 지연 · 기준 시각 */
+  .h-src{display:flex;flex-wrap:wrap;align-items:center;padding:0 var(--s5) var(--s3);margin-top:calc(-1 * var(--s2));font-size:10.5px;line-height:1.5;color:var(--faint)}
+  .h-src>span+span::before{content:"·";margin:0 5px;opacity:.7}
+  .h-src>span[hidden]{display:none}
+  .h-hero .h-src{padding:var(--s3) 0 0;margin-top:0}
+  /* 2단 배치: 좁은 화면은 data-o 순서대로 한 줄 (태블릿은 짝 카드 2개씩 나란히) */
+  .h-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);align-items:start;margin-bottom:var(--s4)}
+  .h-main,.h-side{display:contents}
+  .h-cols .card,.h-cols .h-recent{margin:0!important}
+  .h-cols .h-pair{align-self:stretch}
+  @media(max-width:1179px){
+    .h-cols [data-o="1"]{order:1}.h-cols [data-o="2"]{order:2}.h-cols [data-o="3"]{order:3}.h-cols [data-o="4"]{order:4}.h-cols [data-o="5"]{order:5}.h-cols [data-o="6"]{order:6}
+    .h-cols [data-o="7"]{order:7}.h-cols [data-o="8"]{order:8}.h-cols [data-o="9"]{order:9}.h-cols [data-o="10"]{order:10}.h-cols [data-o="11"]{order:11}.h-cols [data-o="12"]{order:12}
+  }
+  @media(min-width:900px) and (max-width:1179px){.h-cols{grid-template-columns:1fr 1fr}.h-cols [data-o]{grid-column:1/-1}.h-cols .h-pair{grid-column:auto}}
+  @media(min-width:1180px){
+    .h-top{display:flex;align-items:center;gap:var(--s5)}
+    .h-greet{margin:0;flex:0 0 auto}
+    .h-search{flex:1 1 auto;max-width:540px;margin-left:auto}
+    .h-cols{grid-template-columns:minmax(0,1fr) 344px;gap:var(--s5)}
+    .h-main,.h-side{display:flex;flex-direction:column;gap:var(--s4);min-width:0}
+    .h-side .sec-h,.h-side .h-src,.h-side .h-pad{padding-left:var(--s4);padding-right:var(--s4)}
+    .h-side .wl-row{flex-direction:column;gap:0;overflow:visible;padding:0 var(--s2) var(--s3)}
+    .h-side .wl{border:0;border-top:1px solid var(--line);border-radius:0;padding:9px var(--s2);background:none}
+    .h-side .wl:first-child{border-top:0}
+    .h-side .wl-q{margin-left:auto}
+    .h-side .nw-top,.h-side .nw-row,.h-side .cl-row{padding-left:var(--s4);padding-right:var(--s4)}
+    .h-side .gauge{width:190px}
+  }
+  /* 다가오는 일정 */
+  .cl-row{width:100%;display:flex;align-items:center;gap:var(--s3);padding:10px var(--s5);border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  .cl-row:first-child{border-top:0}
+  .cl-row:hover{background:var(--soft)}
+  .cl-d{flex:0 0 auto;min-width:42px;padding:3px 6px;border-radius:6px;background:var(--soft);color:var(--sub);font-size:11px;font-weight:800;text-align:center}
+  .cl-d.soon{background:var(--accent-soft);color:var(--accent)}
+  .cl-t{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cl-w{flex:0 0 auto;font-size:11px;color:var(--faint)}
+  #hCal{padding-bottom:var(--s3)}
+  @media(max-width:640px){.tp-i{padding:9px 12px;font-size:12px}.h-src,.cl-row{padding-left:var(--s4);padding-right:var(--s4)}}
   /* mobile */
   @media(max-width:640px){
     .h-greet h1{font-size:22px}
