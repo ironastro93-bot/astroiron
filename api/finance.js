@@ -2362,7 +2362,7 @@ async function stockPage(t, en) {
     block = stockBlock(sym, name, d, en, koNews);
     up = upcomingCard(sym, name, d, en);
   } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
-  let html = tpl.replace(/<title>([^<]*)<\/title>/, (m0, t0) => (t0.replace(/&amp;/g, "&").length > 70 ? `<title>${t0.replace(/ \| ASTRO IRON$/, "")}</title>` : m0)).replace("</head>", STOCK_CSS + "</head>")
+  let html = tpl.replace(/<title>([^<]*)<\/title>/, (m0, t0) => { const len = (x) => x.replace(/&amp;/g, "&").length; if (len(t0) <= 70) return m0; let t1 = t0.replace(/ \| ASTRO IRON$/, ""); if (len(t1) > 70) t1 = t1.replace(" Stock Price, Chart &amp; Outlook ", " Price &amp; Outlook "); return `<title>${t1}</title>`; }).replace("</head>", STOCK_CSS + "</head>")
     .replace(/content="https:\/\/astroiron\.com\/og-v2(-en)?\.png"/, `content="https://astroiron.com/og/stock/${t}${en ? "-en" : ""}.png"`);
   const iN = html.indexOf('<div class="card note">'), i = iN > 0 ? iN : html.indexOf('<div class="card"><h2>'); // 시세·지표 → 직접 쓴 해설 순서
   const peersH = block ? await sectorPeersHtml(sym, en).catch(() => "") : "";
