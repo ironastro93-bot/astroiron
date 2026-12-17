@@ -83,18 +83,34 @@ async function incrWithTtl(key, ttl) {
 }
 function dayStr() { return new Date().toISOString().slice(0, 10).replace(/-/g, ""); }
 // 반환: {ok:true} 또는 {ok:false, msg}
-export async function quotaCheck(ip, isPremium, sub, task) {
+// 같은 날 같은 사용자의 같은 분석 단위는 처음 한 번만 셈(Upstash SET NX는 원자적이라 동시에 와도 1회). 장애·미설정이면 인스턴스 메모리
+const _seen = new Map();
+async function firstToday(key) {
+  if (Q_URL && Q_TOK) { try { return (await uq(["SET", key, "1", "NX", "EX", "172800"])) === "OK"; } catch (e) {} }
+  if (_seen.has(key)) return false;
+  _seen.set(key, 1); if (_seen.size > 5000) _seen.delete(_seen.keys().next().value);
+  return true;
+}
+// 한도 초과로 거절된 분석은 표시를 지움(남겨 두면 같은 종목 재시도가 공짜로 통과함)
+async function forgetToday(key) {
+  _seen.delete(key);
+  if (Q_URL && Q_TOK) { try { await uq(["DEL", key]); } catch (e) {} }
+}
+// unit: 종목 분석 한 번(요약·리스크·시나리오가 따로 와도 같은 종목이면 1회) / 심층 분석은 종목별 따로 1회
+export async function quotaCheck(ip, isPremium, sub, task, unit) {
   try {
     const b = await incrWithTtl("q:b:" + ip, 10);       // 버스트: 10초 창
     if (b > AI_BURST) return { ok: false, msg: "요청이 너무 빨라요. 잠시 후 다시 시도해 주세요." };
     if (!COUNTED.has(task)) return { ok: true };        // 배경 작업은 일일 집계 제외(버스트만 적용)
     const day = dayStr();
+    const uk = unit ? "q:u:" + (isPremium ? "p:" + (sub || ip) : "f:" + ip) + ":" + day + ":" + unit : null;
+    if (uk && !(await firstToday(uk))) return { ok: true }; // 오늘 이미 센 분석(한도 안에서 센 것만 남아 있음)
     if (isPremium) {
       const n = await incrWithTtl("q:p:" + (sub || ip) + ":" + day, 172800);
-      if (n > PRO_DAILY) return { ok: false, msg: "오늘 이용량이 많아 잠시 제한됐어요(공정사용 정책). 잠시 후 다시 시도해 주세요." };
+      if (n > PRO_DAILY) { if (uk) await forgetToday(uk); return { ok: false, msg: "오늘 이용량이 많아 잠시 제한됐어요(공정사용 정책). 잠시 후 다시 시도해 주세요." }; }
     } else {
       const n = await incrWithTtl("q:f:" + ip + ":" + day, 172800);
-      if (n > FREE_DAILY) return { ok: false, msg: "오늘 무료 AI 분석 " + FREE_DAILY + "회를 모두 사용했어요. 내일 다시 이용하시거나 Premium에서 무제한으로 이용하세요." };
+      if (n > FREE_DAILY) { if (uk) await forgetToday(uk); return { ok: false, msg: "오늘 무료 AI 분석 " + FREE_DAILY + "회를 모두 사용했어요. 내일 다시 이용하시거나 Premium에서 무제한으로 이용하세요." }; }
     }
     return { ok: true };
   } catch (e) { return { ok: true }; }                  // 저장소 장애 시 서비스는 계속(통과)
@@ -348,22 +364,31 @@ export default async function handler(req, res) {
     const lang = (body && body.lang === "en") ? "en" : "ko"; // 영어판(/en/)은 lang:"en"
     const FAST_TASK = ["translate_news","news_summary","news_sentiment","market_summary","watch_brief","news_explain","board_qa","board_mod"].includes(task);
     const isPremium = verifyToken(body && body.proToken) || (!process.env.PRO_SECRET && !!premium);
-    const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task);
+    // 종목 분석의 공용 캐시는 무료 횟수 검사보다 먼저 확인: 오늘 이미 만들어진 분석은 비용이 0이라 횟수를 쓰지 않음
+    // (같은 날(뉴욕 기준) 같은 종목은 모두에게 같은 결과. 요청 속도 제한은 위 rateLimited가 계속 적용)
+    const stockSym = STOCK_TASKS.has(task) ? String((context && context.ticker) || "").toUpperCase().trim() : "";
+    let skey = null;
+    if (/^[A-Z0-9.]{1,6}$/.test(stockSym)) {
+      skey = "ai3:" + task + ":" + lang + ":" + (isPremium ? "p" : "f") + ":" + stockSym + ":" + etDate();
+      const hit = await sharedGet(skey), cp = +(context && context.price), hp = hit && hit._meta ? +hit._meta.price : 0;
+      // 분석 뒤 가격이 3% 넘게 움직였으면 새로 분석. 앱이 보낸 가격은 '확인 신호'로만 쓰고 판단은 서버 시세로(가짜 가격으로 재생성 유도 방지)
+      let stale = false;
+      if (hit && cp > 0 && hp > 0 && Math.abs(cp / hp - 1) > 0.03) { const sp = await quotePrice(stockSym); stale = !!(sp && Math.abs(sp / hp - 1) > 0.03); }
+      if (hit && !stale) return res.status(200).json({ ...hit, _meta: { ...(hit._meta || {}), cached: true } });
+    }
+    // 무료 횟수를 다 쓴 앱은 cacheOnly로 요청함: 저장된 분석이 없으면 새로 만들지 않고 알려 줌(횟수도 쓰지 않음)
+    if (STOCK_TASKS.has(task) && body && body.cacheOnly === true) return res.status(200).json({ aiUnavailable: true, cacheMiss: true });
+    // 화면의 '무료 5회'는 분석 횟수라서, 한 분석이 요약·리스크로 나눠 와도 같은 종목이면 하루 1회로 셈
+    const _unit = /^[A-Z0-9.]{1,6}$/.test(stockSym) ? (task === "stock_deep" ? "d:" : "a:") + stockSym : null;
+    const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task, _unit);
     if (!_q.ok) return res.status(429).json({ error: _q.msg, aiUnavailable: true, limited: true });
     const depth = isPremium ? "심층적으로 (기업 개요·성장성·경쟁 환경 포함)" : "간결하게 (핵심만)";
-    // 종목 분석: 서버가 직접 모은 데이터로만 분석, 같은 날(뉴욕 기준) 같은 종목은 모두에게 같은 결과(공용 캐시).
+    // 종목 분석: 서버가 직접 모은 데이터로만 분석.
     // 서버 데이터를 못 모으면 앱이 보낸 값으로 분석하되 공용 캐시에는 넣지 않음(사용자 입력이 다른 사람 화면에 퍼지지 않게)
-    let base = null, asOf = null, skey = null, ind = null, srcList = null;
+    let base = null, asOf = null, ind = null, srcList = null;
     if (STOCK_TASKS.has(task)) {
-      const sym = String((context && context.ticker) || "").toUpperCase().trim();
-      if (/^[A-Z0-9.]{1,6}$/.test(sym)) {
-        skey = "ai3:" + task + ":" + lang + ":" + (isPremium ? "p" : "f") + ":" + sym + ":" + etDate();
-        const hit = await sharedGet(skey), cp = +(context && context.price), hp = hit && hit._meta ? +hit._meta.price : 0;
-        // 분석 뒤 가격이 3% 넘게 움직였으면 새로 분석. 앱이 보낸 가격은 '확인 신호'로만 쓰고 판단은 서버 시세로(가짜 가격으로 재생성 유도 방지)
-        let stale = false;
-        if (hit && cp > 0 && hp > 0 && Math.abs(cp / hp - 1) > 0.03) { const sp = await quotePrice(sym); stale = !!(sp && Math.abs(sp / hp - 1) > 0.03); }
-        if (hit && !stale) return res.status(200).json({ ...hit, _meta: { ...(hit._meta || {}), cached: true } });
-        const sf = await stockFacts(sym, task === "stock_deep");
+      if (skey) {
+        const sf = await stockFacts(stockSym, task === "stock_deep");
         if (sf) {
           base = sf.facts; asOf = sf.asOf;
           srcList = lang === "en" ? ["Finnhub quote", "Finnhub financial metrics"] : ["Finnhub 시세", "Finnhub 재무지표"];
