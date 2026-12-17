@@ -115,7 +115,7 @@ function pushRecent(sym,name){const r=getList("recent").filter(x=>x.ticker!==sym
 
 // ═══ API ═══
 // 영어판: API가 돌려주는 한국어 라벨을 영어로 바꿈
-const _KO_DATA={"나스닥100":"Nasdaq 100","다우존스":"Dow Jones","러셀2000":"Russell 2000","미국전체":"Total US Market","배당ETF":"Dividend ETF","기술":"Technology","금융":"Financials","에너지":"Energy","헬스케어":"Health Care","임의소비재":"Consumer Discretionary","산업재":"Industrials","필수소비재":"Consumer Staples","유틸리티":"Utilities","소재":"Materials","리츠":"Real Estate","통신":"Communication Services","연간 보고서":"Annual report","분기 보고서":"Quarterly report","수시 공시":"Current report","상장 신고서":"Registration statement","증권 신고서":"Securities registration","경제":"Economy","정치":"Politics","글로벌":"Global","미국 2년물":"US 2-Year","미국 10년물":"US 10-Year","미국 30년물":"US 30-Year","달러인덱스(광의)":"Dollar index (broad)","금 ($/oz)":"Gold ($/oz)","은 ($/oz)":"Silver ($/oz)","WTI 유가 ($/bbl)":"WTI crude ($/bbl)","천연가스 ($/MMBtu)":"Natural gas ($/MMBtu)","금융 데이터 요청이 많아요. 잠시 후 다시 시도해 주세요.":"Too many data requests. Please try again in a moment.","잘못된 티커":"Invalid ticker","티커를 확인해 주세요.":"Please check the ticker.","티커는 영문·숫자 1~6자로 입력해 주세요.":"Tickers are 1 to 6 letters or digits.","금융 데이터를 불러오지 못했어요.":"Could not load market data.","거시 데이터를 불러오지 못했어요.":"Could not load macro data."};
+const _KO_DATA={"나스닥100":"Nasdaq 100","다우존스":"Dow Jones","러셀2000":"Russell 2000","미국전체":"Total US Market","배당ETF":"Dividend ETF","기술":"Technology","금융":"Financials","에너지":"Energy","헬스케어":"Health Care","임의소비재":"Consumer Discretionary","산업재":"Industrials","필수소비재":"Consumer Staples","유틸리티":"Utilities","소재":"Materials","리츠":"Real Estate","통신":"Communication Services","연간 보고서":"Annual report","분기 보고서":"Quarterly report","수시 공시":"Current report","상장 신고서":"Registration statement","증권 신고서":"Securities registration","경제":"Economy","정치":"Politics","국내":"National","글로벌":"Global","미국 2년물":"US 2-Year","미국 10년물":"US 10-Year","미국 30년물":"US 30-Year","달러인덱스(광의)":"Dollar index (broad)","금 ($/oz)":"Gold ($/oz)","은 ($/oz)":"Silver ($/oz)","WTI 유가 ($/bbl)":"WTI crude ($/bbl)","천연가스 ($/MMBtu)":"Natural gas ($/MMBtu)","금융 데이터 요청이 많아요. 잠시 후 다시 시도해 주세요.":"Too many data requests. Please try again in a moment.","잘못된 티커":"Invalid ticker","티커를 확인해 주세요.":"Please check the ticker.","티커는 영문·숫자 1~6자로 입력해 주세요.":"Tickers are 1 to 6 letters or digits.","금융 데이터를 불러오지 못했어요.":"Could not load market data.","거시 데이터를 불러오지 못했어요.":"Could not load macro data."};
 function _enData(x){if(typeof x==="string")return Object.prototype.hasOwnProperty.call(_KO_DATA,x)?_KO_DATA[x]:x;if(Array.isArray(x))return x.map(_enData);if(x&&typeof x==="object"){for(const k in x)x[k]=_enData(x[k]);}return x}
 async function finApi(type,params={}){return _enData(await _finApiRaw(type,params))}
 async function _finApiRaw(type,params={}){
@@ -724,7 +724,7 @@ async function scanBoardAI(){
     if(!r){_modFailAt=Date.now();break}ch.forEach((x,j)=>{if(r[j]){m[x.id]=r[j].b?1:0;if(r[j].b)changed=true}});_modSave()}}finally{_modBusy=false}
   if(changed&&state.view==="board")paintBoardMsgs(false);
 }
-window.validateNick=(nick)=>{const n=String(nick||"").trim();if(!n)return{ok:false,msg:"Please enter a username"};const len=[...n].length;if(len<2||len>16)return{ok:false,msg:"Username must be 2–16 characters"};if(_hitList(FILTER.hard,normHard(n))||_hitList(FILTER.spam,normText(n)))return{ok:false,msg:"Username contains a phrase that cannot be used"};return{ok:true,nick:n}};
+window.validateNick=(nick)=>{const n=String(nick||"").trim();if(!n)return{ok:false,msg:"Please enter a username"};const len=[...n].length;if(len<2||len>16)return{ok:false,msg:"Username must be 2–16 characters"};if(_hitList(FILTER.hard,normHard(n))||_hitList(FILTER.spam,normText(n)))return{ok:false,msg:"Username contains a phrase that cannot be used"};if(_reservedNick(n))return{ok:false,msg:"That username could be mistaken for staff or Ironbot"};return{ok:true,nick:n}};
 function renderDiscuss(ticker){
   const posts=getList("discuss_"+ticker);
   return `<p style="font-size:12px;color:var(--faint);margin-bottom:12px;line-height:1.6">${ticker} investment memo (saved on this device only)</p>
@@ -1456,11 +1456,11 @@ function applyHeat(counts){
     const nm=p.getAttribute("data-nm")||c;p.setAttribute("aria-label",nm+" News"+(counts[c]!=null?(" About "+n+" items"):""));
   });
   const box=document.getElementById("worldMapBox");
-  if(box&&!document.getElementById("wheatlgd")){const l=document.createElement("div");l.id="wheatlgd";l.className="wheatlgd";l.innerHTML='Fewer news stories <i></i> More';box.appendChild(l)}
+  if(box&&!document.getElementById("wheatlgd")){const l=document.createElement("div");l.id="wheatlgd";l.className="wheatlgd";l.innerHTML='News in the last 12 hours: fewer <i></i> more';box.appendChild(l)}
 }
 function worldBriefCard(code,ko,flag,items){
   if(!items||!items.length)return '';
-  const rows=items.slice(0,3).map(it=>'<a href="'+esc(it.url)+'" target="_blank" rel="noreferrer" class="newslink" style="display:block;font-size:12.5px;line-height:1.5;padding:5px 0;border-top:1px solid var(--line)">'+esc((state.newsKo&&it._ko)?it._ko:it.title)+' <span style="color:var(--faint);font-size:10.5px">· '+esc(it.source||"")+'</span></a>').join("");
+  const rows=items.slice(0,3).map(it=>'<a href="'+esc(it.url)+'" target="_blank" rel="noreferrer" class="newslink" style="display:block;font-size:12.5px;line-height:1.5;padding:5px 0;border-top:1px solid var(--line)">'+esc((state.newsKo&&it._ko)?it._ko:it.title)+' <span style="color:var(--faint);font-size:10.5px">· '+esc(it.source||"")+(it.datetime?' · '+relTime(it.datetime):'')+'</span></a>').join("");
   return '<div class="card" style="margin-bottom:10px"><div style="padding:12px 16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px"><div style="font-weight:800;font-size:13.5px">'+flag+' '+esc(ko)+'</div><button class="btn-g" style="font-size:11px" onclick="openCountry(\''+code+'\')">All →</button></div>'+rows+'</div></div>';
 }
 async function loadWorldBrief(){
@@ -1479,7 +1479,7 @@ function renderNews(){
   const world=!!state.newsCountry;const watch=!!state.newsWatch;
   let cats;
   if(watch){var _tk=[];(window._news||[]).forEach(function(x){if(x.category&&_tk.indexOf(x.category)<0)_tk.push(x.category)});cats=["All"].concat(_tk);}
-  else if(world)cats=["All","Economy","Politics"];
+  else if(world)cats=["All","Economy","National"];
   else cats=["All","Global","Market","Economy","Earnings","Technology","AI","Crypto"];
   const all=window._news||null;const cat=state.newsCat||"All";const show=state.newsShow||12;
   const filtered=all?(cat==="All"?all:all.filter(x=>x.category===cat)):null;
@@ -1495,7 +1495,7 @@ function renderNews(){
     body=parts.join("");
   }
   document.getElementById("app").innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h1 style="margin:0">News</h1><span class="live"><span class="live-dot"></span>LIVE</span></div>
-  <p class="lede" style="margin-bottom:12px">${watch?"News about your watchlist only. Titles, sources, and original links are shown.":world?"Live political and economic news from the selected country. Titles, sources, and original links are shown.":"US market headlines and global news. Titles, sources, and original links are shown; AI generates summaries and sentiment analysis."}</p>
+  <p class="lede" style="margin-bottom:12px">${watch?"News about your watchlist only. Titles, sources, and original links are shown.":world?"Business and national news from the selected country in the last 24 hours. Titles, sources, and original links are shown.":"US market headlines and global news. Titles, sources, and original links are shown; AI generates summaries and sentiment analysis."}</p>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
     <select class="sel" aria-label="Select a country" onchange="setNewsCountry(this.value)">${newsCountryOpts()}</select>
     <div style="display:flex;gap:6px"><button class="chip ${watch?"on":""}" style="white-space:nowrap" onclick="setNewsWatch(${watch?"false":"true"})">Watchlist</button><button class="chip" style="white-space:nowrap" onclick="aiNewsSentiment()">Sentiment Analysis</button><button class="chip ${state.newsKo?"on":""}" style="white-space:nowrap" onclick="toggleNewsKo()">${state.newsKo?"🇰🇷 Korean ✓":"🇬🇧 Original (English)"}</button></div>
@@ -1609,7 +1609,7 @@ function setDocMeta(){
       d=nm+"("+state.symbol+") Real-time stock prices"+(p!=null?" $"+fmt(p):"")+" · Charts, financials, dividends, analyst ratings, recent news, and AI analysis in Korean.";
       canon=SEO_PAGES.has(String(state.symbol).toLowerCase())?location.origin+"/en/stocks/"+String(state.symbol).toLowerCase()+".html":location.origin+"/en/stock/"+state.symbol; // 정적 종목 페이지가 있으면 그쪽이 대표 주소
     } else if(state.view==="news"){ t="Live US and Global Stock Market News | ASTRO IRON"; d="US market headlines and global news in Korean. AI summaries and sentiment analysis included."; }
-    else if(state.view==="map"){ t="Global News Map · Today’s News by Country | ASTRO IRON"; d="Select a country on the world map to read its economic and political news for today in Korean."; }
+    else if(state.view==="map"){ t="Global News Map · Today’s News by Country | ASTRO IRON"; d="Select a country on the world map to read today's business and national headlines from that country."; }
     else if(state.view==="cal"){ t="Global Economic Calendar · FOMC, ECB, BoJ, Bank of Korea | ASTRO IRON"; d="See rate decisions from the US, Europe, Japan, South Korea, and China, along with key indicators and earnings dates for your watchlist."; }
     else if(state.view==="board"){ t="US Stock Investor Forum | ASTRO IRON"; d="Real-time discussion and information sharing for US-stock investors. Join without signing in."; }
     document.title=t;
@@ -1675,9 +1675,13 @@ function bindCompareSearch(){const inp=document.getElementById("cmpIn");if(!inp)
 // ═══ 뷰: 토론방 (실시간 채팅 · 닉네임 기억 · 토스풍) ═══
 function boardShared(){return fbEnabled()&&_fb.ready}
 function boardNick(){return localStorage.getItem("boardNick")||""}
+// 아이언봇 사칭 차단: 공유 게시판의 봇 표시는 서버 계정(__ironbot__) 글이나 기준 시각 이전 글만 인정. 그 뒤 사용자 계정으로 올라온 bot 글·예약 닉네임 글은 숨김
+const BOT_CUTOFF=Date.UTC(2026,11,16,19,0);
+function _isBotPost(x){return x.uid==="__ironbot__"||(!!x.bot&&(!!x.local||(x.t||0)<BOT_CUTOFF))}
+function _reservedNick(n){n=String(n||"").trim();return /아이언\s*봇|iron\s*bot/i.test(n)||/^(운영자|관리자|astro\s*iron|아스트로\s*아이언)$/i.test(n)}
 function _boardList(){
-  if(boardShared())return (window._boardPosts||[]);
-  return getList("board").slice().sort((a,b)=>a.id-b.id).map(x=>({id:x.id,uid:"local",name:x.name,text:x.text,t:x.t||x.id}));
+  if(boardShared()){const mine=window._botLocal||[],all=window._boardPosts||[];return mine.length?all.concat(mine).sort((a,b)=>(a.t||0)-(b.t||0)):all}
+  return getList("board").slice().sort((a,b)=>a.id-b.id).map(x=>({id:x.id,uid:"local",name:x.name,text:x.text,bot:!!x.bot,local:true,t:x.t||x.id}));
 }
 function subBoard(){
   if(!boardShared()||window._boardSub)return;
@@ -1691,7 +1695,7 @@ function _avatarColor(name){var h=0;name=String(name||"");for(var i=0;i<name.len
 function paintBoardMsgs(stick){
   const box=document.getElementById("chatmsgs");if(!box)return;
   const hidden=getList("boardHidden");
-  const list=_boardList().filter(x=>!hidden.includes(x.id) && (x.reports||0)<3 && !moderate(x.text).block && !_badNick(x.name) && !_modBlocked(x.id));
+  const list=_boardList().filter(x=>!hidden.includes(x.id) && (x.reports||0)<3 && !moderate(x.text).block && !_badNick(x.name) && !_modBlocked(x.id) && (_isBotPost(x)||(!x.bot&&!_reservedNick(x.name))));
   const shared=boardShared();
   const mineUid=shared?boardCid():"local";
   const authUid=(shared&&_fb.user)?_fb.user.uid:null; // 로그인 회원 uid(새 글의 작성자 확인)
@@ -1704,7 +1708,7 @@ function paintBoardMsgs(stick){
     var day=d.getFullYear()+". "+(d.getMonth()+1)+". "+d.getDate()+".";
     var time=pad(d.getHours())+":"+pad(d.getMinutes());
     if(day!==lastDay){html+='<div class="chatDay"><span>'+day+'</span></div>';lastDay=day;lastUid=null;}
-    var isBot=x.bot||x.uid==="__ironbot__";
+    var isBot=_isBotPost(x);
     var me=!isBot&&(x.uid===mineUid||(!!authUid&&x.uid===authUid));
     var cont=(x.uid===lastUid)&&((t-lastT)<300000);
     var nx=list[i+1], nt=nx?(nx.t||nx.id):0, nd=nx?new Date(nt):null;
@@ -1716,7 +1720,7 @@ function paintBoardMsgs(stick){
     }else{
       var act=isBot?'':(shared?'<button class="cact" onclick="reportBoard(\''+x.id+'\')">Report</button>':'<button class="cact" onclick="delBoard(\''+x.id+'\')">Delete</button>');
       var av=cont?'<div class="cav" style="visibility:hidden"></div>':'<div class="cav" style="background:'+(isBot?'linear-gradient(135deg,#2F6BFF,#7C4CE0)':_avatarColor(x.name))+'">'+(isBot?'🤖':esc((x.name||"?").slice(0,1)))+'</div>';
-      html+='<div class="crow">'+av+'<div class="ccol">'+(cont?'':'<div class="cnm">'+(isBot?'Ironbot <span style="font-size:9px;font-weight:800;color:var(--steel);border:1px solid var(--steel);border-radius:4px;padding:0 3px">AI</span>':esc(x.name||"Anonymous"))+'</div>')+'<div class="cbrow"><div class="cbub'+(isBot?' bot':'')+'">'+esc(x.text)+'</div>'+timeHtml+act+'</div></div></div>';
+      html+='<div class="crow">'+av+'<div class="ccol">'+(cont?'':'<div class="cnm">'+(isBot?'Ironbot <span style="font-size:9px;font-weight:800;color:var(--steel);border:1px solid var(--steel);border-radius:4px;padding:0 3px">AI</span>':esc(x.name||"Anonymous"))+'</div>')+'<div class="cbrow"><div class="cbub'+(isBot?' bot':'')+'">'+esc(x.text)+'</div>'+timeHtml+act+'</div>'+(isBot&&x.local&&shared?'<div style="font-size:10.5px;color:var(--faint);margin:3px 0 0 2px">Only you can see this answer</div>':'')+'</div></div>';
     }
     lastUid=x.uid;lastT=t;
   }
@@ -1772,7 +1776,7 @@ async function ironbotReply(q){
     const r=await aiApi("board_qa",null,q);
     const ans=(r&&!r.aiUnavailable&&r.answer)?String(r.answer).slice(0,900):"Could not generate a reply right now. Please try again shortly and include 'Ironbot' in your question.";
     if(boardShared()){
-      try{if(_fb.user)await _fb.db.collection("board").add({uid:_fb.user.uid,name:"Ironbot",text:ans,bot:true,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}
+      (window._botLocal=window._botLocal||[]).push({id:"bot"+Date.now(),uid:"__ironbot_local__",name:"Ironbot",text:ans,bot:true,local:true,t:Date.now()});paintBoardMsgs(true);
     }else{
       const at=new Date().toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
       const list=getList("board");list.push({id:Date.now(),name:"Ironbot",text:ans,bot:true,at});setList("board",list);paintBoardMsgs(true);
@@ -2027,7 +2031,7 @@ document.getElementById("quotaBtn").addEventListener("click",()=>{if(!isPro())sh
 try{document.getElementById("authBtn").addEventListener("click",function(){if(_fb&&_fb.user){try{openAcct()}catch(e){if(window.confirm("Log out?"))fbLogout();}}else{fbLogin();}})}catch(e){}
 document.getElementById("proModal").addEventListener("click",hidePro);
 document.getElementById("closeModal").addEventListener("click",hidePro);
-document.getElementById("unlockBtn").addEventListener("click",async()=>{var raw=document.getElementById("proCode").value.trim();var err=document.getElementById("codeErr");if(!raw){if(err)err.style.display="block";return}try{var r=await fetch("/api/redeem",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:raw})});var d=await r.json().catch(()=>({}));if(d&&d.ok&&d.token){try{localStorage.setItem("proToken",d.token);localStorage.setItem("proExp",String(d.exp||0))}catch(_){}try{trackEvent&&trackEvent("premium_unlock",{via:"server"})}catch(_){}hidePro();render();return}if(d&&!d.unconfigured){if(err)err.style.display="block";return}}catch(e){}if(await sha256(raw.toUpperCase())===PRO_HASH){try{localStorage.setItem("pro",PRO_HASH)}catch(_){}hidePro();render()}else if(err)err.style.display="block"});
+document.getElementById("unlockBtn").addEventListener("click",async()=>{var raw=document.getElementById("proCode").value.trim();var err=document.getElementById("codeErr");if(!raw){if(err)err.style.display="block";return}try{var r=await fetch("/api/redeem",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:raw})});var d=await r.json().catch(()=>({}));if(r.status===429){toast("Too many attempts. Please try again in an hour.");return}if(d&&d.ok&&d.token){try{localStorage.setItem("proToken",d.token);localStorage.setItem("proExp",String(d.exp||0))}catch(_){}try{trackEvent&&trackEvent("premium_unlock",{via:"server"})}catch(_){}hidePro();render();return}if(d&&!d.unconfigured){if(err)err.style.display="block";return}}catch(e){}if(await sha256(raw.toUpperCase())===PRO_HASH){try{localStorage.setItem("pro",PRO_HASH)}catch(_){}hidePro();render()}else if(err)err.style.display="block"});
 document.getElementById("proCode").addEventListener("input",()=>document.getElementById("codeErr").style.display="none");
 document.addEventListener("click",e=>{if(!e.target.closest("#searchWrap"))closeAc()});
 document.addEventListener("keydown",e=>{if(state.view!=="stock"||!state.data||state.data.private)return;const tag=(e.target&&e.target.tagName||"").toLowerCase();if(tag==="input"||tag==="textarea"||tag==="select")return;if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const idx=TABS.findIndex(x=>x[0]===state.tab);if(idx<0)return;const ni=(idx+(e.key==="ArrowRight"?1:-1)+TABS.length)%TABS.length;state.tab=TABS[ni][0];render()}});

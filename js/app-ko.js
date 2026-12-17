@@ -722,7 +722,7 @@ async function scanBoardAI(){
     if(!r){_modFailAt=Date.now();break}ch.forEach((x,j)=>{if(r[j]){m[x.id]=r[j].b?1:0;if(r[j].b)changed=true}});_modSave()}}finally{_modBusy=false}
   if(changed&&state.view==="board")paintBoardMsgs(false);
 }
-window.validateNick=(nick)=>{const n=String(nick||"").trim();if(!n)return{ok:false,msg:"닉네임을 입력해 주세요"};const len=[...n].length;if(len<2||len>16)return{ok:false,msg:"닉네임은 2~16자로 해주세요"};if(_hitList(FILTER.hard,normHard(n))||_hitList(FILTER.spam,normText(n)))return{ok:false,msg:"닉네임에 사용할 수 없는 표현이 있어요"};return{ok:true,nick:n}};
+window.validateNick=(nick)=>{const n=String(nick||"").trim();if(!n)return{ok:false,msg:"닉네임을 입력해 주세요"};const len=[...n].length;if(len<2||len>16)return{ok:false,msg:"닉네임은 2~16자로 해주세요"};if(_hitList(FILTER.hard,normHard(n))||_hitList(FILTER.spam,normText(n)))return{ok:false,msg:"닉네임에 사용할 수 없는 표현이 있어요"};if(_reservedNick(n))return{ok:false,msg:"운영자·아이언봇으로 오해될 수 있는 닉네임은 쓸 수 없어요"};return{ok:true,nick:n}};
 function renderDiscuss(ticker){
   const posts=getList("discuss_"+ticker);
   return `<p style="font-size:12px;color:var(--faint);margin-bottom:12px;line-height:1.6">${ticker} 투자 메모 (이 기기에만 저장)</p>
@@ -1454,11 +1454,11 @@ function applyHeat(counts){
     const nm=p.getAttribute("data-nm")||c;p.setAttribute("aria-label",nm+" 뉴스"+(counts[c]!=null?(" 약 "+n+"건"):""));
   });
   const box=document.getElementById("worldMapBox");
-  if(box&&!document.getElementById("wheatlgd")){const l=document.createElement("div");l.id="wheatlgd";l.className="wheatlgd";l.innerHTML='뉴스 적음 <i></i> 많음';box.appendChild(l)}
+  if(box&&!document.getElementById("wheatlgd")){const l=document.createElement("div");l.id="wheatlgd";l.className="wheatlgd";l.innerHTML='최근 12시간 뉴스 적음 <i></i> 많음';box.appendChild(l)}
 }
 function worldBriefCard(code,ko,flag,items){
   if(!items||!items.length)return '';
-  const rows=items.slice(0,3).map(it=>'<a href="'+esc(it.url)+'" target="_blank" rel="noreferrer" class="newslink" style="display:block;font-size:12.5px;line-height:1.5;padding:5px 0;border-top:1px solid var(--line)">'+esc((state.newsKo&&it._ko)?it._ko:it.title)+' <span style="color:var(--faint);font-size:10.5px">· '+esc(it.source||"")+'</span></a>').join("");
+  const rows=items.slice(0,3).map(it=>'<a href="'+esc(it.url)+'" target="_blank" rel="noreferrer" class="newslink" style="display:block;font-size:12.5px;line-height:1.5;padding:5px 0;border-top:1px solid var(--line)">'+esc((state.newsKo&&it._ko)?it._ko:it.title)+' <span style="color:var(--faint);font-size:10.5px">· '+esc(it.source||"")+(it.datetime?' · '+relTime(it.datetime):'')+'</span></a>').join("");
   return '<div class="card" style="margin-bottom:10px"><div style="padding:12px 16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px"><div style="font-weight:800;font-size:13.5px">'+flag+' '+esc(ko)+'</div><button class="btn-g" style="font-size:11px" onclick="openCountry(\''+code+'\')">전체 →</button></div>'+rows+'</div></div>';
 }
 async function loadWorldBrief(){
@@ -1477,7 +1477,7 @@ function renderNews(){
   const world=!!state.newsCountry;const watch=!!state.newsWatch;
   let cats;
   if(watch){var _tk=[];(window._news||[]).forEach(function(x){if(x.category&&_tk.indexOf(x.category)<0)_tk.push(x.category)});cats=["전체"].concat(_tk);}
-  else if(world)cats=["전체","경제","정치"];
+  else if(world)cats=["전체","경제","국내"];
   else cats=["전체","글로벌","Market","Economy","Earnings","Technology","AI","Crypto"];
   const all=window._news||null;const cat=state.newsCat||"전체";const show=state.newsShow||12;
   const filtered=all?(cat==="전체"?all:all.filter(x=>x.category===cat)):null;
@@ -1493,7 +1493,7 @@ function renderNews(){
     body=parts.join("");
   }
   document.getElementById("app").innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h1 style="margin:0">뉴스</h1><span class="live"><span class="live-dot"></span>LIVE</span></div>
-  <p class="lede" style="margin-bottom:12px">${watch?"내 관심종목 관련 뉴스만 모아서. 제목·출처·원문 링크만 표시합니다.":world?"선택한 나라의 정치·경제 뉴스를 실시간으로. 제목·출처·원문 링크만 표시합니다.":"미국 증시 헤드라인과 글로벌 뉴스. 제목·출처·원문 링크만 표시하고, 요약·감성 분석은 AI가 생성합니다."}</p>
+  <p class="lede" style="margin-bottom:12px">${watch?"내 관심종목 관련 뉴스만 모아서. 제목·출처·원문 링크만 표시합니다.":world?"선택한 나라의 최근 24시간 경제·국내 뉴스. 제목·출처·원문 링크만 표시합니다.":"미국 증시 헤드라인과 글로벌 뉴스. 제목·출처·원문 링크만 표시하고, 요약·감성 분석은 AI가 생성합니다."}</p>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
     <select class="sel" aria-label="나라 선택" onchange="setNewsCountry(this.value)">${newsCountryOpts()}</select>
     <div style="display:flex;gap:6px"><button class="chip ${watch?"on":""}" style="white-space:nowrap" onclick="setNewsWatch(${watch?"false":"true"})">관심종목</button><button class="chip" style="white-space:nowrap" onclick="aiNewsSentiment()">감성분석</button><button class="chip ${state.newsKo?"on":""}" style="white-space:nowrap" onclick="toggleNewsKo()">${state.newsKo?"🇰🇷 한국어 ✓":"🇬🇧 원문(영어)"}</button></div>
@@ -1607,7 +1607,7 @@ function setDocMeta(){
       d=nm+"("+state.symbol+") 실시간 주가"+(p!=null?" $"+fmt(p):"")+" · 차트·재무·배당·투자의견·최근 뉴스·AI 분석을 한국어로.";
       canon=SEO_PAGES.has(String(state.symbol).toLowerCase())?location.origin+"/stocks/"+String(state.symbol).toLowerCase()+".html":location.origin+"/stock/"+state.symbol; // 정적 종목 페이지가 있으면 그쪽이 대표 주소
     } else if(state.view==="news"){ t="미국·세계 증시 뉴스 실시간 | ASTRO IRON"; d="미국 증시 헤드라인과 전세계 뉴스를 한국어로. AI 요약·감성분석 제공."; }
-    else if(state.view==="map"){ t="세계 뉴스 지도 · 나라별 오늘의 소식 | ASTRO IRON"; d="세계 지도에서 나라를 눌러 그 나라 오늘의 경제·정치 뉴스를 한국어로 확인하세요."; }
+    else if(state.view==="map"){ t="세계 뉴스 지도 · 나라별 오늘의 소식 | ASTRO IRON"; d="세계 지도에서 나라를 눌러 그 나라 오늘의 경제·국내 뉴스를 한국어로 확인하세요."; }
     else if(state.view==="cal"){ t="전세계 경제 캘린더 · FOMC·ECB·BoJ·한국은행 | ASTRO IRON"; d="미국·유럽·일본·한국·중국 중앙은행 금리결정과 주요 지표·관심종목 실적 일정을 한눈에."; }
     else if(state.view==="board"){ t="미국주식 실시간 토론방 | ASTRO IRON"; d="미국 주식 투자자들의 실시간 토론·정보 공유. 읽기는 누구나, 글쓰기는 Google 로그인."; }
     document.title=t;
@@ -1673,9 +1673,13 @@ function bindCompareSearch(){const inp=document.getElementById("cmpIn");if(!inp)
 // ═══ 뷰: 토론방 (실시간 채팅 · 닉네임 기억 · 토스풍) ═══
 function boardShared(){return fbEnabled()&&_fb.ready}
 function boardNick(){return localStorage.getItem("boardNick")||""}
+// 아이언봇 사칭 차단: 공유 게시판의 봇 표시는 서버 계정(__ironbot__) 글이나 기준 시각 이전 글만 인정. 그 뒤 사용자 계정으로 올라온 bot 글·예약 닉네임 글은 숨김
+const BOT_CUTOFF=Date.UTC(2026,11,16,19,0);
+function _isBotPost(x){return x.uid==="__ironbot__"||(!!x.bot&&(!!x.local||(x.t||0)<BOT_CUTOFF))}
+function _reservedNick(n){n=String(n||"").trim();return /아이언\s*봇|iron\s*bot/i.test(n)||/^(운영자|관리자|astro\s*iron|아스트로\s*아이언)$/i.test(n)}
 function _boardList(){
-  if(boardShared())return (window._boardPosts||[]);
-  return getList("board").slice().sort((a,b)=>a.id-b.id).map(x=>({id:x.id,uid:"local",name:x.name,text:x.text,t:x.t||x.id}));
+  if(boardShared()){const mine=window._botLocal||[],all=window._boardPosts||[];return mine.length?all.concat(mine).sort((a,b)=>(a.t||0)-(b.t||0)):all}
+  return getList("board").slice().sort((a,b)=>a.id-b.id).map(x=>({id:x.id,uid:"local",name:x.name,text:x.text,bot:!!x.bot,local:true,t:x.t||x.id}));
 }
 function subBoard(){
   if(!boardShared()||window._boardSub)return;
@@ -1689,7 +1693,7 @@ function _avatarColor(name){var h=0;name=String(name||"");for(var i=0;i<name.len
 function paintBoardMsgs(stick){
   const box=document.getElementById("chatmsgs");if(!box)return;
   const hidden=getList("boardHidden");
-  const list=_boardList().filter(x=>!hidden.includes(x.id) && (x.reports||0)<3 && !moderate(x.text).block && !_badNick(x.name) && !_modBlocked(x.id));
+  const list=_boardList().filter(x=>!hidden.includes(x.id) && (x.reports||0)<3 && !moderate(x.text).block && !_badNick(x.name) && !_modBlocked(x.id) && (_isBotPost(x)||(!x.bot&&!_reservedNick(x.name))));
   const shared=boardShared();
   const mineUid=shared?boardCid():"local";
   const authUid=(shared&&_fb.user)?_fb.user.uid:null; // 로그인 회원 uid(새 글의 작성자 확인)
@@ -1702,7 +1706,7 @@ function paintBoardMsgs(stick){
     var day=d.getFullYear()+". "+(d.getMonth()+1)+". "+d.getDate()+".";
     var time=pad(d.getHours())+":"+pad(d.getMinutes());
     if(day!==lastDay){html+='<div class="chatDay"><span>'+day+'</span></div>';lastDay=day;lastUid=null;}
-    var isBot=x.bot||x.uid==="__ironbot__";
+    var isBot=_isBotPost(x);
     var me=!isBot&&(x.uid===mineUid||(!!authUid&&x.uid===authUid));
     var cont=(x.uid===lastUid)&&((t-lastT)<300000);
     var nx=list[i+1], nt=nx?(nx.t||nx.id):0, nd=nx?new Date(nt):null;
@@ -1714,7 +1718,7 @@ function paintBoardMsgs(stick){
     }else{
       var act=isBot?'':(shared?'<button class="cact" onclick="reportBoard(\''+x.id+'\')">신고</button>':'<button class="cact" onclick="delBoard(\''+x.id+'\')">삭제</button>');
       var av=cont?'<div class="cav" style="visibility:hidden"></div>':'<div class="cav" style="background:'+(isBot?'linear-gradient(135deg,#2F6BFF,#7C4CE0)':_avatarColor(x.name))+'">'+(isBot?'🤖':esc((x.name||"?").slice(0,1)))+'</div>';
-      html+='<div class="crow">'+av+'<div class="ccol">'+(cont?'':'<div class="cnm">'+(isBot?'아이언봇 <span style="font-size:9px;font-weight:800;color:var(--steel);border:1px solid var(--steel);border-radius:4px;padding:0 3px">AI</span>':esc(x.name||"익명"))+'</div>')+'<div class="cbrow"><div class="cbub'+(isBot?' bot':'')+'">'+esc(x.text)+'</div>'+timeHtml+act+'</div></div></div>';
+      html+='<div class="crow">'+av+'<div class="ccol">'+(cont?'':'<div class="cnm">'+(isBot?'아이언봇 <span style="font-size:9px;font-weight:800;color:var(--steel);border:1px solid var(--steel);border-radius:4px;padding:0 3px">AI</span>':esc(x.name||"익명"))+'</div>')+'<div class="cbrow"><div class="cbub'+(isBot?' bot':'')+'">'+esc(x.text)+'</div>'+timeHtml+act+'</div>'+(isBot&&x.local&&shared?'<div style="font-size:10.5px;color:var(--faint);margin:3px 0 0 2px">나에게만 보이는 답변이에요</div>':'')+'</div></div>';
     }
     lastUid=x.uid;lastT=t;
   }
@@ -1770,7 +1774,7 @@ async function ironbotReply(q){
     const r=await aiApi("board_qa",null,q);
     const ans=(r&&!r.aiUnavailable&&r.answer)?String(r.answer).slice(0,900):"지금은 답변을 만들지 못했어요. 잠시 후 다시 '아이언봇'을 붙여 질문해 주세요.";
     if(boardShared()){
-      try{if(_fb.user)await _fb.db.collection("board").add({uid:_fb.user.uid,name:"아이언봇",text:ans,bot:true,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){}
+      (window._botLocal=window._botLocal||[]).push({id:"bot"+Date.now(),uid:"__ironbot_local__",name:"아이언봇",text:ans,bot:true,local:true,t:Date.now()});paintBoardMsgs(true);
     }else{
       const at=new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
       const list=getList("board");list.push({id:Date.now(),name:"아이언봇",text:ans,bot:true,at});setList("board",list);paintBoardMsgs(true);
@@ -2025,7 +2029,7 @@ document.getElementById("quotaBtn").addEventListener("click",()=>{if(!isPro())sh
 try{document.getElementById("authBtn").addEventListener("click",function(){if(_fb&&_fb.user){try{openAcct()}catch(e){if(window.confirm("로그아웃할까요?"))fbLogout();}}else{fbLogin();}})}catch(e){}
 document.getElementById("proModal").addEventListener("click",hidePro);
 document.getElementById("closeModal").addEventListener("click",hidePro);
-document.getElementById("unlockBtn").addEventListener("click",async()=>{var raw=document.getElementById("proCode").value.trim();var err=document.getElementById("codeErr");if(!raw){if(err)err.style.display="block";return}try{var r=await fetch("/api/redeem",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:raw})});var d=await r.json().catch(()=>({}));if(d&&d.ok&&d.token){try{localStorage.setItem("proToken",d.token);localStorage.setItem("proExp",String(d.exp||0))}catch(_){}try{trackEvent&&trackEvent("premium_unlock",{via:"server"})}catch(_){}hidePro();render();return}if(d&&!d.unconfigured){if(err)err.style.display="block";return}}catch(e){}if(await sha256(raw.toUpperCase())===PRO_HASH){try{localStorage.setItem("pro",PRO_HASH)}catch(_){}hidePro();render()}else if(err)err.style.display="block"});
+document.getElementById("unlockBtn").addEventListener("click",async()=>{var raw=document.getElementById("proCode").value.trim();var err=document.getElementById("codeErr");if(!raw){if(err)err.style.display="block";return}try{var r=await fetch("/api/redeem",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:raw})});var d=await r.json().catch(()=>({}));if(r.status===429){toast("시도가 너무 많아요. 1시간 뒤에 다시 시도해 주세요.");return}if(d&&d.ok&&d.token){try{localStorage.setItem("proToken",d.token);localStorage.setItem("proExp",String(d.exp||0))}catch(_){}try{trackEvent&&trackEvent("premium_unlock",{via:"server"})}catch(_){}hidePro();render();return}if(d&&!d.unconfigured){if(err)err.style.display="block";return}}catch(e){}if(await sha256(raw.toUpperCase())===PRO_HASH){try{localStorage.setItem("pro",PRO_HASH)}catch(_){}hidePro();render()}else if(err)err.style.display="block"});
 document.getElementById("proCode").addEventListener("input",()=>document.getElementById("codeErr").style.display="none");
 document.addEventListener("click",e=>{if(!e.target.closest("#searchWrap"))closeAc()});
 document.addEventListener("keydown",e=>{if(state.view!=="stock"||!state.data||state.data.private)return;const tag=(e.target&&e.target.tagName||"").toLowerCase();if(tag==="input"||tag==="textarea"||tag==="select")return;if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const idx=TABS.findIndex(x=>x[0]===state.tab);if(idx<0)return;const ni=(idx+(e.key==="ArrowRight"?1:-1)+TABS.length)%TABS.length;state.tab=TABS[ni][0];render()}});

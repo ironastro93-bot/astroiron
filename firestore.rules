@@ -32,7 +32,7 @@ service cloud.firestore {
       allow read: if true;
       // 글쓰기: 작성자(uid)는 로그인한 본인으로만, 정해진 필드만, 신고 수 0·서버 시각으로 시작
       allow create: if request.auth != null
-                    && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'reports', 'ts', 'bot'])
+                    && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'reports', 'ts'])
                     && request.resource.data.uid == request.auth.uid
                     && request.resource.data.text is string
                     && request.resource.data.text.size() > 0
@@ -42,7 +42,8 @@ service cloud.firestore {
                     && request.resource.data.name.size() <= 40
                     && request.resource.data.reports == 0
                     && request.resource.data.ts == request.time
-                    && (!('bot' in request.resource.data) || request.resource.data.bot == true);
+                    && !request.resource.data.name.lower().matches('.*(아이언 ?봇|iron ?bot).*')
+                    && !(request.resource.data.name.lower().replace(' ', '') in ['운영자', '관리자', 'astroiron', '아스트로아이언']);
       // 신고: 로그인 회원이 글마다 한 번, 신고 수는 1씩만 증가 (신고 3회 이상이면 앱에서 숨김)
       allow update: if request.auth != null
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reports', 'reporters'])

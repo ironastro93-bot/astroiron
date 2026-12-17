@@ -5,6 +5,7 @@
 //  임시(키 미설정 시에만): Google 비공식 엔드포인트 → MyMemory. 상업 이용 근거가 없으므로 키 설정 후 자동 중단.
 // 실패 시 빈 문자열 반환 → 프론트는 원문(영어) 유지.
 
+import { allow, clientIp } from "./_ratelimit.js";
 const TIMEOUT = 7000;
 const UA = { "User-Agent": "Mozilla/5.0 ASTRO IRON" };
 
@@ -87,6 +88,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ azure: !!AZ_KEY });
     }
     if (req.query && req.query.health) {
+      if (!(await allow("tr:h:" + clientIp(req), 5, 600))) return res.status(429).json({ ok: false, limited: true });
       const sample = await translateOne("Market rallies on Fed decision");
       return res.status(200).json({ ok: true, provider: AZ_KEY ? "azure" : "legacy(gtx+mymemory)", sample });
     }
@@ -102,6 +104,10 @@ export default async function handler(req, res) {
     }
 
     titles = titles.slice(0, 20).map((x) => String(x || ""));
+    if (titles.length) { // 남용 방지(Azure 무료 한도 보호): IP당 10분 60회, 하루 15만 자
+      const ip = clientIp(req), chars = titles.reduce((s, t) => s + Math.min(t.length, 1000), 0);
+      if (!(await allow("tr:n:" + ip, 60, 600)) || !(await allow("tr:c:" + ip + ":" + new Date().toISOString().slice(0, 10), 150000, 86400, chars))) return res.status(429).json({ items: [], limited: true });
+    }
     const items = await translateMany(titles);
     return res.status(200).json({ items });
   } catch (e) {

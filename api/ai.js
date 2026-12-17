@@ -9,6 +9,7 @@
 // 어떤 키도 코드에 하드코딩하지 않는다.
 
 import { verifyToken } from "./redeem.js";
+import { memIncr } from "./_ratelimit.js";
 // 토큰에서 sub(uid) 추출 — redeem.js 버전과 무관하게 자체 구현(크래시 방지)
 function _tokenSub(tok) {
   try {
@@ -71,11 +72,15 @@ async function uq(cmd) {
   if (!r.ok) throw new Error("upstash " + r.status);
   return (await r.json()).result;
 }
-async function incrWithTtl(key, ttl) { const n = await uq(["INCR", key]); if (n === 1) { try { await uq(["EXPIRE", key, ttl]); } catch (e) {} } return n; }
+// Upstash가 없거나 장애면 인스턴스 메모리로 센다(한도가 통째로 풀리는 fail-open 방지, 인스턴스별 최선 노력)
+async function incrWithTtl(key, ttl) {
+  if (!Q_URL || !Q_TOK) return memIncr(key, ttl);
+  try { const n = await uq(["INCR", key]); if (n === 1) { try { await uq(["EXPIRE", key, ttl]); } catch (e) {} } return n; }
+  catch (e) { return memIncr(key, ttl); }
+}
 function dayStr() { return new Date().toISOString().slice(0, 10).replace(/-/g, ""); }
 // 반환: {ok:true} 또는 {ok:false, msg}
 export async function quotaCheck(ip, isPremium, sub, task) {
-  if (!Q_URL || !Q_TOK) return { ok: true };          // 미설정 → 통과(fail-open)
   try {
     const b = await incrWithTtl("q:b:" + ip, 10);       // 버스트: 10초 창
     if (b > AI_BURST) return { ok: false, msg: "요청이 너무 빨라요. 잠시 후 다시 시도해 주세요." };
