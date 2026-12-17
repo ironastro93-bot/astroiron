@@ -106,8 +106,10 @@ const tUsageKey=()=>"usage_"+new Date().toISOString().slice(0,10);
 const getUsage=()=>parseInt(localStorage.getItem(tUsageKey())||"0",10)||0;
 const addUsage=()=>{const n=getUsage()+1;localStorage.setItem(tUsageKey(),n);return n};
 const isPro=()=>{try{var e=+localStorage.getItem("proExp")||0;if(e&&Date.now()<e)return true}catch(_){}return localStorage.getItem("pro")===PRO_HASH};
-function cGet(k){try{const o=JSON.parse(localStorage.getItem("en_c_"+k)||"null");if(!o)return null;if(Date.now()-o.t>CACHE_MIN*6e4)return null;return o.d}catch{return null}}
-function cSet(k,d){try{localStorage.setItem("en_c_"+k,JSON.stringify({t:Date.now(),d}))}catch{}}
+// 캐시에서 꺼낸 데이터를 그대로 다시 저장할 때는 저장 시각을 갱신하지 않음 (갱신하면 옛 데이터가 계속 '방금 받은 것'으로 남음)
+const _cRd=new WeakMap();
+function cGet(k){try{const s=localStorage.getItem("en_c_"+k);const o=JSON.parse(s||"null");if(!o)return null;if(Date.now()-o.t>CACHE_MIN*6e4)return null;if(o.d&&typeof o.d==="object")_cRd.set(o.d,{k,s,t:o.t});return o.d}catch{return null}}
+function cSet(k,d){try{const r=d&&typeof d==="object"?_cRd.get(d):null;if(r&&r.k===k&&JSON.stringify({t:r.t,d})===r.s)return;localStorage.setItem("en_c_"+k,JSON.stringify({t:Date.now(),d}))}catch{}}
 function aiCache(k,ttlMin){try{const o=JSON.parse(localStorage.getItem("en_aic_"+k)||"null");if(!o)return null;if(Date.now()-o.t>ttlMin*6e4)return null;return o.d}catch{return null}}
 function aiCacheSet(k,d){try{localStorage.setItem("en_aic_"+k,JSON.stringify({t:Date.now(),d}))}catch{}}
 // 최근 조회/검색

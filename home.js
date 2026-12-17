@@ -222,7 +222,7 @@
 
   /* ---------- 출처 · 지연 · 기준 시각 (every home card) ---------- */
   var SRC_Y = "Yahoo Finance";
-  function cRaw(k) { try { return JSON.parse(localStorage.getItem("c_" + k) || "null"); } catch (x) { return null; } }
+  function cRaw(k) { try { return JSON.parse(localStorage.getItem((EN ? "en_c_" : "c_") + k) || "null"); } catch (x) { return null; } }
   function cData(k) { var o = cRaw(k); return o ? o.d : null; }
   function hhmm(t) { return new Date(t).toLocaleTimeString(LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) + (EN ? " ET" : ""); }
   function mdOf(s) { var m = String(s || "").match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? (+m[1]) + "/" + (+m[2]) : ""; }
