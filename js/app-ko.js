@@ -128,9 +128,9 @@ async function finApi(type,params={}){
   if(!res.ok||d.error)throw new Error(d.error||("오류 ("+res.status+")"));
   return d;
 }
-async function aiApi(task,context,question,history){
+async function aiApi(task,context,question,history,extra){
   try{
-    const res=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({task,context,question,history,premium:isPro(),proToken:(function(){try{return localStorage.getItem("proToken")||""}catch(e){return ""}})()})});
+    const res=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({task,context,question,history,premium:isPro(),proToken:(function(){try{return localStorage.getItem("proToken")||""}catch(e){return ""}})(),...(extra||{})})});
     const d=await res.json().catch(()=>({aiUnavailable:true}));
     if(res.status===404)return{aiUnavailable:true};
     if(d&&d.limited&&d.error){try{toast(d.error)}catch(e){} if(!isPro()){try{showPro()}catch(e){}}}
@@ -240,17 +240,20 @@ window.toggleInd=(k)=>{state.ind[k]=!state.ind[k];render()};
 
 async function runAiAnalysis(){
   const d=state.data;if(!d)return;
-  if(!isPro()&&getUsage()>=FREE){showPro();return}
+  // 무료 횟수를 다 썼어도 오늘 이미 만들어진 분석(서버 공용 캐시)은 횟수 차감 없이 볼 수 있음: 이때는 새로 만들지 말라고(cacheOnly) 요청
+  const over=!isPro()&&getUsage()>=FREE,opt=over?{cacheOnly:true}:null;
   const ck="stk3_"+d.symbol+(isPro()?"_p":"");
   const cachedAi=aiCache(ck,360); // 6시간 캐시
   if(cachedAi){d.ai=cachedAi;d.aiState="done";render();return}
   d.aiState="loading";render();
   const ctx={ticker:d.symbol,name:d.profile?.name,price:d.quote.price,changePercent:d.quote.changePercent,high52:d.financials?.high52,low52:d.financials?.low52,per:d.financials?.per,roe:d.financials?.roe,beta:d.financials?.beta,industry:d.profile?.finnhubIndustry};
-  const tasks=[aiApi("summary",ctx),aiApi("risk",ctx)];
+  const tasks=[aiApi("summary",ctx,null,null,opt),aiApi("risk",ctx,null,null,opt)];
   if(isPro())tasks.push(aiApi("scenario",ctx));
   const [summary,risk,scenario]=await Promise.all(tasks);
+  if(over&&summary.cacheMiss&&risk.cacheMiss){d.aiState="idle";render();toast("오늘 무료 횟수를 다 썼어요. 이 종목은 오늘 아직 분석된 적이 없어요");showPro();return}
   if(summary.aiUnavailable&&risk.aiUnavailable){d.aiState="unavailable";d.aiError=summary.error||risk.error||"";d.aiLimited=!!(summary.limited||risk.limited);render();return}
-  if(!isPro())addUsage();
+  // 공용 캐시에서 바로 받은 분석은 무료 횟수에서 빼지 않음
+  if(!isPro()&&[summary,risk].some(x=>!x.aiUnavailable&&!(x._meta&&x._meta.cached)))addUsage();
   d.ai={summary,risk,scenario:scenario||{aiUnavailable:true}};aiCacheSet(ck,d.ai);d.aiState="done";render();
 }
 window.runAiAnalysis=runAiAnalysis;
