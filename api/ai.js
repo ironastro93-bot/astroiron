@@ -1,5 +1,7 @@
 // ASTRO IRON — AI 해석 서버 (Provider 패턴: NVIDIA 우선 · Anthropic 폴백)
 // 원칙: AI는 데이터 "해석"만. AI가 실패해도 앱은 죽지 않는다.
+// 신뢰성(2026-12): 종목 분석은 서버가 모은 데이터만 사용 · 매수/매도 신호와 점수는 AI가 아닌 공개 규칙으로 계산(api/_trust.js)
+//   · 답변 속 숫자를 입력 데이터와 대조 · 같은 날 같은 종목은 공용 캐시로 모두에게 같은 분석 · 모델·기준 시각을 응답에 표시
 // 환경변수(.env / Vercel):
 //   NVIDIA_API_KEY   (기본 AI 엔진 · 권장)
 //   NVIDIA_MODEL     (선택, 기본 meta/llama-3.3-70b-instruct)
@@ -10,6 +12,7 @@
 
 import { verifyToken } from "./redeem.js";
 import { memIncr } from "./_ratelimit.js";
+import { stockFacts, quotePrice, factsFromClient, indicators, checkNumbers, prettyModel, etDate } from "./_trust.js";
 // 토큰에서 sub(uid) 추출 — redeem.js 버전과 무관하게 자체 구현(크래시 방지)
 function _tokenSub(tok) {
   try {
@@ -23,13 +26,14 @@ const KEY = process.env.ANTHROPIC_API_KEY;
 const NVIDIA_KEY = process.env.NVIDIA_API_KEY;
 // EOL 대비: 후보 모델을 순서대로 시도하고, 살아있는 첫 모델을 캐시(goodNvModel)한다.
 // NVIDIA_MODEL 환경변수에 콤마로 여러 개 지정 가능(예: "meta/llama-4-scout-17b-16e-instruct,meta/llama-3.1-8b-instruct").
+// 고정 후보: 이 순서로 시도해 같은 모델이 일관되게 답하게 함. 라이브 카탈로그 탐색 결과는 이 목록 뒤(모두 사라졌을 때 대비)
 const NV_DEFAULT_MODELS = [
   "meta/llama-4-maverick-17b-128e-instruct",
   "meta/llama-4-scout-17b-16e-instruct",
-  "nvidia/llama-3.3-nemotron-super-49b-v1",
-  "meta/llama-3.1-8b-instruct",
-  "meta/llama-3.1-70b-instruct",
   "meta/llama-3.3-70b-instruct",
+  "nvidia/llama-3.3-nemotron-super-49b-v1",
+  "meta/llama-3.1-70b-instruct",
+  "meta/llama-3.1-8b-instruct",
 ];
 const NV_ENV_MODELS = String(process.env.NVIDIA_MODEL || "").split(",").map((s) => s.trim()).filter(Boolean);
 const NV_MODELS = NV_ENV_MODELS.length ? NV_ENV_MODELS : NV_DEFAULT_MODELS;
@@ -37,9 +41,8 @@ let goodNvModel = null;                 // 검증된 살아있는 모델(캐시)
 const deadNvModels = new Set();         // EOL/미존재로 확인된 모델
 // 발견(listModels)이 실패할 때만 쓰는 정적 폴백. 비용 최소화를 위해 haiku 우선.
 const STATIC_FALLBACK = [
-  "claude-haiku-4-5-20251001", "claude-haiku-4-5",
-  "claude-sonnet-4-5-20250929", "claude-sonnet-4-5",
-  "claude-sonnet-4-20250514", "claude-3-5-haiku-20241022",
+  "claude-haiku-5-5", "claude-sonnet-5-5",
+  "claude-haiku-4-5-20251001", "claude-haiku-4-5", "claude-sonnet-4-5",
 ];
 let goodModel = null;
 let discovered = null;
@@ -112,6 +115,26 @@ function cacheSet(k, v) {
   _cache.set(k, { t: Date.now(), v });
   if (_cache.size > 400) { const first = _cache.keys().next().value; _cache.delete(first); }
 }
+// ── 공용 캐시(Upstash): 같은 날 같은 종목 = 모든 사용자에게 같은 분석. 미설정·장애면 인스턴스 메모리만 사용 ──
+const SHARED = !!(Q_URL && Q_TOK);
+const _tmo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+async function sharedGet(k) {
+  const m = cacheGet(k); if (m) return m;
+  if (!SHARED) return null;
+  try { const s = await _tmo(uq(["GET", k]), 1500); if (s) { const v = JSON.parse(s); cacheSet(k, v); return v; } } catch (e) {}
+  return null;
+}
+async function sharedSet(k, v, ttl) {
+  cacheSet(k, v);
+  if (!SHARED) return;
+  try { await _tmo(uq(["SET", k, JSON.stringify(v), "EX", String(ttl)]), 1500); } catch (e) {}
+}
+const STOCK_TASKS = new Set(["summary", "risk", "scenario", "stock_deep"]);
+// 답변 속 숫자를 입력 데이터와 대조하는 작업(데이터 근거형)
+const CHECK_TASKS = new Set(["summary", "risk", "scenario", "stock_deep", "market_summary", "watch_brief", "earnings_brief", "compare"]);
+const TRUST_RULES = {
+  ko: "규칙: 매수·매도·보유 같은 투자 의견, 목표가, 새로운 점수나 신호를 만들지 마세요. 숫자는 위 자료에 있는 값만 쓰고(반올림 가능), 자료에 없는 수치(매출·이익·성장률·목표가·확률 등)는 쓰지 마세요. 자료에 없는 내용은 일반적인 설명으로만 다루세요.",
+};
 
 // ── Anthropic 모델 탐색 ──
 async function listModels() {
@@ -166,7 +189,7 @@ async function anthropicProvider(prompt, maxTokens) {
   let last = { msg: "AI 오류", status: 502 };
   for (const m of order) {
     const r = await anthropicOne(m, prompt, maxTokens);
-    if (r.ok) { goodModel = m; return r.text; }
+    if (r.ok) { goodModel = m; return { text: r.text, model: m }; }
     last = r;
     if (!r.isModelErr) break; // 크레딧/키/네트워크 문제면 다른 모델도 무의미
   }
@@ -221,7 +244,7 @@ async function nvidiaProvider(prompt, maxTokens) {
   let disc = [];
   try { disc = rankNvModels(await listNvidiaModels()); } catch (e) {}
   const seen = new Set();
-  const uniq = [goodNvModel, ...NV_ENV_MODELS, ...disc, ...NV_DEFAULT_MODELS].filter((m) => m && !seen.has(m) && seen.add(m));
+  const uniq = [goodNvModel, ...NV_ENV_MODELS, ...NV_DEFAULT_MODELS, ...disc].filter((m) => m && !seen.has(m) && seen.add(m));
   const alive = uniq.filter((m) => !deadNvModels.has(m));
   const list = (alive.length ? alive : uniq).slice(0, 6); // 시도 상한(콜드스타트 지연 방지)
   let last = { code: 502, msg: "NVIDIA 사용 가능한 모델 없음" };
@@ -229,7 +252,7 @@ async function nvidiaProvider(prompt, maxTokens) {
     try {
       const text = await nvidiaCall(model, prompt, maxTokens);
       if (goodNvModel !== model) { goodNvModel = model; console.error("[ai] NVIDIA 모델 선택:", model); }
-      return text;
+      return { text, model };
     } catch (e) {
       last = { code: e.code || 502, msg: e.msg || String(e) };
       if (e && e.gone) { deadNvModels.add(model); if (goodNvModel === model) goodNvModel = null; console.error("[ai] NVIDIA 모델 사용 불가(스킵):", model, String(e.msg).slice(0, 90)); }
@@ -272,9 +295,9 @@ async function callModel(prompt, maxTokens, fast) {
   let last = { code: 502, msg: "AI 오류" };
   for (const name of order) {
     try {
-      const text = await PROVIDERS[name].call(prompt, maxTokens);
+      const r = await PROVIDERS[name].call(prompt, maxTokens);
       lastProvider = name;
-      return text;
+      return { text: r.text, model: r.model, provider: name };
     } catch (e) {
       last = { code: e.code || 502, msg: e.msg || String(e) };
       console.error("[ai] provider '" + name + "' 실패 → 폴백 시도", last.code, String(last.msg).slice(0, 140));
@@ -310,7 +333,7 @@ export default async function handler(req, res) {
         nvidiaTest: wantDiag ? await nvidiaProbe() : undefined,
         nvidiaDiscovered: (wantDiag && NVIDIA_KEY) ? rankNvModels(await listNvidiaModels()).slice(0, 20) : undefined,
         availableModels: KEY ? await listModels() : [], activeModel: goodModel,
-        cacheSize: _cache.size, env: process.env.VERCEL_ENV || "unknown",
+        cacheSize: _cache.size, sharedCache: SHARED, nvidiaOrder: [...NV_ENV_MODELS, ...NV_DEFAULT_MODELS], env: process.env.VERCEL_ENV || "unknown",
       });
     }
     if (req.method !== "POST") return res.status(405).json({ error: "POST만 허용됩니다." });
@@ -327,31 +350,60 @@ export default async function handler(req, res) {
     const isPremium = verifyToken(body && body.proToken) || (!process.env.PRO_SECRET && !!premium);
     const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task);
     if (!_q.ok) return res.status(429).json({ error: _q.msg, aiUnavailable: true, limited: true });
+    const depth = isPremium ? "심층적으로 (기업 개요·성장성·경쟁 환경 포함)" : "간결하게 (핵심만)";
+    // 종목 분석: 서버가 직접 모은 데이터로만 분석, 같은 날(뉴욕 기준) 같은 종목은 모두에게 같은 결과(공용 캐시).
+    // 서버 데이터를 못 모으면 앱이 보낸 값으로 분석하되 공용 캐시에는 넣지 않음(사용자 입력이 다른 사람 화면에 퍼지지 않게)
+    let base = null, asOf = null, skey = null, ind = null, srcList = null;
+    if (STOCK_TASKS.has(task)) {
+      const sym = String((context && context.ticker) || "").toUpperCase().trim();
+      if (/^[A-Z0-9.]{1,6}$/.test(sym)) {
+        skey = "ai3:" + task + ":" + lang + ":" + (isPremium ? "p" : "f") + ":" + sym + ":" + etDate();
+        const hit = await sharedGet(skey), cp = +(context && context.price), hp = hit && hit._meta ? +hit._meta.price : 0;
+        // 분석 뒤 가격이 3% 넘게 움직였으면 새로 분석. 앱이 보낸 가격은 '확인 신호'로만 쓰고 판단은 서버 시세로(가짜 가격으로 재생성 유도 방지)
+        let stale = false;
+        if (hit && cp > 0 && hp > 0 && Math.abs(cp / hp - 1) > 0.03) { const sp = await quotePrice(sym); stale = !!(sp && Math.abs(sp / hp - 1) > 0.03); }
+        if (hit && !stale) return res.status(200).json({ ...hit, _meta: { ...(hit._meta || {}), cached: true } });
+        const sf = await stockFacts(sym, task === "stock_deep");
+        if (sf) {
+          base = sf.facts; asOf = sf.asOf;
+          srcList = lang === "en" ? ["Finnhub quote", "Finnhub financial metrics"] : ["Finnhub 시세", "Finnhub 재무지표"];
+          if (sf.analysts) srcList.push(lang === "en" ? "Finnhub analyst ratings" : "Finnhub 애널리스트 의견");
+          if (task === "stock_deep") srcList.push(lang === "en" ? "Finnhub company news (7 days)" : "Finnhub 기업 뉴스(최근 7일)");
+        } else skey = null;
+      }
+      if (!base) { base = factsFromClient(context); srcList = [lang === "en" ? "Quote & metrics shown in the app" : "앱 화면의 시세·재무 데이터"]; }
+      ind = indicators(base, lang === "en");
+    }
     // 소수점 긴 숫자(3.4055, 2.4298635)를 AI가 그대로 옮겨 적지 않도록 반올림: 1 이상은 소수 둘째 자리, 1 미만은 유효숫자 3자리(배당률 등 보존), 정수(시각 등)는 그대로
     const _rn = (k, v) => (typeof v === "number" && isFinite(v) && !Number.isInteger(v)) ? (Math.abs(v) >= 1 ? Math.round(v * 100) / 100 : +v.toPrecision(3)) : v;
-    const ctxStr = JSON.stringify(context || {}, _rn).slice(0, 4500);
-    const depth = isPremium ? "심층적으로 (기업 개요·성장성·경쟁 환경 포함)" : "간결하게 (핵심만)";
+    const ctxStr = JSON.stringify(base || context || {}, _rn).slice(0, 4500);
+    const indStr = ind ? JSON.stringify(ind.items.map((x) => ({ 지표: x.label, 값: x.value, 판정: x.tone > 0 ? "우호" : x.tone < 0 ? "부담" : "중립" }))) : "";
 
     // 캐시(챗 제외) — 비싼 작업(공시 원문 fetch 등) 전에 먼저 확인
     // board_qa는 질문(question)이 본문이라 키에 넣어야 함 — 빠지면 다른 질문에도 같은 답이 반복됨
-    const ckey = task !== "chat" ? (task + "|" + lang + "|" + (isPremium ? 1 : 0) + "|" + ctxStr + (task === "board_qa" ? "|" + String(question || "").slice(0, 500) : "")) : null;
+    const ckey = (task !== "chat" && !skey) ? (task + "|" + lang + "|" + (isPremium ? 1 : 0) + "|" + ctxStr + (task === "board_qa" ? "|" + String(question || "").slice(0, 500) : "")) : null;
     if (ckey) { const hit = cacheGet(ckey); if (hit) return res.status(200).json(hit); }
 
     let prompt, maxTokens = isPremium ? 1400 : 800, wantJson = true;
     if (task === "summary") {
-      prompt = `다음은 미국 주식/ETF의 실제 금융 데이터입니다. 이 데이터만 근거로 ${depth} 분석하세요. 수치를 지어내지 마세요.
+      prompt = `다음은 미국 주식/ETF의 실제 데이터와, 이 데이터로 공개된 규칙에 따라 계산한 지표입니다. 이 자료만 근거로 ${depth} 설명하세요.
 데이터: ${ctxStr}
+지표: ${indStr}
+${TRUST_RULES.ko}
 ONLY raw JSON, 한국어:
-{"signal":"strong_buy|buy|hold|sell|strong_sell","score":<-100~100>,"summary":"${isPremium ? "4~6문장 심층 요약" : "2문장 요약"}","bullPoints":["강세1","강세2","강세3"],"bearPoints":["약세1","약세2","약세3"]${isPremium ? ',"overview":"기업/ETF 개요 2문장","growth":"성장성 평가 1~2문장"' : ""}}
-signal은 매수/매도 지시가 아닌 데이터 기반 방향성 신호입니다.`;
+{"summary":"${isPremium ? "4~6문장 심층 요약" : "2문장 요약"}","bullPoints":["긍정 요인1","긍정 요인2","긍정 요인3"],"bearPoints":["부담 요인1","부담 요인2","부담 요인3"]${isPremium ? ',"overview":"기업/ETF 개요 2문장","growth":"성장성 평가 1~2문장"' : ""}}`;
     } else if (task === "risk") {
-      prompt = `다음 금융 데이터로 리스크를 ${depth} 분석하세요. 수치 날조 금지.
+      prompt = `다음 실제 데이터와 규칙 기반 지표로 리스크를 ${depth} 설명하세요.
 데이터: ${ctxStr}
+지표: ${indStr}
+${TRUST_RULES.ko}
 ONLY raw JSON, 한국어:
 {"shortTermVolatility":"단기 변동성 1문장","currentRisks":["위험1","위험2"${isPremium ? ',"위험3"' : ""}],"growthPotential":"성장 가능성 1문장","longTermOutlook":"장기 전망 1문장"}`;
     } else if (task === "scenario") {
-      prompt = `다음 데이터로 투자 시나리오 3가지를 제시하세요. 수치 날조 금지.
+      prompt = `다음 실제 데이터와 규칙 기반 지표로 앞으로의 시나리오 3가지를 제시하세요. 각 시나리오는 '어떤 조건이면 어떻게 될 수 있는지' 형태로 쓰고, 가격 목표·확률 수치는 쓰지 마세요.
 데이터: ${ctxStr}
+지표: ${indStr}
+${TRUST_RULES.ko}
 ONLY raw JSON, 한국어: {"bull":"강세 시나리오 ${isPremium ? "2문장" : "1문장"}","neutral":"중립 ${isPremium ? "2문장" : "1문장"}","bear":"약세 ${isPremium ? "2문장" : "1문장"}"}`;
     } else if (task === "news_summary") {
       prompt = `뉴스 제목 목록을 ${depth} 요약하고 각 영향을 분류하세요.
@@ -390,9 +442,11 @@ ONLY raw JSON, 한국어: {"answer":"3~6문장, 자연스러운 한국어 답변
 반드시 입력과 동일한 개수·순서로, ONLY raw JSON, 한국어: {"overall":"전체 감성 한줄 요약","sentiment":"positive|neutral|negative","score":<-100~100>,"keywords":["키워드1","키워드2","키워드3","키워드4","키워드5"],"items":[{"sentiment":"positive|neutral|negative","impact":"high|medium|low"}]}`;
       maxTokens = 1200;
     } else if (task === "stock_deep") {
-      prompt = `다음은 미국 주식의 실시간 시세·재무지표·최근 뉴스 제목입니다. 이 데이터만 근거로 심층 분석하세요. 경쟁사는 업계 상식 범위에서 '이름'만 언급하고 경쟁사의 구체 수치는 지어내지 마세요. 투자권유·목표가 단정 금지, 수치 날조 금지.
+      prompt = `다음은 미국 주식의 실제 시세·재무지표·최근 뉴스 제목과 규칙 기반 지표입니다. 이 자료만 근거로 심층 분석하세요. 경쟁사는 업계 상식 범위에서 '이름'만 언급하고 경쟁사의 구체 수치는 쓰지 마세요.
 데이터: ${ctxStr}
-ONLY raw JSON, 한국어: {"aiScore":<0~100>,"growth":"성장성 2~3문장","financialHealth":"재무 건전성 1~2문장","competitive":"경쟁 환경·주요 경쟁사(이름) 2~3문장","moat":"해자/차별점 1문장","opportunities":["기회1","기회2"],"threats":["위협1","위협2"],"verdict":"AI 종합 의견 2~3문장(중립)"}`;
+지표: ${indStr}
+${TRUST_RULES.ko}
+ONLY raw JSON, 한국어: {"growth":"성장성 2~3문장","financialHealth":"재무 건전성 1~2문장","competitive":"경쟁 환경·주요 경쟁사(이름) 2~3문장","moat":"해자/차별점 1문장","opportunities":["기회1","기회2"],"threats":["위협1","위협2"],"verdict":"종합 정리 2~3문장(중립, 투자 의견 아님)"}`;
       maxTokens = 1300;
     } else if (task === "portfolio_deep") {
       prompt = `사용자 포트폴리오와 이미 계산된 섹터/국가 비중·분산점수(실데이터)입니다. 개인 맞춤 매매 지시는 금지하고 일반 원칙 기반으로 진단·리밸런싱 아이디어를 제시하세요. 수치 날조 금지.
@@ -488,13 +542,22 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
 
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const text = await callModel(prompt, maxTokens, FAST_TASK);
+        const { text, provider, model } = await callModel(prompt, maxTokens, FAST_TASK);
         logCost(task, maxTokens).catch(() => {});
-        if (!wantJson) { const out = { answer: text.trim(), provider: lastProvider }; return res.status(200).json(out); }
-        const parsed = parseJson(text);
+        if (!wantJson) { const out = { answer: String(text || "").trim(), provider, _meta: { provider, model, modelName: prettyModel(model), generatedAt: Date.now() } }; return res.status(200).json(out); }
+        const parsed = parseJson(String(text || ""));
         if (!parsed) { if (attempt < 2) continue; if (task === "board_mod") { console.error("[ai] board_mod 파싱 실패", String(text).slice(0, 200)); return res.status(200).json({ r: [], aiUnavailable: true }); } return res.status(502).json({ error: "AI 응답을 읽지 못했어요.", aiUnavailable: true }); }
-        parsed._provider = lastProvider;
-        if (ckey) cacheSet(ckey, parsed);
+        if (STOCK_TASKS.has(task)) { delete parsed.signal; delete parsed.score; delete parsed.aiScore; }
+        // 답변 속 숫자 대조: 입력 데이터로 확인되지 않는 숫자가 든 문장·항목은 제외하고 개수를 알림
+        const check = CHECK_TASKS.has(task) ? checkNumbers(parsed, base || context || {}, ind ? ind.rules : null) : null;
+        // 대조 후 내용이 거의 다 빠졌으면 한 번 다시 생성, 그래도 비면 공용 캐시에 넣지 않음
+        const gutted = !!(check && check.removed > 0 && STOCK_TASKS.has(task) && Object.keys(parsed).every((k) => k.charAt(0) === "_" || (Array.isArray(parsed[k]) ? !parsed[k].length : !parsed[k])));
+        if (gutted && attempt < 2) throw { msg: "숫자 대조 후 내용 없음", code: 0 };
+        if (task === "summary" && ind) parsed.indicators = ind;
+        parsed._provider = provider;
+        parsed._meta = { provider, model, modelName: prettyModel(model), generatedAt: Date.now(), asOf: asOf || null, price: base && base.price != null ? base.price : null, sources: srcList || undefined, check: check || undefined, shared: !!(skey && SHARED) };
+        if (skey && !gutted) await sharedSet(skey, parsed, 26 * 3600);
+        else if (ckey) cacheSet(ckey, parsed);
         return res.status(200).json(parsed);
       } catch (e) {
         logErr(task, (e && (e.msg || e.message)) || e).catch(() => {});

@@ -240,7 +240,7 @@ window.toggleInd=(k)=>{state.ind[k]=!state.ind[k];render()};
 async function runAiAnalysis(){
   const d=state.data;if(!d)return;
   if(!isPro()&&getUsage()>=FREE){showPro();return}
-  const ck="stk_"+d.symbol+(isPro()?"_p":"");
+  const ck="stk3_"+d.symbol+(isPro()?"_p":"");
   const cachedAi=aiCache(ck,360); // 6시간 캐시
   if(cachedAi){d.ai=cachedAi;d.aiState="done";render();return}
   d.aiState="loading";render();
@@ -638,9 +638,8 @@ function renderAiTab(d){
   if(d.aiState==="loading")return '<div class="aibox"><div class="skel" style="height:20px;width:55%;margin-bottom:12px"></div><div class="skel" style="height:70px"></div></div>';
   if(d.aiState==="unavailable")return `<div class="aiwarn">⚠ 현재 AI 분석을 사용할 수 없습니다. 실시간 금융 데이터(시세·차트·뉴스·공시·재무)는 위 탭에서 계속 이용하실 수 있어요.${d.aiError?`<div style="font-size:12px;color:var(--faint);margin-top:8px">사유: ${esc(d.aiError)} · ANTHROPIC_API_KEY 등록 후 <b>재배포(Redeploy)</b>와 결제수단 등록이 필요할 수 있어요.</div>`:""}<br/><button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">다시 시도</button></div>`;
   const ai=d.ai,s=ai.summary,r=ai.risk,sc=ai.scenario;let t="";
-  if(s&&!s.aiUnavailable){const rc=REC[s.signal]||REC.hold;const sc100=Math.round((Math.max(-100,Math.min(100,s.score||0))+100)/2);
-    t+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div style="font-size:15px;font-weight:700">AI 투자 분석${isPro()?' <span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel);font-size:10px">PRO</span>':""}</div><span style="background:${rc[1]};color:#fff;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700">${rc[0]}</span></div>`;
-    t+=`<div style="margin-bottom:18px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px"><span style="color:var(--sub)">AI Score</span><span style="font-weight:700;font-family:Inter">${s.score>0?"+":""}${s.score} / 100</span></div><div style="width:100%;height:8px;border-radius:999px;background:var(--line);overflow:hidden"><div style="width:${sc100}%;height:100%;background:${rc[1]};transition:width .5s"></div></div></div>`;
+  if(s&&!s.aiUnavailable){const rc=["","var(--steel)"];t+=(typeof aiIndHtml==="function"?aiIndHtml(s.indicators):"");
+    t+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div style="font-size:15px;font-weight:700">AI 데이터 해석${isPro()?' <span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel);font-size:10px">PRO</span>':""}</div></div>`;
     if(s.overview)t+=`<p style="margin:0 0 12px;font-size:13px;color:var(--sub)"><b>개요</b> · ${esc(s.overview)}</p>`;
     t+=`<div style="margin-bottom:14px"><div style="font-size:12.5px;font-weight:700;color:var(--up);margin-bottom:6px">핵심 이유</div><ul style="margin:0;padding-left:18px">${(s.bullPoints||[]).map(p=>`<li style="font-size:13.5px;line-height:1.6;margin-bottom:4px">${esc(p)}</li>`).join("")}</ul></div>`;
     t+=`<div style="margin-bottom:16px"><div style="font-size:12.5px;font-weight:700;color:var(--down);margin-bottom:6px">리스크</div><ul style="margin:0;padding-left:18px">${(s.bearPoints||[]).map(p=>`<li style="font-size:13.5px;line-height:1.6;margin-bottom:4px">${esc(p)}</li>`).join("")}</ul></div>`;
@@ -660,7 +659,7 @@ function renderStockDeep(d){
   if(d.aiDeepState==="error")return '<div class="aiwarn" style="margin-top:14px">심층 분석을 불러오지 못했어요.<br/><button class="btn-g" style="margin-top:8px" onclick="runDeepAnalysis()">다시 시도</button></div>';
   const x=d.aiDeep;
   if(!x)return '<div style="margin-top:14px"><button class="btn-sm" onclick="runDeepAnalysis()">심층 분석 (성장성·경쟁사)</button><div style="font-size:11px;color:var(--faint);margin-top:6px">재무·최근 뉴스까지 통합해 AI가 분석합니다</div></div>';
-  let h='<div class="aibox" style="margin-top:14px"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div style="font-size:13px;font-weight:800">심층 분석</div>'+(x.aiScore!=null?`<span class="pill" style="background:color-mix(in srgb,var(--steel) 14%,transparent);color:var(--steel);font-weight:800">AI 점수 ${x.aiScore}</span>`:"")+'</div><div style="font-size:13.5px;line-height:1.7">';
+  let h='<div class="aibox" style="margin-top:14px"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><div style="font-size:13px;font-weight:800">심층 분석</div></div><div style="font-size:13.5px;line-height:1.7">';
   if(x.growth)h+=`<b>성장성:</b> ${esc(x.growth)}<br/>`;
   if(x.financialHealth)h+=`<b>재무 건전성:</b> ${esc(x.financialHealth)}<br/>`;
   if(x.competitive)h+=`<b>경쟁 환경:</b> ${esc(x.competitive)}<br/>`;
@@ -669,12 +668,12 @@ function renderStockDeep(d){
   if((x.opportunities||[]).length)h+=`<div style="margin-top:10px"><div style="font-size:12px;font-weight:700;color:var(--up);margin-bottom:4px">기회</div><ul style="margin:0;padding-left:18px">${x.opportunities.map(o=>`<li style="font-size:13px;line-height:1.6">${esc(o)}</li>`).join("")}</ul></div>`;
   if((x.threats||[]).length)h+=`<div style="margin-top:8px"><div style="font-size:12px;font-weight:700;color:var(--down);margin-bottom:4px">위협</div><ul style="margin:0;padding-left:18px">${x.threats.map(o=>`<li style="font-size:13px;line-height:1.6">${esc(o)}</li>`).join("")}</ul></div>`;
   if(x.verdict)h+=`<blockquote style="margin:12px 0 0;border-left:4px solid var(--steel);padding:4px 0 4px 12px;font-size:13.5px;line-height:1.7;color:var(--ink)">${esc(x.verdict)}</blockquote>`;
-  h+=(x._provider?`<div style="font-size:10px;color:var(--faint);margin-top:8px">· ${String(x._provider).toUpperCase()} 분석 · 참고용, 투자권유 아님</div>`:"")+'</div>';
+  h+=(typeof aiMetaHtml==="function"&&x._meta?aiMetaHtml([x._meta],d.quote&&d.quote.price):x._provider?`<div style="font-size:10px;color:var(--faint);margin-top:8px">· ${String(x._provider).toUpperCase()} 분석 · 참고용, 투자권유 아님</div>`:"")+'</div>';
   return h;
 }
 window.runDeepAnalysis=async()=>{
   const d=state.data;if(!d)return;
-  const ck="deep_"+d.symbol;const c=aiCache(ck,360);if(c){d.aiDeep=c;d.aiDeepState="done";render();return}
+  const ck="deep3_"+d.symbol;const c=aiCache(ck,360);if(c){d.aiDeep=c;d.aiDeepState="done";render();return}
   d.aiDeepState="loading";render();
   const news=(d.news||[]).slice(0,6).map(n=>n.title);
   const ctx={ticker:d.symbol,name:d.profile&&d.profile.name,price:d.quote.price,changePercent:d.quote.changePercent,industry:d.profile&&d.profile.finnhubIndustry,per:d.financials&&d.financials.per,roe:d.financials&&d.financials.roe,beta:d.financials&&d.financials.beta,high52:d.financials&&d.financials.high52,low52:d.financials&&d.financials.low52,news};
@@ -1912,7 +1911,7 @@ async function loadEarningsCal(){
 // ═══ 모의투자: 본체는 /js/paper-ko.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 function ppSession(){var now=new Date();var et=new Date(now.getTime()+now.getTimezoneOffset()*60000-4*3600000);var d=et.getDay(),m=et.getHours()*60+et.getMinutes();if(d===0||d===6)return{k:"closed",t:"휴장(주말)"};if(m>=240&&m<570)return{k:"pre",t:"장전"};if(m>=570&&m<960)return{k:"reg",t:"정규장"};if(m>=960&&m<1200)return{k:"post",t:"장후"};return{k:"closed",t:"휴장"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=e3c8d5b5e8";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=2bf662d91a";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">불러오는 중…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">모의투자를 불러오지 못했어요. 새로고침해 주세요.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){

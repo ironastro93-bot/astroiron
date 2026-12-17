@@ -440,18 +440,55 @@
 
   /* ---------- AI analysis tab (replaces renderAiTab) ---------- */
   var _ai = window.renderAiTab;
-  function li(a) { return (a || []).map(function (p) { return "<li>" + e(p) + "</li>"; }).join(""); }
-  function ring(score, col) {
-    var v = Math.max(-100, Math.min(100, +score || 0)), p = (v + 100) / 200, C = 2 * Math.PI * 34;
-    return '<div class="ai-ring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="ai-ring-bg"/><circle cx="40" cy="40" r="34" class="ai-ring-fg" style="stroke:' + col + ";stroke-dasharray:" + (p * C).toFixed(1) + " " + C.toFixed(1) + '"/></svg><div class="ai-ring-v num">' + (v > 0 ? "+" : "") + v + "</div></div>";
+  function li(a) {
+    a = a || [];
+    return a.length ? a.map(function (p) { return "<li>" + e(p) + "</li>"; }).join("") : '<li class="ai-none">' + T("원본 데이터로 확인된 내용이 없어 생략했어요", "Nothing verified against the source data") + "</li>";
   }
+  function aiTime(t) {
+    var p = {};
+    try { new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "numeric", day: "numeric" }).formatToParts(new Date(t)).forEach(function (x) { p[x.type] = x.value; }); } catch (x) { return ""; }
+    return p.month + "/" + p.day + " " + hhmm(t);
+  }
+  // 규칙 기반 지표(서버가 공개 규칙으로 계산) — AI가 매기던 매수·매도 신호와 점수를 대신함
+  window.aiIndHtml = function (ind) {
+    if (!ind || !ind.items || !ind.items.length) return "";
+    function c(t) { return t > 0 ? "p" : t < 0 ? "m" : "z"; }
+    function w(t) { return t > 0 ? T("우호", "Supportive") : t < 0 ? T("부담", "Headwind") : T("중립", "Neutral"); }
+    return '<div class="ai-ind"><div class="ai-ind-hd"><div><div class="ai-lab">' + T("데이터 지표 · 공개 규칙으로 계산", "Data indicators · rule-based") + '</div><div class="ai-ind-sum">' + e(ind.overall) + '</div></div><div class="ai-ind-cnt"><span class="p">' + w(1) + " " + (ind.plus | 0) + '</span><span class="z">' + w(0) + " " + (ind.neutral | 0) + '</span><span class="m">' + w(-1) + " " + (ind.minus | 0) + "</span></div></div>" +
+      '<ul class="ai-ind-list">' + ind.items.map(function (x) { return '<li class="' + c(x.tone) + '"><span class="ai-ind-l">' + e(x.label) + '</span><span class="ai-ind-v num">' + e(x.value) + '</span><span class="ai-ind-t">' + w(x.tone) + "</span></li>"; }).join("") + "</ul>" +
+      '<details class="ai-ind-rule"><summary>' + T("판정 기준 보기", "How these are judged") + "</summary><p>" + e(ind.rules || "") + "</p><p>" + T("지표는 AI가 아니라 이 규칙으로 계산해요. 매수·매도 의견이 아니에요.", "These come from the rules above, not from AI. They are not buy or sell calls.") + "</p></details></div>";
+  };
+  // 근거 · 데이터 기준 시각 · 분석 생성 시각 · 모델 · 숫자 대조 결과 · 분석 이후 가격 변화
+  window.aiMetaHtml = function (metas, cur) {
+    metas = (metas || []).filter(function (m) { return m && typeof m === "object"; });
+    if (!metas.length) return "";
+    var m0 = metas[0], src = [], models = [], chk = 0, rem = 0, gen = 0, shared = false, bits = [];
+    metas.forEach(function (m) {
+      (m.sources || []).forEach(function (x) { if (src.indexOf(x) < 0) src.push(x); });
+      var mn = m.modelName || m.model || (m.provider ? String(m.provider).toUpperCase() : "");
+      if (mn && models.indexOf(mn) < 0) models.push(mn);
+      if (m.check) { chk += m.check.checked | 0; rem += m.check.removed | 0; }
+      if (m.generatedAt && (!gen || m.generatedAt < gen)) gen = m.generatedAt;
+      if (m.shared) shared = true;
+    });
+    if (src.length) bits.push(T("근거 ", "Sources: ") + src.join(" · "));
+    if (m0.asOf) bits.push(T("데이터 기준 ", "Data as of ") + aiTime(m0.asOf));
+    if (gen) bits.push(T("분석 생성 ", "Generated ") + aiTime(gen));
+    if (models.length) bits.push(T("모델 ", "Model: ") + models.join(", "));
+    var h = '<div class="ai-meta">' + bits.map(function (b) { return "<span>" + e(b) + "</span>"; }).join("");
+    if (chk) h += '<span class="ai-chk' + (rem ? " w" : "") + '">' + (rem ? T("답변 속 숫자 " + chk + "개 대조 · 원본에서 확인 안 된 " + rem + "개 문장은 뺐어요", chk + " numbers checked · " + rem + " unverified " + (rem > 1 ? "sentences" : "sentence") + " removed") : T("답변 속 숫자 " + chk + "개 모두 원본 데이터와 일치", "All " + chk + " numbers match the source data")) + "</span>";
+    if (shared) h += "<span>" + T("같은 날 같은 종목은 같은 분석을 공유해요", "Shared: same stock, same day, same analysis") + "</span>";
+    var p = +m0.price, c = +cur;
+    if (p > 0 && c > 0 && Math.abs(c / p - 1) >= 0.005) { var dv = (c / p - 1) * 100; h += '<span class="ai-drift">' + T("분석 시점 가격 ", "Price at analysis ") + "$" + p.toFixed(2) + " → " + T("현재 ", "now ") + "$" + c.toFixed(2) + " (" + (dv > 0 ? "+" : "") + dv.toFixed(1) + "%)</span>"; }
+    return h + "</div>";
+  };
   window.renderAiTab = function (d) {
     var pro = typeof isPro === "function" && isPro();
     if (d.aiState === "idle") {
       var left = typeof FREE !== "undefined" && typeof getUsage === "function" ? Math.max(0, FREE - getUsage()) : null;
       return '<div class="ai-hero"><div class="ai-orb" aria-hidden="true">✦</div><h3>' + T("AI가 이 종목을 분석해 드려요", "Let AI break down this stock") + "</h3><p>" +
-        T("실시간 시세·재무·뉴스를 근거로 오른 이유, 리스크, 앞으로의 시나리오를 한눈에 정리해요.", "Using the live price, financials and news, AI sums up why it moved, the risks and what could happen next.") +
-        '</p><div class="ai-feats"><span>' + T("핵심 이유", "Key reasons") + "</span><span>" + T("리스크", "Risks") + "</span><span>" + T("AI 점수", "AI score") + "</span><span>" + T("시나리오", "Scenarios") + (pro ? "" : " · PRO") + '</span></div><button class="btn ai-go" onclick="runAiAnalysis()">✦ ' + T("AI 분석 시작", "Run AI analysis") + '</button><div class="ai-quota">' +
+        T("실제 시세·재무 데이터로 계산한 지표와, 그 데이터만 근거로 쓴 AI 해석을 함께 보여드려요. 답변 속 숫자는 원본과 대조해요.", "See indicators computed from live price and financial data, plus an AI read grounded only in that data. Numbers in the answer are checked against the source.") +
+        '</p><div class="ai-feats"><span>' + T("핵심 이유", "Key reasons") + "</span><span>" + T("리스크", "Risks") + "</span><span>" + T("데이터 지표", "Data indicators") + "</span><span>" + T("시나리오", "Scenarios") + (pro ? "" : " · PRO") + '</span></div><button class="btn ai-go" onclick="runAiAnalysis()">✦ ' + T("AI 분석 시작", "Run AI analysis") + '</button><div class="ai-quota">' +
         (pro ? "PRO · " + T("심층 분석", "In-depth analysis") : left != null ? T("무료 " + left + "회 남음", left + " free analyses left") : "") + "</div></div>";
     }
     if (d.aiState === "loading") {
@@ -460,11 +497,11 @@
     if (d.aiState === "unavailable" || !d.ai) return _ai ? _ai(d) : "";
     var ai = d.ai, s = ai.summary, r = ai.risk, sc = ai.scenario, t = "";
     if (s && !s.aiUnavailable) {
-      var rc = (typeof REC !== "undefined" && (REC[s.signal] || REC.hold)) || ["—", "var(--hold)"];
-      t += '<div class="ai-top">' + ring(s.score, rc[1]) + '<div class="ai-top-r"><div class="ai-lab">' + T("AI 의견", "AI view") + (pro ? ' <span class="ai-pro">PRO</span>' : "") + '</div><div class="ai-sig" style="color:' + rc[1] + '">' + e(rc[0]) + "</div>" + (s.overview ? '<p class="ai-ov">' + e(s.overview) + "</p>" : "") + "</div></div>";
-      t += '<div class="ai-cols"><div class="ai-col bull"><h4>▲ ' + T("핵심 이유", "Key reasons") + "</h4><ul>" + li(s.bullPoints) + '</ul></div><div class="ai-col bear"><h4>▼ ' + T("리스크", "Risks") + "</h4><ul>" + li(s.bearPoints) + "</ul></div></div>";
+      t += aiIndHtml(s.indicators);
+      t += '<div class="ai-head"><div class="ai-lab">✦ ' + T("AI 해석", "AI read") + (pro ? ' <span class="ai-pro">PRO</span>' : "") + "</div>" + (s.overview ? '<p class="ai-ov">' + e(s.overview) + "</p>" : "") + "</div>";
+      t += '<div class="ai-cols"><div class="ai-col bull"><h4>▲ ' + T("긍정 요인", "Supportive factors") + "</h4><ul>" + li(s.bullPoints) + '</ul></div><div class="ai-col bear"><h4>▼ ' + T("부담 요인", "Headwinds") + "</h4><ul>" + li(s.bearPoints) + "</ul></div></div>";
       if (s.growth) t += '<div class="ai-note"><b>' + T("성장성", "Growth") + "</b>" + e(s.growth) + "</div>";
-      if (s.summary) t += '<blockquote class="ai-quote" style="border-color:' + rc[1] + '">' + e(s.summary) + "</blockquote>";
+      if (s.summary) t += '<blockquote class="ai-quote" style="border-color:var(--steel)">' + e(s.summary) + "</blockquote>";
     }
     if (r && !r.aiUnavailable) {
       t += '<h4 class="ai-h">' + T("리스크 분석", "Risk analysis") + '</h4><div class="ai-tiles">' +
@@ -477,9 +514,10 @@
     } else if (!pro && typeof paywallBox === "function") {
       t += scH + paywallBox(T("투자 시나리오 (강세·중립·약세)", "Scenarios (bull, base, bear)"), '<div class="ai-scn"><div class="up"><span>' + T("강세", "Bull") + '</span><p>●●●● ●●● ●●</p></div><div class="mid"><span>' + T("중립", "Base") + '</span><p>●●● ●●●●</p></div><div class="dn"><span>' + T("약세", "Bear") + "</span><p>●● ●●●● ●</p></div></div>");
     }
+    t += aiMetaHtml([s && s._meta, r && r._meta, sc && sc._meta], d.quote && d.quote.price);
     if (typeof renderStockDeep === "function") t += renderStockDeep(d);
     if (typeof contextualAffiliate === "function") t += contextualAffiliate(d.symbol, JSON.stringify(d.ai || {}));
-    t += '<p class="ai-disc">' + T("AI 해석은 위 실시간 데이터를 근거로 하며, 투자 권유가 아닌 참고용입니다.", "AI insights are based on the live data above and are for information only, not investment advice.") + "</p>";
+    t += '<p class="ai-disc">' + T("지표는 공개된 규칙으로 계산하고, AI 해석은 그 데이터만 근거로 해요. 투자 권유가 아닌 참고용입니다.", "Indicators follow published rules and the AI read uses only that data. For information only, not investment advice.") + "</p>";
     return '<div class="ai-v3" onmouseenter="aiDwellStart()" onmouseleave="aiDwellStop()">' + t + "</div>";
   };
 
