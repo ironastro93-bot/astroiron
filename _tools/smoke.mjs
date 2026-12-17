@@ -2,6 +2,8 @@
 //
 //   node _tools/smoke.mjs                      운영(https://astroiron.com) HTTP 점검
 //   node _tools/smoke.mjs --browser            + 실제 Chrome(헤드리스)으로 375px·1440px 화면 점검
+//   node _tools/smoke.mjs --flows              + 관심종목·알림·포트폴리오·모의투자 실제 조작(한·영, 새 프로필, 로그인 없음)
+//   node _tools/smoke.mjs --no-http --flows    기능 흐름만
 //   node _tools/smoke.mjs --base http://localhost:5174 --sample 0
 //
 // 지키는 것
@@ -177,10 +179,126 @@ async function browserChecks() {
   } finally { proc.kill(); await sleep(500); try { rmSync(prof, { recursive: true, force: true }); } catch {} }
 }
 
+// ── 6. 기능 흐름(--flows): 로그인 없이 쓰는 관심종목·알림·포트폴리오·모의투자. 새 프로필이라 실제 계정·데이터와 무관 ──
+async function flowChecks() {
+  if (!CHROME) return record("기능", "Chrome", false, "Chrome을 찾지 못함");
+  const port = 9339 + Math.floor(Math.random() * 400), prof = mkdtempSync(join(tmpdir(), "ai-flow-"));
+  const proc = spawn(CHROME, ["--headless=new", "--remote-debugging-port=" + port, "--user-data-dir=" + prof, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "about:blank"], { stdio: "ignore" });
+  try {
+    let ver = null; for (let i = 0; i < 40 && !ver; i++) { await sleep(250); try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch {} }
+    if (!ver) return record("기능", "Chrome 시작", false, "디버깅 포트 응답 없음");
+    const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
+    const c = await cdpConnect(t.webSocketDebuggerUrl); const errs = [];
+    c.on((m) => { if (m.method === "Runtime.exceptionThrown") errs.push((m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split("\n")[0].slice(0, 120)); });
+    await c.send("Runtime.enable"); await c.send("Page.enable");
+    await c.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    const ev = async (expression) => { const r = await c.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description || r.exceptionDetails.text).split("\n")[0]); return r.result.value; };
+    const nav = async (path) => { const l = new Promise((r) => c.on((m) => m.method === "Page.loadEventFired" && r())); await c.send("Page.navigate", { url: BASE + path }); await Promise.race([l, sleep(20000)]); await sleep(1200); };
+    const waitFor = async (expr, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await ev(expr); if (v) return v; } catch {} await sleep(400); } return null; };
+    const LS = (k) => ev(`JSON.parse(localStorage.getItem(${JSON.stringify(k)})||"null")`);
+    const setIn = (id, v) => ev(`(()=>{const e=document.getElementById(${JSON.stringify(id)});e.value=${JSON.stringify(v)};e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return 1})()`);
+    const clickOn = (prefix) => ev(`(()=>{const e=[...document.querySelectorAll("[onclick]")].find(x=>x.getAttribute("onclick").startsWith(${JSON.stringify(prefix)}));if(!e)return false;e.click();return true})()`);
+    const appText = () => ev(`(document.getElementById("app")||document.body).innerText`);
+    const quote = (s) => ev(`fetch("/api/finance?type=quote&symbol=${s}").then(r=>r.json()).then(j=>j.price)`);
+    const BAD = /\bNaN\b|undefined|\[object Object\]/;
+    async function flow(name, fn) {
+      errs.length = 0; let why = "";
+      try { why = (await fn()) || ""; } catch (e) { why = "실행 오류: " + e.message; }
+      if (!why && errs.length) why = "스크립트 예외: " + errs.slice(0, 2).join(" | ");
+      record("기능", name, !why, why || "정상");
+    }
+    const num = (s) => +String(s).replace(/[^0-9.-]/g, "");
+
+    for (const [lang, pre] of [["한국어", ""], ["영어", "/en"]]) {
+      await nav(pre + "/");
+      await ev(`localStorage.clear()`);
+      await flow(`${lang} 관심종목 추가·표시·삭제(NVDA)`, async () => {
+        await nav(pre + "/stock/NVDA");
+        if (!(await waitFor(`!!document.querySelector(".sd-actions .sbtn")`))) return "종목 화면의 관심 버튼이 안 보임";
+        await clickOn("toggleWatch('NVDA'"); await sleep(400);
+        if (!((await LS("watchlist")) || []).some((x) => x.ticker === "NVDA")) return "눌러도 저장되지 않음";
+        await nav(pre + "/#watchlist");
+        const txt = await waitFor(`(()=>{const t=document.getElementById("app").innerText;return /NVDA/.test(t)&&/\\$\\s?[0-9]/.test(t)?t:""})()`);
+        if (!txt) return "관심종목 화면에 NVDA·가격이 안 나옴";
+        if (BAD.test(txt)) return "화면에 '" + txt.match(BAD)[0] + "' 노출";
+        await clickOn("toggleWatch('NVDA'"); await sleep(400);
+        if (((await LS("watchlist")) || []).length) return "삭제가 안 됨";
+      });
+      await flow(`${lang} 이름에 작은따옴표가 있는 종목 관심 추가(MCD)`, async () => {
+        await nav(pre + "/stock/MCD");
+        if (!(await waitFor(`!!document.querySelector(".sd-actions .sbtn")`))) return "관심 버튼이 안 보임";
+        errs.length = 0; await clickOn("toggleWatch('MCD'"); await sleep(500);
+        if (!((await LS("watchlist")) || []).some((x) => x.ticker === "MCD")) return "눌러도 저장되지 않음" + (errs.length ? " — " + errs[0] : "");
+        await clickOn("toggleWatch('MCD'"); await sleep(300);
+      });
+      await flow(`${lang} 가격 알림 입력 검증·등록·도달 감지(NVDA)`, async () => {
+        await nav(pre + "/stock/NVDA");
+        if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "개요 탭에 목표가 입력칸이 없음";
+        await setIn("alPrice", "-5"); await clickOn("addAlert('NVDA'"); await sleep(300);
+        if (((await LS("alerts")) || []).length) return "음수 목표가가 저장됨";
+        const px = await quote("NVDA"); if (!(px > 0)) return "시세를 못 받음";
+        await setIn("alPrice", (px * 0.5).toFixed(2)); await setIn("alDir", "ge"); await clickOn("addAlert('NVDA'"); await sleep(400);
+        if (((await LS("alerts")) || []).length !== 1) return "목표가 등록이 안 됨";
+        await nav(pre + "/#alerts");
+        const hit = await waitFor(`(()=>{const a=JSON.parse(localStorage.getItem("alerts")||"[]")[0];return a&&a.done?a.hitPrice:0})()`, 75000);
+        if (!hit) return "현재가가 목표가(현재가의 50%) 이상인데 75초 안에 도달로 바뀌지 않음";
+        if (Math.abs(hit - px) / px > 0.03) return `도달 가격 ${hit}이 실제 시세 ${px}와 다름`;
+        await sleep(600); const txt = await appText(); if (BAD.test(txt)) return "화면에 '" + txt.match(BAD)[0] + "' 노출";
+      });
+      await flow(`${lang} 포트폴리오 입력 검증·평가손익 계산(AAPL 10주 × $180)`, async () => {
+        await nav(pre + "/#portfolio");
+        if (!(await waitFor(`!!document.getElementById("pT")`))) return "입력칸이 없음";
+        for (const [q, p] of [["-5", "100"], ["5", "-100"], ["0", "100"]]) {
+          await setIn("pT", "MSFT"); await setIn("pQty", q); await setIn("pP", p); await clickOn("addPort()"); await sleep(250);
+          if (((await LS("portfolio")) || []).some((h) => h.ticker === "MSFT")) return `잘못된 값(수량 ${q}, 평단 ${p})이 저장됨`;
+        }
+        await setIn("pT", "aapl"); await setIn("pQty", "10"); await setIn("pP", "180"); await clickOn("addPort()"); await sleep(400);
+        const pf = (await LS("portfolio")) || []; const h = pf.find((x) => x.ticker === "AAPL");
+        if (!h || h.qty !== 10 || h.price !== 180) return "AAPL 10주 $180 저장 안 됨: " + JSON.stringify(pf);
+        await clickOn("refreshPort()");
+        const lbl = lang === "한국어" ? "평가금액" : "Market value";
+        const txt = await waitFor(`(()=>{const t=document.getElementById("app").innerText;return t.includes(${JSON.stringify(lbl)})?t:""})()`);
+        if (!txt) return "평가금액이 안 나옴";
+        const px = await quote("AAPL"); const m = txt.match(new RegExp(lbl + "\\s*\\$([0-9,]+)"));
+        if (!m) return "평가금액 숫자를 찾지 못함";
+        if (Math.abs(num(m[1]) - px * 10) > Math.max(2, px * 10 * 0.005)) return `평가금액 $${m[1]} ≠ 실제 ${px}×10=$${(px * 10).toFixed(0)}`;
+        if (BAD.test(txt)) return "화면에 '" + txt.match(BAD)[0] + "' 노출";
+      });
+      await flow(`${lang} 모의투자 매수 2주·매도 1주 금액 계산(AAPL)`, async () => {
+        await nav(pre + "/#paper");
+        if (!(await waitFor(`typeof openSheet==="function"`))) return "모의투자 화면이 안 열림";
+        const trade = async (side, q) => {
+          await ev(`openSheet(${JSON.stringify(side)},"AAPL")`);
+          if (!(await waitFor(`!!(PP.quote&&PP.quote.price>0&&document.getElementById("ppQtyIn"))`))) return "주문창 시세가 안 들어옴";
+          await setIn("ppQtyIn", String(q));
+          if (!(await waitFor(`!document.getElementById("ppSubmit").disabled`, 5000))) return "주문 버튼이 켜지지 않음";
+          await ev(`document.getElementById("ppSubmit").click()`); await sleep(400);
+          if (!(await clickOn("ppSubmit()"))) return "확인 창의 주문 버튼이 없음";
+          await sleep(4000); return "";
+        };
+        let w = await trade("buy", 2); if (w) return "매수: " + w;
+        const o1 = ((await LS("paperOrders")) || [])[0], pos1 = ((await LS("paperPos")) || []).find((x) => x.ticker === "AAPL");
+        const cash1 = await LS("paperCash");
+        if (!o1 || o1.side !== "buy" || !pos1 || pos1.qty !== 2) return "매수 체결 기록이 없음";
+        if (Math.abs(cash1 - (100000 - 2 * o1.price)) > 1e-6) return `현금 ${cash1} ≠ 100000 − 2×${o1.price}`;
+        w = await trade("sell", 1); if (w) return "매도: " + w;
+        const o2 = ((await LS("paperOrders")) || [])[0], pos2 = ((await LS("paperPos")) || []).find((x) => x.ticker === "AAPL");
+        const cash2 = await LS("paperCash"), real = await LS("paperRealized"), fee = o2.price * 0.0000278;
+        if (!o2 || o2.side !== "sell" || !pos2 || pos2.qty !== 1) return "매도 체결 기록이 없음";
+        if (Math.abs(cash2 - (cash1 + o2.price - fee)) > 1e-6) return `매도 후 현금 ${cash2} 계산 불일치`;
+        if (Math.abs(real - ((o2.price - pos1.avg) - fee)) > 1e-6) return `실현손익 ${real} 계산 불일치`;
+        const txt = await appText(); if (BAD.test(txt)) return "화면에 '" + txt.match(BAD)[0] + "' 노출";
+      });
+    }
+    c.close();
+  } finally { proc.kill(); await sleep(500); try { rmSync(prof, { recursive: true, force: true }); } catch {} }
+}
+
 // ── 실행 ──
 console.log(`ASTRO IRON 스모크 테스트 · ${BASE} · ${new Date().toISOString()}`);
-await httpChecks();
+if (!argv.includes("--no-http")) await httpChecks();
 if (BROWSER) await browserChecks();
+if (argv.includes("--flows")) await flowChecks();
 let fail = 0, lastGroup = "";
 for (const x of results) {
   if (x.group !== lastGroup) { console.log("\n[" + x.group + "]"); lastGroup = x.group; }
