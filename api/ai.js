@@ -83,18 +83,19 @@ async function incrWithTtl(key, ttl) {
 }
 function dayStr() { return new Date().toISOString().slice(0, 10).replace(/-/g, ""); }
 // 반환: {ok:true} 또는 {ok:false, msg}
-export async function quotaCheck(ip, isPremium, sub, task) {
+export async function quotaCheck(ip, isPremium, sub, task, lang) {
+  const en = lang === "en";
   try {
     const b = await incrWithTtl("q:b:" + ip, 10);       // 버스트: 10초 창
-    if (b > AI_BURST) return { ok: false, msg: "요청이 너무 빨라요. 잠시 후 다시 시도해 주세요." };
+    if (b > AI_BURST) return { ok: false, msg: en ? "Too many requests in a row. Please try again in a moment." : "요청이 너무 빨라요. 잠시 후 다시 시도해 주세요." };
     if (!COUNTED.has(task)) return { ok: true };        // 배경 작업은 일일 집계 제외(버스트만 적용)
     const day = dayStr();
     if (isPremium) {
       const n = await incrWithTtl("q:p:" + (sub || ip) + ":" + day, 172800);
-      if (n > PRO_DAILY) return { ok: false, msg: "오늘 이용량이 많아 잠시 제한됐어요(공정사용 정책). 잠시 후 다시 시도해 주세요." };
+      if (n > PRO_DAILY) return { ok: false, msg: en ? "You've hit today's fair-use limit. Please try again a little later." : "오늘 이용량이 많아 잠시 제한됐어요(공정사용 정책). 잠시 후 다시 시도해 주세요." };
     } else {
       const n = await incrWithTtl("q:f:" + ip + ":" + day, 172800);
-      if (n > FREE_DAILY) return { ok: false, msg: "오늘 무료 AI 분석 " + FREE_DAILY + "회를 모두 사용했어요. 내일 다시 이용하시거나 Premium에서 무제한으로 이용하세요." };
+      if (n > FREE_DAILY) return { ok: false, msg: en ? "You've used all " + FREE_DAILY + " free AI analyses for today. Come back tomorrow, or get unlimited use with Premium." : "오늘 무료 AI 분석 " + FREE_DAILY + "회를 모두 사용했어요. 내일 다시 이용하시거나 Premium에서 무제한으로 이용하세요." };
     }
     return { ok: true };
   } catch (e) { return { ok: true }; }                  // 저장소 장애 시 서비스는 계속(통과)
@@ -172,7 +173,7 @@ async function anthropicOne(model, prompt, maxTokens) {
     });
     const raw = await r.text();
     let data = {}; try { data = JSON.parse(raw); } catch { /* non-JSON */ }
-    if (r.ok) return { ok: true, text: (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n") };
+    if (r.ok) { const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n"); if (text.trim()) return { ok: true, text }; return { ok: false, status: 502, msg: "빈 응답(" + (data.stop_reason || "?") + ")", isModelErr: true }; }
     const msg = data?.error?.message || raw.slice(0, 200) || `HTTP ${r.status}`;
     const isModelErr = r.status === 404 || (r.status === 400 && /model/i.test(msg));
     console.error("[ai] Anthropic", r.status, "model=" + model, "→", msg.slice(0, 180));
@@ -213,7 +214,10 @@ async function nvidiaCall(model, prompt, maxTokens) {
       const gone = r.status === 404 || r.status === 410 || r.status === 400 || r.status === 422 || /end of life|no longer available|not.*found|unknown model|does not exist/i.test(msg);
       throw { code: r.status === 429 ? 429 : 502, msg, model, gone };
     }
-    return (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || "";
+    // 추론 전용 모델은 토큰을 생각에 다 써서 본문이 비어 오는 경우가 많음 → 빈 응답은 실패로 보고 다음 모델·Anthropic으로 넘김
+    const txt = String((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || "").replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").trim();
+    if (!txt) throw { code: 502, msg: "빈 응답(추론 전용 모델 등)", model, gone: true };
+    return txt;
   } catch (e) {
     if (e && e.name === "AbortError") throw { code: 504, msg: "NVIDIA 응답 시간 초과", model, gone: false };
     if (e && e.code) throw e;
@@ -235,8 +239,10 @@ async function listNvidiaModels() {
 function rankNvModels(ids) {
   // 채팅/instruct 계열만, 빠른(작은) 모델 우선. 임베딩·가드·비전 등 제외
   const chat = (ids || []).filter((id) => /instruct|nemotron|llama|qwen|deepseek|mixtral|mistral|gemma|phi/i.test(id) && !/guard|embed|reward|rerank|vision|-vl|ocr|safety|paraphrase|retriev|diffusion|image|imagen|flux|sdxl|sana|stable|clip|siglip|whisper|parakeet|canary|\btts\b|audio|speech|depth|canvas|riva|cosmos|video/i.test(id));
-  const small = chat.filter((id) => /(mini|nano|small|4b|7b|8b|9b|12b|17b|22b|27b)/i.test(id));
-  const rest = chat.filter((id) => !small.includes(id));
+  // 추론(reasoning) 전용 모델 제외: 짧은 max_tokens에서 본문 없이 생각만 하다 끝남
+  const direct = chat.filter((id) => !/reason|thinking|qwq|(^|[-\/])r1([-.]|$)/i.test(id));
+  const small = direct.filter((id) => /(mini|nano|small|4b|7b|8b|9b|12b|17b|22b|27b)/i.test(id));
+  const rest = direct.filter((id) => !small.includes(id));
   return [...small, ...rest];
 }
 // Provider: NVIDIA NIM — 라이브 카탈로그 탐색 + 후보 순차 시도(EOL/없음이면 다음), 성공 모델 캐시
@@ -270,7 +276,7 @@ async function nvidiaProbe() {
   const probeList = [...rankNvModels(await listNvidiaModels()), ...NV_MODELS].filter((m) => m && !_seen.has(m) && _seen.add(m)).slice(0, 6);
   for (const m of probeList) {
     try { const t = await nvidiaCall(m, "Reply with the single word: OK", 5); candidates.push({ model: m, ok: true, sample: String(t).slice(0, 30) }); if (!chosen) chosen = m; }
-    catch (e) { candidates.push({ model: m, ok: false, code: e && e.code, gone: !!(e && e.gone), msg: String((e && e.msg) || e).slice(0, 120) }); }
+    catch (e) { candidates.push({ model: m, ok: false, code: e && e.code, gone: !!(e && e.gone), msg: String((e && e.msg) || e).replace(/account '[^']*'/gi, "account '…'").slice(0, 120) }); }
   }
   if (chosen) goodNvModel = chosen;
   return { ok: !!chosen, chosen, candidates };
@@ -348,7 +354,7 @@ export default async function handler(req, res) {
     const lang = (body && body.lang === "en") ? "en" : "ko"; // 영어판(/en/)은 lang:"en"
     const FAST_TASK = ["translate_news","news_summary","news_sentiment","market_summary","watch_brief","news_explain","board_qa","board_mod"].includes(task);
     const isPremium = verifyToken(body && body.proToken) || (!process.env.PRO_SECRET && !!premium);
-    const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task);
+    const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task, lang);
     if (!_q.ok) return res.status(429).json({ error: _q.msg, aiUnavailable: true, limited: true });
     const depth = isPremium ? "심층적으로 (기업 개요·성장성·경쟁 환경 포함)" : "간결하게 (핵심만)";
     // 종목 분석: 서버가 직접 모은 데이터로만 분석, 같은 날(뉴욕 기준) 같은 종목은 모두에게 같은 결과(공용 캐시).

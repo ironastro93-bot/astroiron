@@ -253,7 +253,7 @@ async function runAiAnalysis(){
   const tasks=[aiApi("summary",ctx),aiApi("risk",ctx)];
   if(isPro())tasks.push(aiApi("scenario",ctx));
   const [summary,risk,scenario]=await Promise.all(tasks);
-  if(summary.aiUnavailable&&risk.aiUnavailable){d.aiState="unavailable";d.aiError=summary.error||risk.error||"";render();return}
+  if(summary.aiUnavailable&&risk.aiUnavailable){d.aiState="unavailable";d.aiError=summary.error||risk.error||"";d.aiLimited=!!(summary.limited||risk.limited);render();return}
   if(!isPro())addUsage();
   d.ai={summary,risk,scenario:scenario||{aiUnavailable:true}};aiCacheSet(ck,d.ai);d.aiState="done";render();
 }
@@ -494,7 +494,7 @@ function moveReasonCard(d,q){
   if(!q||q.changePercent==null||Math.abs(q.changePercent)<2.5)return "";
   const up=q.changePercent>=0, col=up?"var(--up)":"var(--down)";
   return '<div class="card" style="margin-bottom:16px;border-left:3px solid '+col+'"><div style="padding:15px 18px">'+
-    '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="font-size:14px;font-weight:800">Why did '+(up?" rise":" fall")+'?</div><div style="font-size:14px;font-weight:700;color:'+col+';font-family:Inter">'+(up?"+":"")+fmt(q.changePercent)+'%</div></div>'+
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="font-size:14px;font-weight:800">Why did it '+(up?"rise":"fall")+' today?</div><div style="font-size:14px;font-weight:700;color:'+col+';font-family:Inter">'+(up?"+":"")+fmt(q.changePercent)+'%</div></div>'+
     '<div id="moveWhy"><button class="btn-sm" style="font-size:12px;margin-top:10px" onclick="explainMove()">See why in recent news</button><div style="font-size:11px;color:var(--faint);margin-top:7px">AI explains based on recent news · for reference only</div></div>'+
   '</div></div>';
 }
@@ -512,7 +512,7 @@ window.explainMove=async function(){
   const heads=(news||[]).slice(0,6).map(n=>n&&n.title).filter(Boolean);
   const name=(d.profile&&d.profile.name)||d.symbol;
   const chg=(q.changePercent>=0?"+":"")+fmt(q.changePercent)+"%";
-  const ques=name+"("+d.symbol+") stock moved "+chg+" today. Based on the recent headlines above, 'why it moved this way' Explain in 2–3 sentences in Korean for beginner investors. If the news does not point to a clear individual cause, 'say it appears to reflect broader market trends rather than a specific catalyst' . Do not make trading recommendations or state target prices.";
+  const ques=name+"("+d.symbol+") stock moved "+chg+" today. Based on the recent headlines above, 'why it moved this way' Explain in 2–3 sentences of plain English for beginner investors. If the news does not point to a clear individual cause, 'say it appears to reflect broader market trends rather than a specific catalyst' . Do not make trading recommendations or state target prices.";
   let r;try{r=await aiApi("chat",{ticker:d.symbol,name:name,price:q.price,changePercent:q.changePercent,headlines:heads},ques)}catch(e){r=null}
   if(!r||r.aiUnavailable||!r.answer){box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">Could not retrieve the reason right now. Check the latest updates in the [News] tab.</div>';return}
   if(!isPro())addUsage();
@@ -567,7 +567,7 @@ function renderStockResult(){
   let t="";
   if(state.tab==="overview"){
     t=`<div id="sdChart" class="hc hc-compact"></div>`+moveReasonCard(d,q)+`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
-      <div class="met"><div class="k">Current is <span id="ovLive" style="font-size:10px;color:var(--faint);font-weight:700;letter-spacing:0"></span></div><div class="v" id="ovPx">$${fmt(q.price)}</div></div>
+      <div class="met"><div class="k">Current price <span id="ovLive" style="font-size:10px;color:var(--faint);font-weight:700;letter-spacing:0"></span></div><div class="v" id="ovPx">$${fmt(q.price)}</div></div>
       <div class="met"><div class="k">Change vs. prior close</div><div class="v" id="ovCh" style="color:${cc}">${q.changePercent>=0?"+":""}${fmt(q.changePercent)}%</div></div>
       <div class="met"><div class="k">High / Low</div><div class="v" style="font-size:15px">$${fmt(q.high)} / $${fmt(q.low)}</div></div>
       <div class="met"><div class="k">Open / Previous close</div><div class="v" style="font-size:15px">$${fmt(q.open)} / $${fmt(q.prevClose)}</div></div></div>
@@ -639,7 +639,7 @@ function paywallBox(title,teaser){
 function renderAiTab(d){
   if(d.aiState==="idle")return `<div class="aibox"><p style="font-size:14px;line-height:1.6;margin-bottom:8px">Based on the real-time data above, AI summarizes the risks${isPro()?"· investment scenarios":""} for you.</p>${isPro()?'<span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel);margin-bottom:12px">PRO in-depth analysis</span>':`<p style="font-size:12px;color:var(--faint);margin-bottom:12px">${Math.max(0,FREE-getUsage())} free uses remaining · concise analysis</p>`}<div><button class="btn-sm" onclick="runAiAnalysis()">Run AI analysis</button></div></div>`;
   if(d.aiState==="loading")return '<div class="aibox"><div class="skel" style="height:20px;width:55%;margin-bottom:12px"></div><div class="skel" style="height:70px"></div></div>';
-  if(d.aiState==="unavailable")return `<div class="aiwarn">⚠ AI analysis is currently unavailable. You can still use real-time financial data (quotes · charts · news · filings · financials) in the tabs above.${d.aiError?`<div style="font-size:12px;color:var(--faint);margin-top:8px">Reason: ${esc(d.aiError)} · Add ANTHROPIC_API_KEY and <b>redeploy (Redeploy)</b> and payment method setup may be required.</div>`:""}<br/><button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">Try again</button></div>`;
+  if(d.aiState==="unavailable")return `<div class="aiwarn">⚠ AI analysis is currently unavailable. You can still use real-time financial data (quotes · charts · news · filings · financials) in the tabs above.${d.aiError?`<div style="font-size:12px;color:var(--faint);margin-top:8px">${d.aiLimited?esc(d.aiError):`Reason: ${esc(d.aiError)} · Add ANTHROPIC_API_KEY and <b>redeploy (Redeploy)</b> and payment method setup may be required.`}</div>`:""}<br/><button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">Try again</button></div>`;
   const ai=d.ai,s=ai.summary,r=ai.risk,sc=ai.scenario;let t="";
   if(s&&!s.aiUnavailable){const rc=["","var(--steel)"];t+=(typeof aiIndHtml==="function"?aiIndHtml(s.indicators):"");
     t+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div style="font-size:15px;font-weight:700">AI data read${isPro()?' <span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel);font-size:10px">PRO</span>':""}</div></div>`;
