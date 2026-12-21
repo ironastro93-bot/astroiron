@@ -83,18 +83,19 @@ async function incrWithTtl(key, ttl) {
 }
 function dayStr() { return new Date().toISOString().slice(0, 10).replace(/-/g, ""); }
 // 반환: {ok:true} 또는 {ok:false, msg}
-// 같은 날 같은 사용자의 같은 분석 단위는 처음 한 번만 셈(Upstash SET NX는 원자적이라 동시에 와도 1회). 장애·미설정이면 인스턴스 메모리
+// 같은 날 같은 사용자의 같은 분석 단위(종목)는 처음 한 번만 셈. '이미 셌는지 확인 → 횟수 +1 → 한도 안이면 표시'를
+// Upstash 안에서 한 번에(Lua, 원자적) 처리해 요약·리스크가 동시에 와도 1회만 세고, 한도 초과 종목이 끼어들어 통과하지 못하게 함.
+// 반환: 0 = 오늘 이미 센 분석(무료), 그 밖 = 센 뒤의 횟수. Upstash 미설정·장애면 인스턴스 메모리(동기 처리라 인스턴스 안에서는 원자적)
+const UNIT_LUA = "if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end " +
+  "local n = redis.call('INCR', KEYS[2]) if n == 1 then redis.call('EXPIRE', KEYS[2], 172800) end " +
+  "if n <= tonumber(ARGV[1]) then redis.call('SET', KEYS[1], '1', 'EX', 172800) end return n";
 const _seen = new Map();
-async function firstToday(key) {
-  if (Q_URL && Q_TOK) { try { return (await uq(["SET", key, "1", "NX", "EX", "172800"])) === "OK"; } catch (e) {} }
-  if (_seen.has(key)) return false;
-  _seen.set(key, 1); if (_seen.size > 5000) _seen.delete(_seen.keys().next().value);
-  return true;
-}
-// 한도 초과로 거절된 분석은 표시를 지움(남겨 두면 같은 종목 재시도가 공짜로 통과함)
-async function forgetToday(key) {
-  _seen.delete(key);
-  if (Q_URL && Q_TOK) { try { await uq(["DEL", key]); } catch (e) {} }
+async function countUnit(uk, ck, limit) {
+  if (Q_URL && Q_TOK) { try { const n = await uq(["EVAL", UNIT_LUA, "2", uk, ck, String(limit)]); if (typeof n === "number") return n; } catch (e) {} }
+  if (_seen.has(uk)) return 0;
+  const n = memIncr(ck, 172800);
+  if (n <= limit) { _seen.set(uk, 1); if (_seen.size > 5000) _seen.delete(_seen.keys().next().value); }
+  return n;
 }
 // unit: 종목 분석 한 번(요약·리스크·시나리오가 따로 와도 같은 종목이면 1회) / 심층 분석은 종목별 따로 1회
 export async function quotaCheck(ip, isPremium, sub, task, lang, unit) {
@@ -105,13 +106,12 @@ export async function quotaCheck(ip, isPremium, sub, task, lang, unit) {
     if (!COUNTED.has(task)) return { ok: true };        // 배경 작업은 일일 집계 제외(버스트만 적용)
     const day = dayStr();
     const uk = unit ? "q:u:" + (isPremium ? "p:" + (sub || ip) : "f:" + ip) + ":" + day + ":" + unit : null;
-    if (uk && !(await firstToday(uk))) return { ok: true }; // 오늘 이미 센 분석(한도 안에서 센 것만 남아 있음)
     if (isPremium) {
-      const n = await incrWithTtl("q:p:" + (sub || ip) + ":" + day, 172800);
-      if (n > PRO_DAILY) { if (uk) await forgetToday(uk); return { ok: false, msg: en ? "You've hit today's fair-use limit. Please try again a little later." : "오늘 이용량이 많아 잠시 제한됐어요(공정사용 정책). 잠시 후 다시 시도해 주세요." }; }
+      const ck = "q:p:" + (sub || ip) + ":" + day, n = uk ? await countUnit(uk, ck, PRO_DAILY) : await incrWithTtl(ck, 172800);
+      if (n > PRO_DAILY) { return { ok: false, msg: en ? "You've hit today's fair-use limit. Please try again a little later." : "오늘 이용량이 많아 잠시 제한됐어요(공정사용 정책). 잠시 후 다시 시도해 주세요." }; }
     } else {
-      const n = await incrWithTtl("q:f:" + ip + ":" + day, 172800);
-      if (n > FREE_DAILY) { if (uk) await forgetToday(uk); return { ok: false, msg: en ? "You've used all " + FREE_DAILY + " free AI analyses for today. Come back tomorrow, or get unlimited use with Premium." : "오늘 무료 AI 분석 " + FREE_DAILY + "회를 모두 사용했어요. 내일 다시 이용하시거나 Premium에서 무제한으로 이용하세요." }; }
+      const ck = "q:f:" + ip + ":" + day, n = uk ? await countUnit(uk, ck, FREE_DAILY) : await incrWithTtl(ck, 172800);
+      if (n > FREE_DAILY) { return { ok: false, msg: en ? "You've used all " + FREE_DAILY + " free AI analyses for today. Come back tomorrow, or get unlimited use with Premium." : "오늘 무료 AI 분석 " + FREE_DAILY + "회를 모두 사용했어요. 내일 다시 이용하시거나 Premium에서 무제한으로 이용하세요." }; }
     }
     return { ok: true };
   } catch (e) { return { ok: true }; }                  // 저장소 장애 시 서비스는 계속(통과)
