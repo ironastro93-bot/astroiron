@@ -298,21 +298,87 @@ async function nvidiaProbe() {
   return { ok: !!chosen, chosen, candidates };
 }
 
-// ── Provider 레지스트리(확장 지점: openai/gemini 등 여기에 추가) ──
+// ── 무료 공급자(OpenAI 호환). Vercel에 키를 넣은 것만 사용. 모델 이름은 자주 바뀌므로 각 공급자의 /models 목록에서 찾음 ──
+//   GROQ_API_KEY · GEMINI_API_KEY(Google AI Studio) · CEREBRAS_API_KEY · OPENROUTER_API_KEY(이름이 ':free'로 끝나는 무료 모델만)
+//   모델 지정(선택): GROQ_MODEL · GEMINI_MODEL · CEREBRAS_MODEL · OPENROUTER_MODEL (콤마로 여러 개)
+const FREE_OAI = {
+  groq: { key: process.env.GROQ_API_KEY, base: "https://api.groq.com/openai/v1", env: "GROQ_MODEL", models: ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b"] },
+  gemini: { key: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY, base: "https://generativelanguage.googleapis.com/v1beta/openai", env: "GEMINI_MODEL", models: ["gemini-flash-latest", "gemini-flash-lite-latest"], think: true },
+  cerebras: { key: process.env.CEREBRAS_API_KEY, base: "https://api.cerebras.ai/v1", env: "CEREBRAS_MODEL", models: ["gpt-oss-120b", "llama-3.3-70b"] },
+  openrouter: { key: process.env.OPENROUTER_API_KEY, base: "https://openrouter.ai/api/v1", env: "OPENROUTER_MODEL", models: [], freeOnly: true },
+};
+const _oaiState = {}; // name → { good, dead:Set, disc:null|[] }
+async function oaiModels(name, p) {
+  const st = _oaiState[name] || (_oaiState[name] = { good: null, dead: new Set(), disc: null });
+  if (!st.disc) {
+    st.disc = [];
+    try {
+      const r = await fetch(p.base + "/models", { headers: { Authorization: "Bearer " + p.key }, signal: AbortSignal.timeout(5000) });
+      if (r.ok) { const j = await r.json(); st.disc = ((j && j.data) || []).map((m) => m && String(m.id || "").replace(/^models\//, "")).filter(Boolean); }
+    } catch (e) {}
+  }
+  const chat = (id) => /llama|gpt-oss|gemini|qwen|mistral|gemma|deepseek|kimi|glm|nemotron/i.test(id) && !/guard|embed|whisper|tts|vision|image|audio|live|preview-tts|rerank|moderation|-pro\b/i.test(id);
+  let disc = st.disc.filter(chat);
+  if (name === "gemini") disc = disc.filter((id) => /flash/i.test(id)).sort((a, b) => (/latest/.test(b) - /latest/.test(a)));
+  const envM = String(process.env[p.env] || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const seen = new Set();
+  let list = [st.good, ...envM, ...p.models, ...disc].filter((m) => m && !seen.has(m) && seen.add(m));
+  if (p.freeOnly) list = list.filter((m) => /:free$/.test(m)); // 유료 모델은 절대 호출하지 않음
+  if (st.disc.length) list = list.filter((m) => envM.includes(m) || st.disc.includes(m) || p.models.includes(m));
+  const alive = list.filter((m) => !st.dead.has(m));
+  return { st, list: (alive.length ? alive : list).slice(0, 4) };
+}
+async function oaiProvider(name, prompt, maxTokens) {
+  const p = FREE_OAI[name]; const { st, list } = await oaiModels(name, p);
+  let last = { code: 502, msg: name + ": 사용 가능한 무료 모델 없음" };
+  for (const model of list) {
+    try {
+      const think = p.think || /gpt-oss|qwen3|deepseek-r|reason/i.test(model); // 생각하는 모델은 본문 몫을 남기도록 토큰 여유
+      const r = await fetch(p.base + "/chat/completions", {
+        method: "POST", signal: AbortSignal.timeout(25000),
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + p.key },
+        body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], max_tokens: maxTokens + (think ? 3000 : 0), temperature: 0.3 }),
+      });
+      const raw = await r.text(); let d = {}; try { d = JSON.parse(raw); } catch (e) {}
+      if (!r.ok) {
+        const msg = (d && d.error && (d.error.message || d.error)) || raw.slice(0, 160) || (name + " 오류 " + r.status);
+        if (r.status === 429 || r.status === 402) throw { code: 429, msg: String(msg), stop: true };     // 한도·결제 필요 → 이 공급자는 그만
+        if ([400, 403, 404, 410, 422].includes(r.status)) st.dead.add(model);
+        throw { code: 502, msg: String(msg) };
+      }
+      const txt = String((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || "").replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").trim();
+      if (!txt) { st.dead.add(model); throw { code: 502, msg: "빈 응답" }; }
+      if (st.good !== model) { st.good = model; console.error("[ai] " + name + " 모델 선택:", model); }
+      return { text: txt, model };
+    } catch (e) {
+      last = { code: (e && e.code) || (e && e.name === "TimeoutError" ? 504 : 502), msg: (e && e.msg) || String((e && e.message) || e) };
+      console.error("[ai] " + name, last.code, model, String(last.msg).slice(0, 120));
+      if (e && e.stop) break;
+    }
+  }
+  throw last;
+}
+// 유료(Anthropic Claude)는 AI_ALLOW_PAID=1 일 때만. 기본은 꺼짐(비용 0)
+const PAID_OK = process.env.AI_ALLOW_PAID === "1";
+// ── Provider 레지스트리 ──
 const PROVIDERS = {
   nvidia: { available: () => !!NVIDIA_KEY, call: nvidiaProvider },
-  anthropic: { available: () => !!KEY, call: anthropicProvider },
+  groq: { available: () => !!FREE_OAI.groq.key, call: (p, m) => oaiProvider("groq", p, m) },
+  gemini: { available: () => !!FREE_OAI.gemini.key, call: (p, m) => oaiProvider("gemini", p, m) },
+  cerebras: { available: () => !!FREE_OAI.cerebras.key, call: (p, m) => oaiProvider("cerebras", p, m) },
+  openrouter: { available: () => !!FREE_OAI.openrouter.key, call: (p, m) => oaiProvider("openrouter", p, m) },
+  anthropic: { available: () => !!KEY && PAID_OK, call: anthropicProvider },
 };
 function providerOrder() {
   const envOrder = (process.env.AI_PROVIDER_ORDER || "").split(",").map((s) => s.trim()).filter(Boolean);
-  const base = envOrder.length ? envOrder : ["nvidia", "anthropic"]; // 기본: NVIDIA 우선, Anthropic은 폴백
+  const base = envOrder.length ? envOrder : ["nvidia", "groq", "gemini", "cerebras", "openrouter", "anthropic"]; // 무료 먼저, Claude는 허용했을 때만 마지막
   return base.filter((n) => PROVIDERS[n] && PROVIDERS[n].available());
 }
 // 우선 Provider부터 시도 → 실패하면 다음 Provider로 자동 폴백
 async function callModel(prompt, maxTokens, fast) {
   let order = providerOrder();
-  // 번역·뉴스 등 지연 민감 작업은 Anthropic(haiku) 먼저 → NVIDIA 콜드스타트 지연 회피(빠름)
-  if (fast && order.indexOf("anthropic") !== -1) order = ["anthropic", ...order.filter((n) => n !== "anthropic")];
+  // 번역·뉴스 등 지연 민감 작업은 빠른 무료 공급자(Groq·Cerebras) 먼저. 유료 Claude를 앞에 두지 않음(비용)
+  if (fast) { const quick = order.filter((n) => n === "groq" || n === "cerebras"); order = [...quick, ...order.filter((n) => !quick.includes(n))]; }
   if (!order.length) throw { code: 503, msg: "AI 키가 설정되지 않았어요." };
   let last = { code: 502, msg: "AI 오류" };
   for (const name of order) {
@@ -354,7 +420,7 @@ export default async function handler(req, res) {
         nvidia: !!NVIDIA_KEY, anthropic: !!KEY, nvidiaModel: NVIDIA_KEY ? (goodNvModel || NV_MODELS[0]) : null, nvidiaCandidates: NVIDIA_KEY ? NV_MODELS : [],
         nvidiaTest: wantDiag ? await nvidiaProbe() : undefined,
         nvidiaDiscovered: (wantDiag && NVIDIA_KEY) ? rankNvModels(await listNvidiaModels()).slice(0, 20) : undefined,
-        availableModels: KEY ? await listModels() : [], activeModel: goodModel,
+        paidAllowed: PAID_OK, free: Object.fromEntries(Object.keys(FREE_OAI).map((n) => [n, !!FREE_OAI[n].key])), availableModels: (KEY && PAID_OK) ? await listModels() : [], activeModel: goodModel,
         cacheSize: _cache.size, sharedCache: SHARED, nvidiaOrder: [...NV_ENV_MODELS, ...NV_DEFAULT_MODELS], env: process.env.VERCEL_ENV || "unknown",
       });
     }
