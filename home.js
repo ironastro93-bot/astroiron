@@ -483,12 +483,12 @@
     return h + "</div>";
   };
   window.renderAiTab = function (d) {
-    var pro = typeof isPro === "function" && isPro();
+    var pro = false; // 2026-12-22 수익화 합법화: AI·투자 정보는 유료 여부와 관계없이 모두에게 같게(이용자에게서 투자 조언의 대가를 받지 않음)
     if (d.aiState === "idle") {
       var left = typeof FREE !== "undefined" && typeof getUsage === "function" ? Math.max(0, FREE - getUsage()) : null;
       return '<div class="ai-hero"><div class="ai-orb" aria-hidden="true">✦</div><h3>' + T("AI가 이 종목을 분석해 드려요", "Let AI break down this stock") + "</h3><p>" +
         T("실제 시세·재무 데이터로 계산한 지표와, 그 데이터만 근거로 쓴 AI 해석을 함께 보여드려요. 답변 속 숫자는 원본과 대조해요.", "See indicators computed from live price and financial data, plus an AI read grounded only in that data. Numbers in the answer are checked against the source.") +
-        '</p><div class="ai-feats"><span>' + T("핵심 이유", "Key reasons") + "</span><span>" + T("리스크", "Risks") + "</span><span>" + T("데이터 지표", "Data indicators") + "</span><span>" + T("시나리오", "Scenarios") + (pro ? "" : " · PRO") + '</span></div><button class="btn ai-go" onclick="runAiAnalysis()">✦ ' + T("AI 분석 시작", "Run AI analysis") + '</button><div class="ai-quota">' +
+        '</p><div class="ai-feats"><span>' + T("핵심 이유", "Key reasons") + "</span><span>" + T("리스크", "Risks") + "</span><span>" + T("데이터 지표", "Data indicators") + '</span></div><button class="btn ai-go" onclick="runAiAnalysis()">✦ ' + T("AI 분석 시작", "Run AI analysis") + '</button><div class="ai-quota">' +
         (pro ? "PRO · " + T("심층 분석", "In-depth analysis") : left != null ? (left > 0 ? T("무료 " + left + "회 남음 · 오늘 이미 분석된 종목은 차감 없음", left + " free analyses left · free for stocks already analyzed today") : T("오늘 무료 횟수를 다 썼어요 · 오늘 이미 분석된 종목은 계속 볼 수 있어요", "No free analyses left today · stocks already analyzed today are still free")) : "") + "</div></div>";
     }
     if (d.aiState === "loading") {
@@ -511,8 +511,6 @@
     var scH = '<h4 class="ai-h">' + T("투자 시나리오", "Scenarios") + ' <span class="ai-pro">PRO</span></h4>';
     if (sc && !sc.aiUnavailable) {
       t += scH + '<div class="ai-scn"><div class="up"><span>' + T("강세", "Bull") + "</span><p>" + e(sc.bull) + '</p></div><div class="mid"><span>' + T("중립", "Base") + "</span><p>" + e(sc.neutral) + '</p></div><div class="dn"><span>' + T("약세", "Bear") + "</span><p>" + e(sc.bear) + "</p></div></div>";
-    } else if (!pro && typeof paywallBox === "function") {
-      t += scH + paywallBox(T("투자 시나리오 (강세·중립·약세)", "Scenarios (bull, base, bear)"), '<div class="ai-scn"><div class="up"><span>' + T("강세", "Bull") + '</span><p>●●●● ●●● ●●</p></div><div class="mid"><span>' + T("중립", "Base") + '</span><p>●●● ●●●●</p></div><div class="dn"><span>' + T("약세", "Bear") + "</span><p>●● ●●●● ●</p></div></div>");
     }
     t += aiMetaHtml([s && s._meta, r && r._meta, sc && sc._meta], d.quote && d.quote.price);
     if (typeof renderStockDeep === "function") t += renderStockDeep(d);

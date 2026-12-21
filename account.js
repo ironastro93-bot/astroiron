@@ -283,7 +283,7 @@
   })();
   function paidSheet(until) {
     sheet("paid", '<div class="ax-brand"><span class="ax-logo ok">✓</span></div><h2 class="ax-h">' + T("Premium이 켜졌어요", "Premium is on") + '</h2><p class="ax-sub">' +
-      (until ? T(new Date(until).toLocaleDateString("ko-KR") + "까지 AI 분석을 무제한으로 쓰실 수 있어요.", "Unlimited AI analysis until " + new Date(until).toLocaleDateString("en-US") + ".") : "") +
+      (until ? T(new Date(until).toLocaleDateString("ko-KR") + "까지 Premium(PRO 배지·제휴 배너 숨김)이 적용돼요.", "Premium (PRO badge, partner banners hidden) until " + new Date(until).toLocaleDateString("en-US") + ".") : "") +
       '</p><button class="ax-btn" onclick="axClose()">' + T("시작하기", "Get started") + '</button>');
   }
   // Lemon Squeezy: check again when the user comes back from the checkout tab

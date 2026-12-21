@@ -15,7 +15,7 @@ function portfolioQAbox(){
 window.askPortfolioAI=async()=>{
   const inp=document.getElementById("pqIn");const q=(inp&&inp.value||"").trim();if(!q){toast("질문을 입력해 주세요");return}
   const p=getList("portfolio");if(!p.length){toast("먼저 보유 종목을 추가해 주세요");return}
-  if(!isPro()&&getUsage()>=FREE){showPro();return}
+  if(getUsage()>=FREE){aiLimitToast();return}
   window._pfChat=window._pfChat||[];
   const hist=window._pfChat.slice(-8);
   window._pfChat.push({role:"user",text:q});
@@ -25,12 +25,12 @@ window.askPortfolioAI=async()=>{
   const cost=p.reduce((s,h)=>s+h.qty*h.price,0);
   const holdings=p.map(h=>{const qq=pQ[h.ticker];const cur=qq?qq.price:null;const val=(cur||h.price)*h.qty;return {ticker:h.ticker,qty:h.qty,avg:h.price,current:cur,weightPct:+(cost?val/cost*100:0).toFixed(1),plPct:cur!=null?+((cur-h.price)/h.price*100).toFixed(1):null,dayPct:qq&&qq.changePercent!=null?+qq.changePercent.toFixed(1):null}});
   const ctx={holdings,totalCostUSD:Math.round(cost)};
-  if(!isPro())addUsage();
+  addUsage();
   const r=await aiApi("chat",ctx,q,hist);
   const ans=r.aiUnavailable?"현재 AI 답변을 사용할 수 없어요. 잠시 후 다시 시도해 주세요.":(r.answer||"");
   window._pfChat.push({role:"ai",text:ans});
   if(window._pfChat.length>20)window._pfChat=window._pfChat.slice(-20);
-  const out2=document.getElementById("pqOut");if(out2)out2.innerHTML=pfChatHtml()+`<div style="font-size:10.5px;color:var(--faint);margin-top:6px">참고용 · 투자 권유 아님${isPro()?"":" · 오늘 무료 "+Math.max(0,FREE-getUsage())+"회 남음"} · 이전 대화 기억</div>`;
+  const out2=document.getElementById("pqOut");if(out2)out2.innerHTML=pfChatHtml()+`<div style="font-size:10.5px;color:var(--faint);margin-top:6px">참고용 · 투자 권유 아님${" · 오늘 무료 "+Math.max(0,FREE-getUsage())+"회 남음"} · 이전 대화 기억</div>`;
   if(inp)inp.value="";
 };
 function allocDonut(p,cost){
@@ -84,7 +84,7 @@ function renderPortfolioReal(){
   ${hasQ?fxTaxCard(now,pnl):""}
   ${allocDonut(p,cost)}
   <div class="card">${p.map((h,i)=>{const c=h.qty*h.price;const w=cost?c/cost*100:0;const q=pQ[h.ticker];const pp=q?(q.price-h.price)*h.qty:null;const pc=q?(q.price-h.price)/h.price*100:null;const col=pp>=0?"var(--up)":"var(--down)";return `<div style="padding:14px 18px;border-bottom:${i<p.length-1?"1px solid var(--line)":"none"}"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;flex-wrap:wrap"><div onclick="loadStock('${h.ticker}')" style="cursor:pointer"><b style="font-family:Inter;font-size:14.5px">${h.ticker}</b><span style="font-size:12.5px;color:var(--faint);margin-left:8px">${h.qty}주 × $${h.price}</span></div><div style="display:flex;align-items:center;gap:12px">${q?`<div style="text-align:right"><div style="font-size:13.5px;font-weight:700;color:${col};font-family:Inter">${pp>=0?"+":""}$${fmt(pp,0)} (${pc>=0?"+":""}${fmt(pc,1)}%)</div><div style="font-size:11.5px;color:var(--faint)">현재 $${fmt(q.price)}</div></div>`:`<span style="font-size:13.5px;font-weight:700;font-family:Inter">$${fmt(c,0)}</span>`}<button onclick="delPort('${h.ticker}')" style="font-size:12px;color:var(--faint);background:none;border:none">삭제</button></div></div><div style="height:5px;border-radius:3px;background:var(--line);overflow:hidden"><div style="width:${w}%;height:100%;background:var(--steel)"></div></div><div style="font-size:11.5px;color:var(--faint);margin-top:4px">비중 ${fmt(w,1)}%</div></div>`}).join("")}</div>
-  ${isPro()?'<button class="btn-sm" style="margin-top:14px" onclick="aiPortfolioDiag()">AI 포트폴리오 심화 진단 (PRO)</button><div id="pDiag" style="margin-top:12px"></div>':'<div style="margin-top:14px">'+paywallBox("AI 포트폴리오 진단",'<div style="font-size:13.5px;line-height:1.8"><b>섹터 편중:</b> ●●●●● ●●●<br/><b>분산 수준:</b> ●●● ●●●●●<br/><b>위험도:</b> ●●●<br/><b>개선 의견:</b> ●●●● ●●●●● ●●</div>')+'</div>'}
+  
   ${portfolioQAbox()}
   <p style="font-size:11.5px;color:var(--faint);margin-top:12px">현재가는 Finnhub 실시간 시세입니다.</p>`}`;
 }

@@ -112,7 +112,7 @@ export async function quotaCheck(ip, isPremium, sub, task, lang, unit) {
       if (n > PRO_DAILY) { return { ok: false, msg: en ? "You've hit today's fair-use limit. Please try again a little later." : "오늘 이용량이 많아 잠시 제한됐어요(공정사용 정책). 잠시 후 다시 시도해 주세요." }; }
     } else {
       const ck = "q:f:" + ip + ":" + day, n = uk ? await countUnit(uk, ck, FREE_DAILY) : await incrWithTtl(ck, 172800);
-      if (n > FREE_DAILY) { return { ok: false, msg: en ? "You've used all " + FREE_DAILY + " free AI analyses for today. Come back tomorrow, or get unlimited use with Premium." : "오늘 무료 AI 분석 " + FREE_DAILY + "회를 모두 사용했어요. 내일 다시 이용하시거나 Premium에서 무제한으로 이용하세요." }; }
+      if (n > FREE_DAILY) { return { ok: false, msg: en ? "You've used all " + FREE_DAILY + " free AI analyses for today. Please come back tomorrow." : "오늘 무료 AI 분석 " + FREE_DAILY + "회를 모두 사용했어요. 내일 다시 이용해 주세요." }; }
     }
     return { ok: true };
   } catch (e) { return { ok: true }; }                  // 저장소 장애 시 서비스는 계속(통과)
@@ -436,7 +436,7 @@ export default async function handler(req, res) {
     const { task, context, question, premium } = body || {};
     const lang = (body && body.lang === "en") ? "en" : "ko"; // 영어판(/en/)은 lang:"en"
     const FAST_TASK = ["translate_news","news_summary","news_sentiment","market_summary","watch_brief","news_explain","board_qa","board_mod"].includes(task);
-    const isPremium = verifyToken(body && body.proToken) || (!process.env.PRO_SECRET && !!premium);
+    const isPremium = false; // 2026-12-22 수익화 합법화: AI·투자 정보는 유료 여부와 관계없이 모두에게 같게(이용자에게서 투자 조언의 대가를 받지 않음) — 같은 내용·같은 한도
     // 종목 분석의 공용 캐시는 무료 횟수 검사보다 먼저 확인: 오늘 이미 만들어진 분석은 비용이 0이라 횟수를 쓰지 않음
     // (같은 날(뉴욕 기준) 같은 종목은 모두에게 같은 결과. 요청 속도 제한은 위 rateLimited가 계속 적용)
     const stockSym = STOCK_TASKS.has(task) ? String((context && context.ticker) || "").toUpperCase().trim() : "";

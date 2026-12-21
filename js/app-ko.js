@@ -52,19 +52,7 @@ window.aiDwellStart=()=>{clearTimeout(window._aiDwell);window._aiDwell=setTimeou
 window.aiDwellStop=()=>{clearTimeout(window._aiDwell)};
 // AdSense
 function initAds(){ /* 광고 비활성: 스크립트 로딩 안 함 */ }
-function proTeaser(){
-  if(isPro())return "";
-  const used=getUsage(),left=Math.max(0,FREE-used),pct=Math.min(100,Math.round(used/FREE*100));
-  const feats=["\ud83d\udd13 AI \ubd84\uc11d\u00b7\ucc44\ud305 \ubb34\uc81c\ud55c","\ud83d\udcd1 \uc2ec\uce35 \ub9ac\ud3ec\ud2b8(\uacbd\uc7c1\uc0ac\u00b7\uc0b0\uc5c5\u00b7\uae30\uc220\uc801)","\u2696\ufe0f \uc885\ubaa9 \ube44\uad50 AI \ud574\uc11d","\ud83e\ude7a \ud3ec\ud2b8\ud3f4\ub9ac\uc624 AI \uc9c4\ub2e8","\ud83d\udeab \uad11\uace0 \uc81c\uac70"];
-  return `<div class="card" style="margin-bottom:16px;border:none;background:linear-gradient(135deg,#1E2A5A,#3B2E7E);color:#fff;overflow:hidden;box-shadow:0 10px 30px rgba(30,42,90,.28)"><div style="padding:18px 20px">
-    <span style="font-size:11px;font-weight:800;letter-spacing:.12em;background:rgba(255,255,255,.16);padding:3px 8px;border-radius:6px">ASTRO IRON PRO</span>
-    <div style="font-size:16.5px;font-weight:800;line-height:1.4;margin-top:10px">AI \ubd84\uc11d\uc744 \ubb34\uc81c\ud55c\uc73c\ub85c \u00b7 \uc804\ubb38\uac00 \uc218\uc900\uc758 \ub9ac\ud3ec\ud2b8</div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px 14px;margin:12px 0 4px;font-size:12.5px">${feats.map(t=>`<span style="opacity:.95">${t}</span>`).join("")}</div>
-    <div style="margin-top:12px;font-size:11.5px;opacity:.85">\uc624\ub298 \ub0a8\uc740 \ubb34\ub8cc AI \ubd84\uc11d <b>${left}/${FREE}\ud68c</b></div>
-    <div style="height:6px;background:rgba(255,255,255,.18);border-radius:4px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#7DA3FF"></div></div>
-    <button onclick="showPro()" style="margin-top:14px;width:100%;padding:11px;border:none;border-radius:10px;background:#fff;color:#243056;font-weight:800;font-size:13.5px;cursor:pointer">PRO \ubbf8\ub9ac\ubcf4\uae30 \u00b7 \uc6d4 4,900\uc6d0</button>
-  </div></div>`;
-}
+function proTeaser(){ return ""; } // 2026-12-22 수익화 합법화: AI·투자 정보는 유료 여부와 관계없이 모두에게 같게(이용자에게서 투자 조언의 대가를 받지 않음)
 function adUnit(){ return ""; }  /* 광고 비활성(계정·스크립트는 유지, 화면엔 표시 안 함) */
 // 화면에 실제로 붙었고(폭>0) 아직 광고가 채워지지 않은 ins만 안전하게 push
 function flushAds(){
@@ -88,6 +76,7 @@ function contextualAffiliate(ticker,aiText){
   return `<div style="margin:14px 0 4px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:color-mix(in srgb,var(--steel) 6%,var(--card))"><div style="min-width:0"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 14%,transparent);color:var(--steel)">${esc(a.badge)} · 광고</span><div style="font-size:13.5px;font-weight:700;margin-top:6px">${esc(title)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:2px">${esc(a.desc)}</div></div><a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer sponsored" class="btn-sm" style="text-decoration:none;white-space:nowrap">바로가기 →</a></div><div style="font-size:9.5px;color:var(--faint);margin:0 2px 8px;line-height:1.4">${notice}</div>`;
 }
 const FREE=5, CACHE_MIN=15;
+function aiLimitToast(){toast("오늘 무료 AI 분석 "+FREE+"회를 모두 썼어요. 내일 다시 이용해 주세요.")} // 2026-12-22 수익화 합법화: AI·투자 정보는 유료 여부와 관계없이 모두에게 같게(이용자에게서 투자 조언의 대가를 받지 않음)
 const IMP={positive:["긍정","var(--up)"],neutral:["중립","var(--hold)"],negative:["부정","var(--down)"]};
 const SIG={strong_buy:["상승 신호 강함","var(--up)"],buy:["상승 우위","var(--up)"],hold:["중립 · 관망","var(--hold)"],sell:["하락 우위","var(--down)"],strong_sell:["하락 신호 강함","var(--down)"]};
 const REC={strong_buy:["적극 매수","#22C55E"],buy:["매수","#3B82F6"],hold:["중립","#EAB308"],sell:["매도","#F97316"],strong_sell:["적극 매도","#EF4444"]};
@@ -133,7 +122,7 @@ async function aiApi(task,context,question,history,extra){
     const res=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({task,context,question,history,premium:isPro(),proToken:(function(){try{return localStorage.getItem("proToken")||""}catch(e){return ""}})(),...(extra||{})})});
     const d=await res.json().catch(()=>({aiUnavailable:true}));
     if(res.status===404)return{aiUnavailable:true};
-    if(d&&d.limited&&d.error){try{toast(d.error)}catch(e){} if(!isPro()){try{showPro()}catch(e){}}}
+    if(d&&d.limited&&d.error){try{toast(d.error)}catch(e){} }
     if(!res.ok||d.aiUnavailable)return{aiUnavailable:true,...d};
     return d;
   }catch{return{aiUnavailable:true}}
@@ -241,20 +230,19 @@ window.toggleInd=(k)=>{state.ind[k]=!state.ind[k];render()};
 async function runAiAnalysis(){
   const d=state.data;if(!d)return;
   // 무료 횟수를 다 썼어도 오늘 이미 만들어진 분석(서버 공용 캐시)은 횟수 차감 없이 볼 수 있음: 이때는 새로 만들지 말라고(cacheOnly) 요청
-  const over=!isPro()&&getUsage()>=FREE,opt=over?{cacheOnly:true}:null;
-  const ck="stk3_"+d.symbol+(isPro()?"_p":"");
+  const over=getUsage()>=FREE,opt=over?{cacheOnly:true}:null;
+  const ck="stk3_"+d.symbol;
   const cachedAi=aiCache(ck,360); // 6시간 캐시
   if(cachedAi){d.ai=cachedAi;d.aiState="done";render();return}
   d.aiState="loading";render();
   const ctx={ticker:d.symbol,name:d.profile?.name,price:d.quote.price,changePercent:d.quote.changePercent,high52:d.financials?.high52,low52:d.financials?.low52,per:d.financials?.per,roe:d.financials?.roe,beta:d.financials?.beta,industry:d.profile?.finnhubIndustry};
   const tasks=[aiApi("summary",ctx,null,null,opt),aiApi("risk",ctx,null,null,opt)];
-  if(isPro())tasks.push(aiApi("scenario",ctx));
-  const [summary,risk,scenario]=await Promise.all(tasks);
-  if(over&&summary.cacheMiss&&risk.cacheMiss){d.aiState="idle";render();toast("오늘 무료 횟수를 다 썼어요. 이 종목은 오늘 아직 분석된 적이 없어요");showPro();return}
+  const [summary,risk]=await Promise.all(tasks);
+  if(over&&summary.cacheMiss&&risk.cacheMiss){d.aiState="idle";render();toast("오늘 무료 횟수를 다 썼어요. 이 종목은 오늘 아직 분석된 적이 없어요");return}
   if(summary.aiUnavailable&&risk.aiUnavailable){d.aiState="unavailable";d.aiError=summary.error||risk.error||"";d.aiLimited=!!(summary.limited||risk.limited);render();return}
   // 공용 캐시에서 바로 받은 분석은 무료 횟수에서 빼지 않음
-  if(!isPro()&&[summary,risk].some(x=>!x.aiUnavailable&&!(x._meta&&x._meta.cached)))addUsage();
-  d.ai={summary,risk,scenario:scenario||{aiUnavailable:true}};aiCacheSet(ck,d.ai);d.aiState="done";render();
+  if([summary,risk].some(x=>!x.aiUnavailable&&!(x._meta&&x._meta.cached)))addUsage();
+  d.ai={summary,risk,scenario:{aiUnavailable:true}};aiCacheSet(ck,d.ai);d.aiState="done";render();
 }
 window.runAiAnalysis=runAiAnalysis;
 
@@ -504,7 +492,7 @@ function moveWhyHtml(ans){
 }
 window.explainMove=async function(){
   const d=state.data;const q=d&&d.quote;const box=document.getElementById("moveWhy");if(!d||!q||!box)return;
-  if(!isPro()&&getUsage()>=FREE){showPro();return}
+  if(getUsage()>=FREE){aiLimitToast();return}
   const ck="movewhy_"+d.symbol+"_"+new Date().toDateString();
   const cached=aiCache(ck,180);if(cached){box.innerHTML=moveWhyHtml(cached);return}
   box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">최근 뉴스를 살펴보는 중…</div>';
@@ -516,7 +504,7 @@ window.explainMove=async function(){
   const ques=name+"("+d.symbol+") 주가가 오늘 "+chg+" 움직였어요. 위 최근 뉴스 제목을 근거로 '왜 이렇게 움직였는지' 초보 투자자도 이해하게 한국어 2~3문장으로 설명해 주세요. 뉴스에 뚜렷한 개별 이유가 없으면 '개별 호재·악재보다 시장 전반 흐름의 영향으로 보인다'고 해 주세요. 매매 지시·목표가 단정 금지.";
   let r;try{r=await aiApi("chat",{ticker:d.symbol,name:name,price:q.price,changePercent:q.changePercent,headlines:heads},ques)}catch(e){r=null}
   if(!r||r.aiUnavailable||!r.answer){box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">지금은 이유를 불러올 수 없어요. [뉴스] 탭에서 최근 소식을 확인해 보세요.</div>';return}
-  if(!isPro())addUsage();
+  addUsage();
   aiCacheSet(ck,r.answer);box.innerHTML=moveWhyHtml(r.answer);
 };
 // ═══ 무기②: 영문 SEC 공시 한글 AI 요약 ═══
@@ -638,12 +626,12 @@ function paywallBox(title,teaser){
   return `<div class="pw"><div class="pw-blur">${teaser}</div><div class="pw-over"><div style="max-width:320px"><div style="font-size:22px;margin-bottom:2px">🔒</div><div style="font-size:14px;font-weight:700;margin-bottom:4px">${esc(title)}</div><div style="font-size:12px;color:var(--sub);margin-bottom:12px;line-height:1.5">Premium에서 잠금 해제됩니다 · 참고용 정보</div><button class="btn-sm" onclick="showPro()">잠금 해제 →</button></div></div></div>`;
 }
 function renderAiTab(d){
-  if(d.aiState==="idle")return `<div class="aibox"><p style="font-size:14px;line-height:1.6;margin-bottom:8px">위 실시간 데이터를 바탕으로 AI가 요약·리스크${isPro()?"·투자 시나리오":""}를 정리해 드려요.</p>${isPro()?'<span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel);margin-bottom:12px">PRO 심층 분석</span>':`<p style="font-size:12px;color:var(--faint);margin-bottom:12px">무료 ${Math.max(0,FREE-getUsage())}회 남음 · 간결 분석</p>`}<div><button class="btn-sm" onclick="runAiAnalysis()">AI 분석 실행</button></div></div>`;
+  if(d.aiState==="idle")return `<div class="aibox"><p style="font-size:14px;line-height:1.6;margin-bottom:8px">위 실시간 데이터를 바탕으로 AI가 요약·리스크를 정리해 드려요.</p><p style="font-size:12px;color:var(--faint);margin-bottom:12px">무료 ${Math.max(0,FREE-getUsage())}회 남음 · 간결 분석</p><div><button class="btn-sm" onclick="runAiAnalysis()">AI 분석 실행</button></div></div>`;
   if(d.aiState==="loading")return '<div class="aibox"><div class="skel" style="height:20px;width:55%;margin-bottom:12px"></div><div class="skel" style="height:70px"></div></div>';
   if(d.aiState==="unavailable")return `<div class="aiwarn">⚠ 현재 AI 분석을 사용할 수 없습니다. 실시간 금융 데이터(시세·차트·뉴스·공시·재무)는 위 탭에서 계속 이용하실 수 있어요.${d.aiError?`<div style="font-size:12px;color:var(--faint);margin-top:8px">${d.aiLimited?esc(d.aiError):`사유: ${esc(d.aiError)} · ANTHROPIC_API_KEY 등록 후 <b>재배포(Redeploy)</b>와 결제수단 등록이 필요할 수 있어요.`}</div>`:""}<br/><button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">다시 시도</button></div>`;
   const ai=d.ai,s=ai.summary,r=ai.risk,sc=ai.scenario;let t="";
   if(s&&!s.aiUnavailable){const rc=["","var(--steel)"];t+=(typeof aiIndHtml==="function"?aiIndHtml(s.indicators):"");
-    t+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div style="font-size:15px;font-weight:700">AI 데이터 해석${isPro()?' <span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel);font-size:10px">PRO</span>':""}</div></div>`;
+    t+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div style="font-size:15px;font-weight:700">AI 데이터 해석</div></div>`;
     if(s.overview)t+=`<p style="margin:0 0 12px;font-size:13px;color:var(--sub)"><b>개요</b> · ${esc(s.overview)}</p>`;
     t+=`<div style="margin-bottom:14px"><div style="font-size:12.5px;font-weight:700;color:var(--up);margin-bottom:6px">핵심 이유</div><ul style="margin:0;padding-left:18px">${(s.bullPoints||[]).map(p=>`<li style="font-size:13.5px;line-height:1.6;margin-bottom:4px">${esc(p)}</li>`).join("")}</ul></div>`;
     t+=`<div style="margin-bottom:16px"><div style="font-size:12.5px;font-weight:700;color:var(--down);margin-bottom:6px">리스크</div><ul style="margin:0;padding-left:18px">${(s.bearPoints||[]).map(p=>`<li style="font-size:13.5px;line-height:1.6;margin-bottom:4px">${esc(p)}</li>`).join("")}</ul></div>`;
@@ -652,7 +640,6 @@ function renderAiTab(d){
   }
   if(r&&!r.aiUnavailable)t+=`<div class="aibox" style="margin-bottom:14px"><div style="font-size:13px;font-weight:700;margin-bottom:10px">리스크 분석</div><div style="font-size:13.5px;line-height:1.7"><b>단기 변동성:</b> ${esc(r.shortTermVolatility)}<br/><b>성장 가능성:</b> ${esc(r.growthPotential)}<br/><b>장기 전망:</b> ${esc(r.longTermOutlook)}<br/><b>현재 위험:</b> ${(r.currentRisks||[]).map(esc).join(", ")}</div></div>`;
   if(sc&&!sc.aiUnavailable)t+=`<div class="aibox"><div style="font-size:13px;font-weight:700;margin-bottom:10px">투자 시나리오 <span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel);font-size:10.5px">PRO</span></div><div style="font-size:13.5px;line-height:1.7"><b style="color:var(--up)">강세:</b> ${esc(sc.bull)}<br/><b style="color:var(--hold)">중립:</b> ${esc(sc.neutral)}<br/><b style="color:var(--down)">약세:</b> ${esc(sc.bear)}</div></div>`;
-  else if(!isPro())t+=paywallBox("투자 시나리오 (강세·중립·약세)",'<div style="font-size:13px;font-weight:700;margin-bottom:10px">투자 시나리오 <span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel);font-size:10.5px">PRO</span></div><div style="font-size:13.5px;line-height:1.8"><b style="color:var(--up)">강세:</b> ●●●●● ●●●● ●●●<br/><b style="color:var(--hold)">중립:</b> ●●● ●●●●● ●●<br/><b style="color:var(--down)">약세:</b> ●●●● ●● ●●●●●</div>');
   t+=renderStockDeep(d);
   t+=contextualAffiliate(d.symbol, JSON.stringify(d.ai||{}));
   t+='<p style="font-size:11.5px;color:var(--faint);margin-top:14px;line-height:1.6">AI 해석은 위 실시간 데이터를 근거로 하며, 투자 권유가 아닌 참고용입니다.</p>';
@@ -1215,7 +1202,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-ko.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-ko.js?v=081e7f682c";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-ko.js?v=5d13a776e1";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">불러오는 중…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">포트폴리오를 불러오지 못했어요. 새로고침해 주세요.</div>'})}
 // ═══ 뷰: 계산기 ═══
 window.calcExample=(k)=>{const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v};if(k==="r"){set("r_buy",180);set("r_sell",200);set("r_qty",10);calcReturn()}else if(k==="c"){set("c_p",1000);set("c_r",8);set("c_y",10);calcCompound()}else if(k==="d"){set("d_inv",10000);set("d_y",4);calcDiv()}};
@@ -1930,7 +1917,7 @@ function render(){
   document.getElementById("viewnav").innerHTML=views.map(v=>{let c="";if(v[0]==="watchlist"&&getList("watchlist").length)c=` (${getList("watchlist").length})`;if(v[0]==="alerts"){const n=getList("alerts").filter(a=>!a.done).length;if(n)c=` (${n})`}return `<button class="vitem ${state.view===v[0]?"on":""}" role="tab" aria-selected="${state.view===v[0]?"true":"false"}" onclick="switchView('${v[0]}')">${v[1]}${c}</button>`}).join("");
   try{document.querySelectorAll("#bnav button").forEach(function(b){var on=b.getAttribute("data-view")===state.view;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false")})}catch(e){}
   {const bd=document.getElementById("bellDot");if(bd){const n=getList("alerts").filter(a=>!a.done).length;if(n){bd.textContent=n>9?"9+":String(n);bd.style.display="block"}else bd.style.display="none"}}
-  const q=document.getElementById("quotaBtn");if(isPro()){q.textContent="PRO";q.className="pro"}else{var _n=Math.max(0,FREE-getUsage());q.textContent=(window.innerWidth<=640?(_n+"회 · PRO"):("오늘 "+_n+"회 · Premium"));q.className=""}
+  const q=document.getElementById("quotaBtn");{var _n=Math.max(0,FREE-getUsage());q.textContent=(window.innerWidth<=640?("AI "+_n+"회"):("오늘 AI "+_n+"회"));q.className=isPro()?"pro":""}
   if(state.view==="home")renderHome();
   else if(state.view==="stock")renderStock();
   else if(state.view==="market")renderMarket();
@@ -2035,7 +2022,7 @@ window.openBrief=async function(){
 window.closeBrief=function(){var ov=document.getElementById("briefModal");if(ov)ov.classList.remove("show");try{document.body.style.overflow=""}catch(e){}};
 window.copyBrief=function(){var t=window._briefText||"";if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){toast("복사됐어요 · 카톡에 붙여넣기 📋")},function(){toast("복사 실패")})}else toast("길게 눌러 복사해 주세요")};
 window.shareBrief=async function(){var t=window._briefText||"";if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==="AbortError")return}}copyBrief()};
-document.getElementById("quotaBtn").addEventListener("click",()=>{if(!isPro())showPro()});
+document.getElementById("quotaBtn").addEventListener("click",()=>toast("AI 분석은 모든 이용자에게 하루 "+FREE+"회 무료로 같게 제공돼요. 오늘 남은 횟수 "+Math.max(0,FREE-getUsage())+"회"));
 try{document.getElementById("authBtn").addEventListener("click",function(){if(_fb&&_fb.user){try{openAcct()}catch(e){if(window.confirm("로그아웃할까요?"))fbLogout();}}else{fbLogin();}})}catch(e){}
 document.getElementById("proModal").addEventListener("click",hidePro);
 document.getElementById("closeModal").addEventListener("click",hidePro);

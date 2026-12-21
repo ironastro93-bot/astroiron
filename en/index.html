@@ -41,7 +41,7 @@
 <meta name="keywords" content="US stocks, real-time quotes, US stock charts, Tesla stock price, Apple stock price, NVIDIA stock price, S&P500, Nasdaq, dividends, earnings, AI stock analysis, Astro Iron, ASTRO IRON"/>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"ASTRO IRON","alternateName":["Astro Iron","astroiron","astro iron"],"url":"https://astroiron.com/en/"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"ASTRO IRON","logo":"https://astroiron.com/icon-512.png","alternateName":"Astro Iron","url":"https://astroiron.com/en/","description":"US stock real-time quotes, charts, financials, news, and AI analysis dashboard"}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can I use it for free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Real-time quotes, charts, news, filings, financials, watchlists, portfolios, and price alerts are all free. Some in-depth AI analysis features require Premium."}},{"@type":"Question","name":"Is the data real time?","acceptedAnswer":{"@type":"Answer","text":"Data is near real time and based on public APIs. Because the service is free, data may be delayed by up to 15 minutes."}},{"@type":"Question","name":"Is the AI analysis investment advice?","acceptedAnswer":{"@type":"Answer","text":"No. It is not investment advice or a recommendation under the Capital Markets Act. It is for reference only and based on data. Users are responsible for their own investment decisions."}},{"@type":"Question","name":"Does it cover Korean stocks?","acceptedAnswer":{"@type":"Answer","text":"It currently focuses on US-listed stocks and ETFs, and also provides some international indexes, exchange rates, and commodities."}},{"@type":"Question","name":"Where are watchlists saved?","acceptedAnswer":{"@type":"Answer","text":"They are saved only in your browser or device, not on a server. No login is required."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can I use it for free?","acceptedAnswer":{"@type":"Answer","text":"Yes. Real-time quotes, charts, news, filings, financials, watchlists, portfolios, and price alerts are all free. AI analysis is free and the same for every user too (5 a day)."}},{"@type":"Question","name":"Is the data real time?","acceptedAnswer":{"@type":"Answer","text":"Data is near real time and based on public APIs. Because the service is free, data may be delayed by up to 15 minutes."}},{"@type":"Question","name":"Is the AI analysis investment advice?","acceptedAnswer":{"@type":"Answer","text":"No. It is not investment advice or a recommendation under the Capital Markets Act. It is for reference only and based on data. Users are responsible for their own investment decisions."}},{"@type":"Question","name":"Does it cover Korean stocks?","acceptedAnswer":{"@type":"Answer","text":"It currently focuses on US-listed stocks and ETFs, and also provides some international indexes, exchange rates, and commodities."}},{"@type":"Question","name":"Where are watchlists saved?","acceptedAnswer":{"@type":"Answer","text":"They are saved only in your browser or device, not on a server. No login is required."}}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"ASTRO IRON","url":"https://astroiron.com/en/","applicationCategory":"FinanceApplication","operatingSystem":"Web","inLanguage":"en","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"US stock real-time quotes, charts, financials, news, and AI analysis dashboard"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -55,7 +55,7 @@
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
-<link rel="preload" href="/js/app-en.js?v=d7cc0508d9" as="script"/>
+<link rel="preload" href="/js/app-en.js?v=2b57fbc781" as="script"/>
 </head>
 <body>
 <div id="sky"><div class="neb"></div><svg id="stars" style="position:absolute;top:0;left:0;width:100%;height:400px" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"></svg><div id="particles"></div></div>
@@ -102,32 +102,19 @@
 <div class="modalBg" id="proModal">
   <div class="modal" onclick="event.stopPropagation()">
     <div style="font-size:12px;font-weight:800;color:var(--steel);letter-spacing:.1em;margin-bottom:6px">ASTRO IRON PREMIUM</div>
-    <h3 style="font-size:20px;font-weight:800;margin-bottom:6px">Unlimited AI analysis, without ads</h3>
-    <p style="font-size:13.5px;color:var(--sub);line-height:1.6;margin-bottom:14px">Keep all free features. Premium adds in-depth AI analysis and removes ads.</p>
-    <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:14px">
-      <thead><tr><th style="text-align:left;font-weight:600;padding:7px 4px;color:var(--faint)">Features</th><th style="padding:7px 4px;font-weight:700;color:var(--sub);width:62px">Free</th><th style="padding:7px 4px;font-weight:800;color:var(--steel);width:72px">Premium</th></tr></thead>
-      <tbody>
-        <tr style="border-top:1px solid var(--line)"><td style="padding:8px 4px">Real-time quotes, charts, news, filings, financials</td><td style="text-align:center">✓</td><td style="text-align:center;color:var(--steel)">✓</td></tr>
-        <tr style="border-top:1px solid var(--line)"><td style="padding:8px 4px">Watchlists, portfolios, price alerts</td><td style="text-align:center">✓</td><td style="text-align:center;color:var(--steel)">✓</td></tr>
-        <tr style="border-top:1px solid var(--line)"><td style="padding:8px 4px">AI analysis</td><td style="text-align:center;color:var(--faint)">5 per day</td><td style="text-align:center;color:var(--steel);font-weight:700">Unlimited · in-depth</td></tr>
-        <tr style="border-top:1px solid var(--line)"><td style="padding:8px 4px">Investment scenarios · stock comparisons</td><td style="text-align:center;color:var(--faint)">—</td><td style="text-align:center;color:var(--steel)">✓</td></tr>
-        <tr style="border-top:1px solid var(--line)"><td style="padding:8px 4px">AI portfolio diagnostics</td><td style="text-align:center;color:var(--faint)">—</td><td style="text-align:center;color:var(--steel)">✓</td></tr>
-        <tr style="border-top:1px solid var(--line)"><td style="padding:8px 4px">PRO badge · priority responses</td><td style="text-align:center;color:var(--faint)">—</td><td style="text-align:center;color:var(--steel)">✓</td></tr>
-      </tbody>
-    </table>
-    <div style="background:var(--soft);border-radius:12px;padding:14px 16px;margin-bottom:12px">
-      <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:23px;font-weight:800">4,900 KRW</span><span style="font-size:13px;color:var(--sub)">/ 30 days</span><span style="margin-left:auto;font-size:11px;color:var(--faint)">No automatic renewals</span></div>
-      <div style="font-size:11.5px;color:var(--faint);margin-top:6px">90-day and 1-year plans are in the works.</div>
-    </div>
+    <h3 style="font-size:20px;font-weight:800;margin-bottom:6px">Premium sales are paused</h3>
+    <p style="font-size:13.5px;color:var(--sub);line-height:1.6;margin-bottom:14px">Every investment information feature, AI analysis included, is <b>the same for every user</b>, paid or not. ASTRO IRON does not take payment from users for investment advice.</p>
+    <ul style="font-size:13px;line-height:1.8;margin:0 0 14px 18px;color:var(--ink)"><li>Real-time quotes, charts, news, filings, financials — free</li><li>Watchlist, portfolio, price alerts, paper trading — free</li><li>AI read, in-depth analysis, IronBot — free (5 a day for everyone)</li></ul>
+    <div style="background:var(--soft);border-radius:12px;padding:14px 16px;margin-bottom:12px;font-size:12.5px;line-height:1.65;color:var(--sub)">Passes and codes you already have keep the PRO badge and hidden partner banners for the rest of their term. If you'd like a <b>refund for the remaining period</b> because of this change, email <a href="mailto:ironastro93@gmail.com" style="color:var(--steel)">ironastro93@gmail.com</a>.</div>
     <div id="buyBox" style="margin-bottom:10px"></div>
-    <p style="font-size:11px;color:var(--faint);line-height:1.55;margin-bottom:12px">One-time payment · no automatic renewals · Code sent within 24 hours after payment is confirmed · Refund within 7 days if unused. AI analysis is for reference only and is not investment advice or a recommendation.</p>
+    <p style="font-size:11px;color:var(--faint);line-height:1.55;margin-bottom:12px">AI analysis is for information only and is not investment advice or a recommendation. Have a code already? Enter it below.</p>
     <div style="display:flex;gap:8px"><input id="proCode" placeholder="Enter access code"/><button class="btn-g" id="unlockBtn" style="font-weight:700;color:var(--ink);white-space:nowrap">Apply</button></div>
     <div id="codeErr" style="font-size:12.5px;color:var(--up);margin-top:8px;display:none">That code is incorrect.</div>
     <button id="closeModal" style="margin-top:16px;background:none;border:none;color:var(--faint);font-size:13px">Close</button>
   </div>
 </div>
 
-<script src="/js/app-en.js?v=d7cc0508d9"></script>
+<script src="/js/app-en.js?v=2b57fbc781"></script>
 <script>
 /* ═══ 계정·Premium 서버 동기화 + Lemon Squeezy(MoR) 결제 — 설정 시 활성, 미설정 시 기존 방식 유지 ═══ */
 /* 운영자: Lemon Squeezy에서 상품 생성 후 'Buy link'Paste it below to add a payment button to the account page. Leave blank to fall back to the Premium overview. */
@@ -164,8 +151,10 @@ function copyText(t,msg){
   catch(e){ try{ var ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); try{toast(msg||"Copied")}catch(_){} }catch(_){ try{toast("Copy failed — Select and copy manually")}catch(__){} } }
 }
 window.copyText=copyText;
+var PREMIUM_SALES_OPEN=false; // see docs/PROJECT-STATUS.md MON-6
 function fillBuyBox(){
   var el=document.getElementById("buyBox"); if(!el) return;
+  if(!PREMIUM_SALES_OPEN){ el.innerHTML=""; return; }
   var hasBank = BANK_INFO && BANK_INFO.number;
   var html="";
   if(hasBank){
@@ -210,7 +199,7 @@ function openAcct(){
     +'<div style="font-size:15px;font-weight:700;margin-bottom:2px">'+(email?email.replace(/[<>]/g,""):"Signed in")+'</div>'
     +'<div style="font-size:13px;color:var(--sub);margin-bottom:14px">'+pm+'</div>'
     +'<div style="background:var(--soft);border-radius:10px;padding:12px 14px;font-size:12.5px;color:var(--sub);line-height:1.6;margin-bottom:14px">Watchlist, portfolio, and alerts sync across devices with this account. Premium status is verified by the server.</div>'
-    +(_acct.premium?'':(buy?('<a href="'+buy+'" target="_blank" rel="noopener" style="display:block;text-align:center;padding:12px 0;border-radius:10px;background:var(--charcoal);color:var(--bg);font-weight:700;text-decoration:none;margin-bottom:8px">Get Premium · ₩4,900 / 30 days</a>'):('<button onclick="closeAcct();showPro()" style="display:block;width:100%;padding:12px 0;border-radius:10px;background:var(--charcoal);color:var(--bg);font-weight:700;border:0;margin-bottom:8px">View Premium</button>')))
+    +((_acct.premium||!PREMIUM_SALES_OPEN)?'':(buy?('<a href="'+buy+'" target="_blank" rel="noopener" style="display:block;text-align:center;padding:12px 0;border-radius:10px;background:var(--charcoal);color:var(--bg);font-weight:700;text-decoration:none;margin-bottom:8px">Get Premium · ₩4,900 / 30 days</a>'):('<button onclick="closeAcct();showPro()" style="display:block;width:100%;padding:12px 0;border-radius:10px;background:var(--charcoal);color:var(--bg);font-weight:700;border:0;margin-bottom:8px">View Premium</button>')))
     +'<button onclick="fbLogout();closeAcct()" style="display:block;width:100%;padding:11px 0;border-radius:10px;background:none;border:1px solid var(--line);color:var(--ink);font-weight:600">Log out</button>'
     +'<button onclick="closeAcct()" style="margin-top:10px;background:none;border:none;color:var(--faint);font-size:13px;width:100%">Close</button>'
     +'</div>';
@@ -267,8 +256,8 @@ window.openAcct=openAcct; window.closeAcct=closeAcct; window.syncPremiumFromServ
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
 </script>
-<script src="/home.js?v=0c40ef0976"></script>
-<script src="/account.js?v=bfea648368"></script>
+<script src="/home.js?v=271476a969"></script>
+<script src="/account.js?v=a14203e89a"></script>
 <script src="/track.js?v=8fdbeb9a32"></script>
 </body>
 </html>

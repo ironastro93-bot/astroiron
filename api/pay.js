@@ -23,6 +23,8 @@ const TOSS_CK = process.env.TOSS_CLIENT_KEY || "";
 const TOSS_SK = process.env.TOSS_SECRET_KEY || "";
 const LS_URL = process.env.LS_CHECKOUT_URL || "";
 const LS_SECRET = process.env.LS_WEBHOOK_SECRET || "";
+// 신규 판매 스위치: 사업자 정보·통신판매 표시와 비자문 상품 구성이 갖춰진 뒤에만 "1"(docs/PROJECT-STATUS.md MON-6)
+const SALES_OPEN = process.env.PREMIUM_SALES_OPEN === "1";
 const STORE_OK = !!(process.env.FIREBASE_PROJECT_ID && (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL) && (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN));
 
 async function grant(uid, days) {
@@ -55,8 +57,8 @@ export default async function handler(req, res) {
 
   if (a === "config") {
     return res.status(200).json({
-      toss: !!(TOSS_CK && TOSS_SK && STORE_OK), tossClientKey: TOSS_CK && TOSS_SK && STORE_OK ? TOSS_CK : "",
-      ls: !!(LS_URL && LS_SECRET && STORE_OK), lsCheckout: LS_URL && LS_SECRET && STORE_OK ? LS_URL : "",
+      toss: SALES_OPEN && !!(TOSS_CK && TOSS_SK && STORE_OK), tossClientKey: SALES_OPEN && TOSS_CK && TOSS_SK && STORE_OK ? TOSS_CK : "", salesOpen: SALES_OPEN,
+      ls: SALES_OPEN && !!(LS_URL && LS_SECRET && STORE_OK), lsCheckout: SALES_OPEN && LS_URL && LS_SECRET && STORE_OK ? LS_URL : "",
       lsPrice: process.env.LS_PRICE_LABEL || "", amount: AMOUNT, days: DAYS,
     });
   }
@@ -81,6 +83,7 @@ export default async function handler(req, res) {
   }
 
   // ── Toss Payments ──
+  if (a === "toss-order" && !SALES_OPEN) return res.status(403).json({ error: "현재 신규 판매를 멈췄어요.", closed: true });
   if (a === "toss-order" || a === "toss-confirm") {
     if (!TOSS_CK || !TOSS_SK || !STORE_OK) return res.status(503).json({ error: "결제가 아직 설정되지 않았어요.", unconfigured: true });
     const user = await userFrom(req);
