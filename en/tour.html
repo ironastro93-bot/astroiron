@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASTRO IRON — Read the US market, after dark</title>
+<meta name="description" content="A free US stock information platform: real-time quotes and charts, a world news map, data-checked AI summaries and an economic calendar in your local time. No sign-in needed.">
+<link rel="canonical" href="https://astroiron.com/en/tour.html">
+<link rel="alternate" hreflang="ko" href="https://astroiron.com/tour.html">
+<link rel="alternate" hreflang="en" href="https://astroiron.com/en/tour.html">
+<link rel="alternate" hreflang="x-default" href="https://astroiron.com/tour.html">
+<meta name="theme-color" content="#07090D">
+<meta property="og:type" content="website"><meta property="og:site_name" content="ASTRO IRON"><meta property="og:locale" content="en_US">
+<meta property="og:title" content="ASTRO IRON — Read the US market, after dark">
+<meta property="og:description" content="Real-time quotes, a world news map, data-checked AI and an economic calendar. Free, no sign-in.">
+<meta property="og:url" content="https://astroiron.com/en/tour.html"><meta property="og:image" content="https://astroiron.com/img/tour/og-tour-en.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://astroiron.com/img/tour/og-tour-en.jpg">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="/img/tour/en-hero-desk.webp" media="(min-width:901px)" fetchpriority="high">
+<script>document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"ASTRO IRON tour","url":"https://astroiron.com/en/tour.html","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"ASTRO IRON","url":"https://astroiron.com/en/"},"publisher":{"@type":"Organization","name":"ASTRO IRON","logo":{"@type":"ImageObject","url":"https://astroiron.com/icon-192.png"}}}</script>
+<style>
+:root{
+  --bg:#07090D;--bg2:#0C1017;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --ink:#F2F4F7;--sub:#8B93A1;--dim:#5A616D;--blue:#4C8DFF;--up:#F04452;--down:#3D8BFF;
+  --f:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --w:1180px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%;height:auto}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:8px}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 24px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:8px;z-index:99}.skip:focus{left:8px}
+h1,h2,h3,p{word-break:keep-all}
+.nb{white-space:nowrap}
+
+/* 상단 바 · 진행 막대 */
+.prog{position:fixed;left:0;right:0;top:0;height:2px;z-index:60;pointer-events:none}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,#4C8DFF,#9CC2FF);transform-origin:0 50%;transform:scaleX(var(--s,0))}
+.top{position:fixed;inset:0 0 auto;z-index:50;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+.top.solid{background:rgba(7,9,13,.8);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-color:var(--line)}
+.top .wrap{display:flex;align-items:center;gap:20px;height:60px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:.02em;font-size:15px}
+.top nav{display:flex;gap:22px;margin-left:auto;font-size:14px;color:var(--sub)}
+.top nav a{position:relative;transition:color .2s}
+.top nav a:hover,.top nav a.on{color:var(--ink)}
+.top nav a.on::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:1px;background:var(--blue)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;font-weight:700;font-size:15px;transition:transform .2s var(--ease),background .2s,border-color .2s;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn-p{background:var(--ink);color:var(--bg)}.btn-p:hover{background:#fff}
+.btn-g{border:1px solid var(--line2);color:var(--ink);background:rgba(7,9,13,.35)}.btn-g:hover{border-color:rgba(255,255,255,.4)}
+.btn-s{height:36px;padding:0 15px;font-size:14px}
+.btn .ar{transition:transform .2s var(--ease)}.btn:hover .ar{transform:translateX(3px)}
+
+/* 공통 */
+section{position:relative}
+.sec{padding:150px 0}
+.eyebrow{display:inline-flex;gap:10px;align-items:center;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue)}
+.eyebrow::before{content:"";width:22px;height:1px;background:currentColor;opacity:.6}
+h2{font-size:clamp(32px,4.8vw,60px);line-height:1.12;letter-spacing:-.035em;font-weight:800;margin:16px 0 0}
+.m{color:var(--dim)}
+.p{color:var(--sub);font-size:17px;max-width:520px;margin:20px 0 0}
+.go{display:inline-flex;gap:6px;margin-top:24px;font-weight:700;font-size:15px;border-bottom:1px solid var(--line2);padding-bottom:2px}
+.go:hover{border-color:var(--ink)}
+.tag{position:absolute;left:16px;bottom:14px;font-family:var(--mono);font-size:12px;color:var(--sub);background:rgba(7,9,13,.75);border:1px solid var(--line);padding:6px 10px;border-radius:8px}
+.note{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-top:14px}
+.device{position:relative;border-radius:16px;border:1px solid var(--line2);background:var(--bg2);overflow:hidden;box-shadow:0 60px 120px -40px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.03) inset}
+.device .bar{display:flex;gap:6px;align-items:center;height:30px;padding:0 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+.device .bar i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.12)}
+.device .bar span{margin-left:10px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.device img{width:100%}
+.phone{margin:0}
+.phone .scr{border-radius:30px;border:1px solid var(--line2);padding:7px;background:#000;box-shadow:0 40px 80px -30px rgba(0,0,0,.95)}
+.phone .scr img{border-radius:24px;aspect-ratio:469/1015;object-fit:cover;object-position:top;width:100%}
+
+/* 사진 레이어 */
+.ph{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.ph img{width:100%;height:100%;object-fit:cover}
+.ph::after{content:"";position:absolute;inset:0}
+section>.wrap{position:relative;z-index:1}
+
+/* ── 등장 시스템: 이미지가 실제로 불러와진 뒤에만 공개 ── */
+.ln{display:block;overflow:hidden;padding-bottom:.12em;margin-bottom:-.12em}
+.ln>span{display:inline-block}
+.js [data-r]{transition:opacity .8s var(--ease) var(--d,0s),transform 1s var(--ease) var(--d,0s),clip-path 1.1s var(--ease) var(--d,0s),filter .9s var(--ease) var(--d,0s)}
+.js [data-r=up]:not(.in){opacity:0;transform:translateY(28px)}
+.js [data-r=fade]:not(.in){opacity:0}
+.js [data-r=scale]:not(.in){opacity:0;transform:scale(.93)}
+.js [data-r=blur]:not(.in){opacity:0;filter:blur(14px);transform:scale(1.04)}
+.js [data-r=left]:not(.in){opacity:0;transform:translateX(-36px)}
+.js [data-r=rise]{clip-path:inset(0 0 0 0 round 16px)}
+.js [data-r=rise]:not(.in){clip-path:inset(100% 0 0 0 round 16px)}
+.js [data-r=ln]>span{transition:transform 1s var(--ease) var(--d,0s)}
+.js [data-r=ln]:not(.in)>span{transform:translateY(112%)}
+
+/* ── 01 브랜드 ── */
+.hero{position:relative;padding:150px 0 0;overflow:hidden}
+.hero .ph{top:96px;bottom:auto;height:min(100vh,980px)}
+.hero .ph img{object-position:78% 42%;transform:scale(1.04);transform-origin:70% 40%;will-change:transform}
+.hero .ph::after{background:linear-gradient(90deg,rgba(7,9,13,.95) 0%,rgba(7,9,13,.82) 32%,rgba(7,9,13,.28) 60%,rgba(7,9,13,.12) 100%),linear-gradient(180deg,var(--bg) 0%,rgba(7,9,13,.4) 12%,transparent 26%,transparent 54%,var(--bg) 97%)}
+.js .hero .ph{opacity:0;clip-path:inset(0 0 0 36%);filter:blur(16px);transform:scale(1.1);animation:phin 1.2s var(--ease) 2.4s forwards}
+.js .hero.ready .ph{animation:phin2 1.1s var(--ease) 0s forwards}
+@keyframes phin{to{opacity:1;clip-path:inset(0 0 0 0);filter:none;transform:none}}
+@keyframes phin2{to{opacity:1;clip-path:inset(0 0 0 0);filter:none;transform:none}}
+.js .top{animation:topin .8s var(--ease) .85s both}
+@keyframes topin{from{transform:translateY(-100%);opacity:0}}
+.js .hero .hx{animation:rise .9s var(--ease) var(--d,0s) both}
+.js .hero .ln>span{animation:lnup 1s var(--ease) var(--d,0s) both}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}}
+@keyframes lnup{from{transform:translateY(112%)}}
+.hrow{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.clock{display:inline-flex;align-items:center;gap:14px;font-family:var(--mono);font-size:13px;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:7px 14px;background:rgba(7,9,13,.4)}
+.clock b{color:var(--ink);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.dot.on{background:#22C55E;animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}100%{box-shadow:0 0 0 10px rgba(34,197,94,0)}}
+.cd{font-family:var(--mono);font-size:12.5px;color:var(--sub)}
+.cd b{color:var(--ink);font-weight:600}
+h1{font-size:clamp(44px,8.4vw,112px);line-height:1.04;letter-spacing:-.045em;font-weight:800;margin:26px 0 0}
+.hero h1 .m{color:#7F8796}
+.lead{max-width:560px;font-size:clamp(17px,1.6vw,20px);color:var(--sub);margin:26px 0 0;letter-spacing:-.01em}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:34px;align-items:center}
+.q{display:flex;align-items:center;height:44px;border:1px solid var(--line2);border-radius:999px;padding:0 6px 0 16px;gap:8px;background:rgba(7,9,13,.45);min-width:0}
+.q input{background:none;border:0;color:var(--ink);font:inherit;font-size:15px;width:210px;outline:0;min-width:0}
+.q input::placeholder{color:var(--dim)}
+.q button{height:32px;border:0;border-radius:999px;background:rgba(255,255,255,.08);color:var(--ink);font:inherit;font-weight:700;font-size:13px;padding:0 12px;cursor:pointer}
+.spark{position:relative;margin-top:64px;height:120px}
+.spark svg{width:100%;height:100%;overflow:visible}
+.spark path{fill:none;stroke:var(--blue);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.spark .area{fill:url(#g);stroke:none}
+.spark .cap{position:absolute;left:0;top:-26px;font-family:var(--mono);font-size:12px;color:var(--dim)}
+.draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 2.2s var(--ease) .2s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.stage{perspective:1800px;margin-top:-30px;padding-bottom:40px}
+#dev{transform-origin:50% 0;transform:rotateX(calc(22deg * (1 - var(--p,0)))) scale(calc(.92 + .08 * var(--p,0)));will-change:transform}
+
+/* 숫자 */
+.facts{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.facts div{padding:34px 24px;border-left:1px solid var(--line)}
+.facts div:first-child{border-left:0;padding-left:0}
+.facts b{display:block;font-size:clamp(30px,3.4vw,44px);letter-spacing:-.03em;font-weight:800;font-variant-numeric:tabular-nums}
+.facts span{color:var(--sub);font-size:14px}
+
+/* ── 02 글로벌 시장 ── */
+.market{padding:180px 0 0;overflow:hidden}
+.market .ph img{object-position:50% 72%;transform:translate3d(0,calc((var(--p,.5) - .5) * 90px),0) scale(calc(1.2 - .16 * var(--p,1)));will-change:transform}
+.market .ph::after{background:linear-gradient(90deg,rgba(7,9,13,.72) 0%,rgba(7,9,13,.35) 45%,transparent 70%),linear-gradient(180deg,var(--bg) 0%,rgba(7,9,13,.5) 20%,rgba(7,9,13,.3) 52%,rgba(7,9,13,.8) 86%,var(--bg) 100%)}
+.mk{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:64px}
+.mkc{padding:18px 18px 14px;border:1px solid var(--line2);border-radius:16px;background:rgba(9,12,18,.74)}
+.mkc .n{font-size:13px;color:var(--sub);display:flex;justify-content:space-between;gap:6px}
+.mkc .n small{font-family:var(--mono);color:var(--dim);font-size:11px}
+.mkc .v{font-size:clamp(20px,1.9vw,25px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:6px}
+.mkc .c{font-family:var(--mono);font-size:13px}
+.mkc svg{display:block;width:100%;height:34px;margin-top:10px;overflow:visible}
+html:not(.js) .mk{display:none}
+.mkc.sk .v,.mkc.sk .c{color:transparent;background:rgba(255,255,255,.06);border-radius:6px}
+.u{color:var(--up)}.d{color:var(--down)}.z{color:var(--sub)}
+.tick{position:relative;z-index:1;display:flex;align-items:stretch;margin-top:72px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(7,9,13,.86)}
+.tick[hidden]{display:none}
+.tick .lab{flex:none;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:0 18px;border-right:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--dim);white-space:nowrap}
+.tick .lab b{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:12px;font-weight:600}
+.tick .lab b::before{content:"";width:6px;height:6px;border-radius:50%;background:#22C55E}
+.tick .vp{flex:1;min-width:0;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.tick .tr{display:flex;width:max-content;animation:tick 70s linear infinite}
+.tick:hover .tr,.tick:focus-within .tr{animation-play-state:paused}
+@keyframes tick{to{transform:translateX(-50%)}}
+.tick a{display:inline-flex;align-items:baseline;gap:8px;padding:15px 20px;font-size:13.5px;white-space:nowrap;border-right:1px solid var(--line);transition:background .2s}
+.tick a:hover{background:rgba(255,255,255,.04)}
+.tick a b{font-weight:700;font-family:var(--mono);font-size:12.5px}
+.tick a span{color:var(--sub);font-size:12.5px}
+.tick a em{font-style:normal;font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ── 03 종목 (고정 화면 확대 이동) ── */
+.zwrap{display:grid;grid-template-columns:1.4fr 1fr;gap:64px;align-items:start;margin-top:40px}
+.zframe{position:sticky;top:92px}
+.zv{position:relative;aspect-ratio:1440/900;overflow:hidden;background:var(--bg2)}
+.zv img{width:100%;height:100%;transform-origin:0 0;transition:transform 1.1s var(--ease);will-change:transform}
+.zcap{display:flex;justify-content:space-between;gap:12px;margin-top:14px;font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.steps button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:8px;font-size:12.5px;color:var(--dim);transition:color .3s}
+.steps button::before{content:"";height:2px;border-radius:2px;background:var(--line2);transition:background .4s}
+.steps button.on{color:var(--ink)}
+.steps button.on::before{background:var(--blue)}
+.steps button:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
+.zs{min-height:74vh;display:flex;flex-direction:column;justify-content:center;opacity:.28;transition:opacity .5s var(--ease)}
+.zs.on{opacity:1}
+.zs .n{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.zs h3{font-size:clamp(24px,2.5vw,32px);letter-spacing:-.03em;line-height:1.22;margin:10px 0 0}
+.zs p{color:var(--sub);margin:14px 0 0;font-size:16px}
+.zs .zcrop{display:none}
+
+/* ── 04 세계 지도 ── */
+.mapsec{padding:150px 0 140px;background:radial-gradient(60% 45% at 50% 0%,rgba(76,141,255,.09),transparent 70%)}
+.mapwrap{display:block;position:relative;margin-top:56px;border-radius:20px;overflow:hidden;border:1px solid var(--line);clip-path:circle(calc(14% + 72% * var(--m,1)) at 50% 50%)}
+.mapwrap img{width:100%}
+.mapwrap .tag{left:20px;bottom:18px}
+.cn[hidden]{display:none}
+.cn{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:30px}
+.cn .lb{font-size:13px;color:var(--sub);margin-right:8px}
+.cn a{display:inline-flex;gap:9px;align-items:center;padding:9px 14px;border:1px solid var(--line2);border-radius:999px;background:rgba(255,255,255,.03);font-size:14px;transition:border-color .2s,background .2s}
+.cn a:hover{border-color:rgba(156,194,255,.5);background:rgba(76,141,255,.08)}
+.cn a i{width:7px;height:7px;border-radius:50%;background:#7FB0FF;box-shadow:0 0 calc(var(--h,.5) * 16px) calc(var(--h,.5) * 3px) rgba(76,141,255,.75)}
+.cn a b{font-family:var(--mono);font-size:12.5px;color:#9CC2FF;font-weight:600}
+
+/* ── 05 AI ── */
+.aiw h2,.calw h2{font-size:clamp(30px,3.7vw,50px)}
+.aiw{display:grid;grid-template-columns:1fr 1.05fr;gap:72px;align-items:center}
+.aisteps{list-style:none;padding:0;margin:34px 0 0;display:grid;gap:20px}
+.aisteps li{display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:start}
+.aisteps .k{font-family:var(--mono);font-size:12px;color:#9CC2FF;border:1px solid rgba(76,141,255,.45);border-radius:999px;height:26px;display:grid;place-items:center;margin-top:2px}
+.aisteps b{display:block;font-size:17px;letter-spacing:-.02em}
+.aisteps span{color:var(--sub);font-size:15px}
+.stack{position:relative;aspect-ratio:1/1.25}
+.stack figure{position:absolute;margin:0;border-radius:16px;overflow:hidden;border:1px solid var(--line2);box-shadow:0 40px 80px -30px rgba(0,0,0,.9);background:#0E1117}
+.stack .s1{top:0;left:0;width:74%;z-index:1}
+.stack .s2{top:13.6%;right:0;width:84%;z-index:2}
+.stack .s3{top:51.6%;left:5%;width:70%;z-index:3}
+.stack figcaption{position:absolute;bottom:10px;right:12px;font-family:var(--mono);font-size:11px;color:#9CC2FF;background:rgba(7,9,13,.8);padding:4px 8px;border-radius:6px;border:1px solid var(--line)}
+
+/* ── 06 캘린더 ── */
+.calw{display:grid;grid-template-columns:.92fr 1.3fr;gap:64px;align-items:center}
+.evs{margin-top:30px;border-top:1px solid var(--line)}
+.ev{display:grid;grid-template-columns:62px 1fr auto;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
+.ev .dt{font-family:var(--mono);text-align:center;line-height:1.15;border-right:1px solid var(--line);padding-right:12px}
+.ev .dt b{display:block;font-size:21px;color:var(--ink)}
+.ev .dt span{font-size:11px;color:var(--dim)}
+.ev .tt{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.ev .tm{display:block;font-family:var(--mono);font-size:12px;color:var(--sub);font-weight:400;margin-top:2px}
+.ev .cat{font-size:11.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--sub);white-space:nowrap}
+.calimg{clip-path:inset(0 calc((1 - var(--p,1)) * 100%) 0 0 round 16px)}
+
+/* ── 07 제품 ── */
+.mohead{display:grid;grid-template-columns:1fr 380px;gap:56px;align-items:center}
+.mph{position:relative;margin:0;border-radius:22px;overflow:hidden;border:1px solid var(--line2);box-shadow:0 50px 100px -40px rgba(0,0,0,.9)}
+.mph img{width:100%;aspect-ratio:900/1188;object-fit:cover}
+.js .mph[data-r=rise].in{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s var(--ease),clip-path 1.1s var(--ease) var(--d,0s)}
+.layer{position:relative;max-width:1040px;margin:110px auto 0;padding-bottom:10%}
+.layer .Ld{width:84%;margin:0 auto;transform:scale(calc(.9 + .1 * var(--p,1)));transform-origin:50% 100%}
+.layer .Lp{position:absolute;bottom:0;width:19%}
+.layer .Lp1{left:0;transform:translate3d(calc((1 - var(--p,1)) * -70px),calc((1 - var(--p,1)) * 90px),0)}
+.layer .Lp2{right:0;bottom:-3%;transform:translate3d(calc((1 - var(--p,1)) * 70px),calc((1 - var(--p,1)) * 140px),0)}
+.layer .lcap{text-align:center;margin-top:26px}
+.js .layer [data-r]{transition:opacity .8s var(--ease) var(--d,0s),transform .25s linear}
+
+/* 원칙 */
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:56px}
+.trust div{background:var(--bg);padding:30px 28px}
+.trust h4{margin:0;font-size:17px;letter-spacing:-.02em}
+.trust p{margin:10px 0 0;color:var(--sub);font-size:14.5px}
+.trust a{color:var(--ink);border-bottom:1px solid var(--line2)}
+
+/* ── 08 마지막 ── */
+.end{text-align:center;padding:210px 0 190px;overflow:hidden}
+.end .ph img{object-position:50% 62%;transform:translate3d(0,calc((var(--p,.5) - .5) * -100px),0) scale(1.12);will-change:transform}
+.end .ph::after{background:linear-gradient(180deg,var(--bg) 0%,rgba(7,9,13,.5) 30%,rgba(7,9,13,.55) 70%,rgba(7,9,13,.88) 100%)}
+.end h2{font-size:clamp(38px,6vw,84px)}
+.end h2 .m{color:rgba(242,244,247,.62)}
+.end .ln>span{padding:0 .04em}
+.pills{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 auto 34px;max-width:720px}
+.pills span{padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(7,9,13,.5);font-size:13.5px}
+.end .cta{justify-content:center}
+footer{border-top:1px solid var(--line);padding:34px 0 50px;color:var(--dim);font-size:13px}
+footer .wrap{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between}
+footer nav{display:flex;gap:16px;flex-wrap:wrap}
+footer a:hover{color:var(--ink)}
+.credit{flex-basis:100%;margin:6px 0 0;font-size:12px;color:var(--dim)}
+.credit a{border-bottom:1px solid var(--line)}
+
+@media (max-width:900px){
+  .top nav{display:none}
+  .top .btn{margin-left:auto}
+  .sec{padding:100px 0}
+  .hero{padding-top:118px;display:flex;flex-direction:column}
+  .hero>.wrap:first-of-type{order:1}.hero .ph{order:2}.hero .sparkw{order:3}.hero .stage{order:4}
+  .hero .ph{position:relative;top:auto;height:auto;aspect-ratio:900/864;margin-top:40px}
+  .hero .ph img{transform:none;object-position:50% 50%}
+  .hero .ph::after{background:linear-gradient(180deg,var(--bg) 0%,transparent 22%,transparent 70%,var(--bg) 100%)}
+  .spark{margin-top:44px;height:80px}
+  .q input{width:150px}
+  .facts{grid-template-columns:repeat(2,1fr)}
+  .facts div{border-left:0;padding:24px 0;border-top:1px solid var(--line)}
+  .facts div:nth-child(-n+2){border-top:0}
+  .market{padding-top:120px}
+  .mk{grid-template-columns:repeat(2,1fr);margin-top:40px}
+  .mk .mkc:last-child{grid-column:1/-1}
+  .tick{margin-top:48px}.tick .lab{padding:0 12px}.tick a{padding:13px 16px}
+  .zwrap{grid-template-columns:1fr;gap:0;margin-top:24px}
+  .zframe{display:none}
+  .zs{min-height:auto;opacity:1;padding:40px 0;border-top:1px solid var(--line)}
+  .zs .zcrop{display:block;margin-top:22px;border-radius:12px;border:1px solid var(--line2)}
+  .aiw,.calw{grid-template-columns:1fr;gap:44px}
+  .stack{aspect-ratio:auto;display:grid;gap:14px}
+  .stack figure{position:relative;top:auto;left:auto;right:auto;width:100%}
+  .stack .s1{width:88%}
+  .stack .s2{width:94%;margin-left:6%}
+  .stack .s3{width:94%}
+  .mohead{grid-template-columns:1fr;gap:40px}
+  .mph{max-width:420px}
+  .layer{margin-top:64px;padding-bottom:16%}
+  .layer .Ld{width:100%}
+  .layer .Lp{width:30%}
+  .layer .Lp1{left:-2%}.layer .Lp2{right:-2%}
+  .trust{grid-template-columns:1fr}
+  .end{padding:150px 0 130px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .js [data-r]{opacity:1!important;transform:none!important;filter:none!important}
+  .js [data-r=rise]{clip-path:none!important}
+  .js [data-r=ln]>span,.js .hero .ln>span{transform:none!important}
+  .js .hero .ph{opacity:1!important;clip-path:none!important;filter:none!important;transform:none!important}
+  .js .top{transform:none!important;opacity:1!important}
+  #dev,.hero .ph img,.market .ph img,.end .ph img,.layer .Ld,.layer .Lp,.zv img{transform:none!important}
+  .mapwrap,.calimg{clip-path:none!important}
+  .tick .vp{overflow-x:auto}
+  .draw{stroke-dashoffset:0}
+}
+
+/* English edition: US colour convention (green up, red down) and two-card AI stack */
+:root{--up:#22C55E;--down:#F04452}
+.stack.two{aspect-ratio:1/1.1}
+.stack.two .s3{top:21%;left:auto;right:0;width:84%;z-index:2}
+@media (max-width:900px){.stack.two{aspect-ratio:auto}.stack.two .s3{top:auto;right:auto;width:94%;margin-left:6%}}
+</style>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="prog" aria-hidden="true"><i id="prog"></i></div>
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="logo" href="/en/tour.html" aria-label="ASTRO IRON tour"><img src="/favicon.svg" alt="" width="22" height="22">ASTRO IRON</a>
+    <nav aria-label="Tour sections"><a href="#market">Market</a><a href="#stock">Stocks</a><a href="#map">Map</a><a href="#ai">AI</a><a href="#cal">Calendar</a></nav>
+    <a class="btn btn-p btn-s" href="/en/" data-ev="tour_en_cta_top">Open app</a>
+  </div>
+</header>
+
+<main id="main">
+<!-- 01 Brand -->
+<section class="hero" id="hero" aria-labelledby="h">
+  <div class="ph" aria-hidden="true"><picture><source media="(max-width:900px)" srcset="/img/tour/en-hero-desk-m.webp" width="900" height="864"><img id="hph" src="/img/tour/en-hero-desk.webp" width="1920" height="1315" alt="" fetchpriority="high" decoding="async"></picture></div>
+  <div class="wrap">
+    <div class="hrow hx" style="--d:.05s"><div class="clock" aria-live="off"><span class="dot" id="mdot"></span><span>Your time <b id="kst">--:--</b></span><span>New York <b id="nyt">--:--</b></span><span id="mst">Checking market status</span></div><span class="cd" id="cd" title="US market holidays and early closes are not included"></span></div>
+    <h1 id="h"><span class="ln"><span style="--d:.18s">Read the US market,</span></span><span class="ln m"><span style="--d:.32s">after <span class="nb">dark.</span></span></span></h1>
+    <p class="lead hx" style="--d:.5s">ASTRO IRON is a free US stock information platform: quotes and charts, the world's news on one map, AI summaries checked against real data, and the economic calendar in your own time zone. No sign-in needed.</p>
+    <div class="cta hx" style="--d:.66s">
+      <a class="btn btn-p" href="/en/" data-ev="tour_en_cta_hero">Open the app <span class="ar" aria-hidden="true">→</span></a>
+      <form class="q" action="/en/" method="get" role="search" id="tqf"><label for="tq" style="position:absolute;left:-999px">Search stocks</label><input id="tq" name="q" type="search" placeholder="NVDA, Tesla…" autocomplete="off"><button type="submit">Search</button></form>
+    </div>
+  </div>
+  <div class="wrap sparkw">
+    <div class="spark hx" style="--d:.8s" aria-hidden="true"><span class="cap" id="scap">S&amp;P 500 (SPY) · last month</span>
+      <svg viewBox="0 0 1000 120" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4C8DFF" stop-opacity=".22"/><stop offset="1" stop-color="#4C8DFF" stop-opacity="0"/></linearGradient></defs><path class="area" id="sa" d=""/><path id="sl" d=""/></svg>
+    </div>
+  </div>
+  <div class="wrap stage hx" style="--d:.95s">
+    <div class="device" id="dev">
+      <div class="bar"><i></i><i></i><i></i><span>astroiron.com/en</span></div>
+      <img src="/img/tour/en-desk-home.webp" width="1440" height="900" alt="ASTRO IRON home screen in English: S&amp;P 500 chart with Nasdaq, Dow and Russell indices, the 10-year Treasury yield, dollar index and bitcoin" decoding="async">
+    </div>
+  </div>
+</section>
+
+<section class="wrap" aria-label="ASTRO IRON at a glance">
+  <div class="facts">
+    <div data-r="up"><b data-n="249">249</b><span>US stock &amp; ETF pages</span></div>
+    <div data-r="up" style="--d:.12s"><b data-n="15" data-s="s">15s</b><span>Quote refresh interval</span></div>
+    <div data-r="up" style="--d:.24s"><b data-n="70" data-s="+">70+</b><span>Hand-written stock notes</span></div>
+    <div data-r="up" style="--d:.36s"><b data-n="0" data-pre="$">$0</b><span>Free, no sign-in</span></div>
+  </div>
+</section>
+
+<!-- 02 Global Market -->
+<section class="market" id="market" aria-labelledby="mkh">
+  <div class="ph" aria-hidden="true" data-p="through"><img src="/img/tour/bg-earth.webp" width="1920" height="1278" alt="" loading="lazy" decoding="async"></div>
+  <div class="wrap">
+    <span class="eyebrow" data-r="fade">02 — Global Market</span>
+    <h2 id="mkh"><span class="ln" data-r="ln" style="--d:.1s"><span>Whatever your time zone,</span></span><span class="ln m" data-r="ln" style="--d:.24s"><span>New York sets the pace.</span></span></h2>
+    <p class="p" data-r="up" style="--d:.4s">The regular session runs 9:30 AM to 4:00 PM Eastern, <span id="mkLocal">shown here in your local time</span>. See indices and the biggest names move on one screen first.</p>
+    <div class="mk" id="mk" aria-live="polite">
+      <div class="mkc sk" data-r="up" style="--d:.5s"><div class="n">S&amp;P 500</div><div class="v">000.00</div><div class="c">0.00%</div></div>
+      <div class="mkc sk" data-r="up" style="--d:.6s"><div class="n">Nasdaq 100</div><div class="v">000.00</div><div class="c">0.00%</div></div>
+      <div class="mkc sk" data-r="up" style="--d:.7s"><div class="n">Dow Jones</div><div class="v">000.00</div><div class="c">0.00%</div></div>
+      <div class="mkc sk" data-r="up" style="--d:.8s"><div class="n">Russell 2000</div><div class="v">000.00</div><div class="c">0.00%</div></div>
+    </div>
+    <p class="note" id="mkNote" data-r="fade" style="--d:1s">Quotes from Yahoo Finance and others · indices shown as their benchmark ETF · lines show the latest session intraday · may be delayed</p>
+  </div>
+  <div class="tick" id="tick" aria-label="Large-cap quotes" hidden>
+    <div class="lab"><b>LIVE</b><span id="tickAt">Loading</span></div>
+    <div class="vp"><div class="tr" id="tickTr"></div></div>
+  </div>
+</section>
+
+<!-- 03 Stock Intelligence -->
+<section class="sec" id="stock" aria-labelledby="sth">
+  <div class="wrap">
+    <span class="eyebrow" data-r="fade">03 — Stock Intelligence</span>
+    <h2 id="sth"><span class="ln" data-r="ln" style="--d:.1s"><span>One stock,</span></span><span class="ln m" data-r="ln" style="--d:.24s"><span>read end to end.</span></span></h2>
+    <div class="zwrap">
+      <div class="zframe">
+        <div class="device" data-r="scale" data-wait aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>astroiron.com/en/stock/GOOGL</span></div>
+          <div class="zv"><img id="zimg" src="/img/tour/en-desk-stock.webp" width="1440" height="900" alt="" loading="lazy" decoding="async"></div>
+        </div>
+        <div class="zcap"><span>Real screen · Alphabet stock page</span><span id="zlab">Full view</span></div>
+        <div class="steps" role="group" aria-label="Jump to a feature"><button type="button" data-go="0">01 Price</button><button type="button" data-go="1">02 Chart</button><button type="button" data-go="2">03 Tabs</button><button type="button" data-go="3">04 Why</button></div>
+      </div>
+      <div>
+        <article class="zs" data-i="0" data-z="1080,285,2.2" data-l="Price">
+          <span class="n">01</span><h3>The price comes first.</h3>
+          <p>Live price and the day's change sit at the top, with watchlist, share and paper trading right beside them.</p>
+          <div class="zv zcrop"><img src="/img/tour/en-desk-stock.webp" width="1440" height="900" alt="Price area: Alphabet at $289.88, up 2.62%, with Add to watchlist, Share and Paper trade buttons" loading="lazy" decoding="async"></div>
+        </article>
+        <article class="zs" data-i="1" data-z="720,515,1.32" data-l="Chart by period">
+          <span class="n">02</span><h3>One day to five years.</h3>
+          <p>Switch the period and the chart redraws instantly, with the prior close as a reference line.</p>
+          <div class="zv zcrop"><img src="/img/tour/en-desk-stock.webp" width="1440" height="900" alt="Alphabet one-day chart with 1D, 1W, 1M, 3M, 1Y and 5Y period buttons" loading="lazy" decoding="async"></div>
+        </article>
+        <article class="zs" data-i="2" data-z="615,355,1.6" data-l="Tabs">
+          <span class="n">03</span><h3>Everything, one tab away.</h3>
+          <p>Overview, chart, financials, dividends, analyst outlook, earnings, news, SEC filings and AI analysis on a single page.</p>
+          <div class="zv zcrop"><img src="/img/tour/en-desk-stock.webp" width="1440" height="900" alt="Stock tabs: Overview, Chart, Financials, Dividend, Investment outlook, Earnings, News, Filings, AI analysis, Notes" loading="lazy" decoding="async"></div>
+        </article>
+        <article class="zs" data-i="3" data-z="600,720,1.9" data-l="Why did it move?">
+          <span class="n">04</span><h3>"Why did it rise today?"</h3>
+          <p>On big moves, one tap gives a short AI explanation grounded in recent headlines. For reference only, never a recommendation.</p>
+          <div class="zv zcrop"><img src="/img/tour/en-desk-stock.webp" width="1440" height="900" alt="Why did it rise today card with a See why in recent news button, above price, change and high/low boxes" loading="lazy" decoding="async"></div>
+          <a class="go" href="/en/stock/GOOGL" data-ev="tour_en_go_stock">Try it on Alphabet →</a>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 World News Map -->
+<section class="mapsec" id="map" aria-labelledby="mh">
+  <div class="wrap">
+    <span class="eyebrow" data-r="fade">04 — World News Map</span>
+    <h2 id="mh"><span class="ln" data-r="ln" style="--d:.1s"><span>The market opens in New York.</span></span><span class="ln m" data-r="ln" style="--d:.24s"><span>The reasons come from everywhere.</span></span></h2>
+    <p class="p" data-r="up" style="--d:.4s">Oil moves on the Middle East, chips on Taiwan, rates on Washington. The more news a country has today, the brighter it glows on the map.</p>
+    <a class="mapwrap" id="mw" href="/en/#map" data-ev="tour_en_go_map" aria-label="Open the world news map">
+      <img src="/img/tour/en-desk-map.webp" width="1440" height="900" alt="World news map: countries with more news today glow brighter, next to today's world briefing" loading="lazy" decoding="async">
+      <span class="tag">Real screen · December 2026</span>
+    </a>
+    <div class="cn" id="cn" hidden><span class="lb" data-r="fade" id="cnLb">Countries in the news right now</span></div>
+  </div>
+</section>
+
+<!-- 05 AI Intelligence -->
+<section class="sec" id="ai" aria-labelledby="aih">
+  <div class="wrap aiw">
+    <div>
+      <span class="eyebrow" data-r="fade">05 — AI Intelligence</span>
+      <h2 id="aih"><span class="ln" data-r="ln" style="--d:.1s"><span>Ask why.</span></span><span class="ln m" data-r="ln" style="--d:.24s"><span>Then check the data.</span></span></h2>
+      <ol class="aisteps">
+        <li data-r="left" style="--d:.35s"><span class="k">1</span><div><b>Ask</b><span>On a big move, tap "See why in recent news" on the stock page.</span></div></li>
+        <li data-r="left" style="--d:.5s"><span class="k">2</span><div><b>Indicators</b><span>Six data indicators (range, momentum, P/E, ROE, beta, analyst ratings) are judged by published rules, not by the AI.</span></div></li>
+        <li data-r="left" style="--d:.65s"><span class="k">3</span><div><b>Checked</b><span>The AI's supportive factors and headwinds are kept only when their numbers match the source data.</span></div></li>
+      </ol>
+      <p class="note" data-r="fade" style="--d:.8s">Real screens · Alphabet, December 2026. AI output is for reference only and is not investment advice.</p>
+    </div>
+    <div class="stack two">
+      <figure class="s1" data-r="up" data-wait style="--d:.1s"><img src="/img/tour/en-ai-why-q.webp" width="728" height="232" alt="Why did it rise today card: Alphabet up 2.62%, with a See why in recent news button" loading="lazy" decoding="async"><figcaption>01 Ask</figcaption></figure>
+      <figure class="s3" data-r="rise" data-wait style="--d:.45s"><img src="/img/tour/en-ai-ind.webp" width="740" height="796" alt="Rule-based data indicators for Alphabet: mixed, 3 supportive, 1 neutral, 2 headwinds, covering 52-week range, 13-week return, P/E, ROE, beta and analyst ratings" loading="lazy" decoding="async"><figcaption>02 Indicators</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 06 Economic Calendar -->
+<section class="sec" id="cal" aria-labelledby="ch" style="padding-top:60px">
+  <div class="wrap calw">
+    <div>
+      <span class="eyebrow" data-r="fade">06 — Economic Calendar</span>
+      <h2 id="ch"><span class="ln" data-r="ln" style="--d:.1s"><span>FOMC to CPI,</span></span><span class="ln m" data-r="ln" style="--d:.24s"><span>in your time zone.</span></span></h2>
+      <p class="p" data-r="up" style="--d:.38s">Rate decisions, inflation, jobs and GDP releases, plus earnings and ex-dividend dates, on one monthly calendar.</p>
+      <div class="evs" id="evs" hidden></div>
+      <a class="go" href="/en/#cal" data-ev="tour_en_go_cal" data-r="fade" style="--d:.5s">Open the economic calendar →</a>
+    </div>
+    <div data-r="fade" data-wait>
+      <div class="device calimg" data-p="enter"><div class="bar"><i></i><i></i><i></i><span>astroiron.com/en/#cal</span></div><img src="/img/tour/en-desk-cal.webp" width="1440" height="900" alt="Economic calendar: a monthly grid with economic releases, earnings and ex-dividend dates" loading="lazy" decoding="async"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 Product -->
+<section class="sec" id="product" aria-labelledby="moh" style="padding-top:60px">
+  <div class="wrap mohead">
+    <div>
+      <span class="eyebrow" data-r="fade">07 — Product</span>
+      <h2 id="moh"><span class="ln" data-r="ln" style="--d:.1s"><span>At your desk.</span></span><span class="ln m" data-r="ln" style="--d:.24s"><span>Or in your hand.</span></span></h2>
+      <p class="p" data-r="up" style="--d:.38s">Wide on a computer, one-handed on a phone. Add it to your home screen and it opens like an app, no install needed, with optional earnings and market alerts.</p>
+    </div>
+    <figure class="mph" data-r="rise" data-wait style="--d:.2s"><img src="/img/tour/en-mobile-phone.webp" width="900" height="1188" alt="A hand holding a phone at night showing the ASTRO IRON Alphabet stock page" loading="lazy" decoding="async"><span class="tag">Real app screen, composited</span></figure>
+  </div>
+  <div class="wrap">
+    <div class="layer" data-p="enter">
+      <div class="device Ld" data-r="fade" data-wait><div class="bar"><i></i><i></i><i></i><span>astroiron.com/en/screener</span></div><img src="/img/tour/en-desk-screener.webp" width="1440" height="900" alt="Stock screener: a table of US stocks and ETFs filtered by sector, market cap, P/E and dividend" loading="lazy" decoding="async"></div>
+      <figure class="phone Lp Lp1" data-r="fade" data-wait style="--d:.25s"><div class="scr"><img src="/img/tour/en-m-stock.webp" width="469" height="1017" alt="Mobile stock page: Alphabet quote and chart" loading="lazy" decoding="async"></div></figure>
+      <figure class="phone Lp Lp2" data-r="fade" data-wait style="--d:.45s"><div class="scr"><img src="/img/tour/en-m-map.webp" width="469" height="1015" alt="Mobile world news map with a briefing" loading="lazy" decoding="async"></div></figure>
+    </div>
+    <p class="note lcap" data-r="fade">Real screens · screener (desktop) · stock page and world map (mobile)</p>
+  </div>
+</section>
+
+<section class="sec" id="trust" aria-labelledby="th" style="padding-top:40px">
+  <div class="wrap">
+    <span class="eyebrow" data-r="fade">Principles</span>
+    <h2 id="th"><span class="ln" data-r="ln" style="--d:.1s"><span>Accurate about the data.</span></span><span class="ln m" data-r="ln" style="--d:.24s"><span>Honest about the limits.</span></span></h2>
+    <div class="trust">
+      <div data-r="up" style="--d:.1s"><h4>We name our sources</h4><p>Quotes from Yahoo Finance and Finnhub, filings from SEC EDGAR, economic data from the Fed, FRED and other official releases. <a href="/en/data-sources.html">See data sources</a></p></div>
+      <div data-r="up" style="--d:.22s"><h4>We show delays</h4><p>Free data can be delayed, so every screen shows when it was last updated. Old data is never dressed up as live.</p></div>
+      <div data-r="up" style="--d:.34s"><h4>We don't recommend</h4><p>ASTRO IRON is an information service, not a broker. AI summaries are for reference; decisions and their outcomes are yours. Paper trading uses virtual money only.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 08 Final -->
+<section class="end" aria-labelledby="eh">
+  <div class="ph" aria-hidden="true" data-p="through"><img src="/img/tour/bg-seoul.webp" width="1920" height="1440" alt="" loading="lazy" decoding="async"></div>
+  <div class="wrap">
+    <div class="pills"><span data-r="up">Live quotes</span><span data-r="up" style="--d:.08s">Stock pages</span><span data-r="up" style="--d:.16s">World news map</span><span data-r="up" style="--d:.24s">AI summaries</span><span data-r="up" style="--d:.32s">Economic calendar</span><span data-r="up" style="--d:.4s">Screener</span><span data-r="up" style="--d:.48s">Paper trading</span></div>
+    <h2 id="eh"><span class="ln" data-r="ln" style="--d:.3s"><span>Tonight's session</span></span><span class="ln m" data-r="ln" style="--d:.45s"><span>starts here.</span></span></h2>
+    <div class="cta" data-r="up" style="--d:.65s"><a class="btn btn-p" href="/en/" data-ev="tour_en_cta_end">Open ASTRO IRON <span class="ar" aria-hidden="true">→</span></a><a class="btn btn-g" href="/en/stocks/" data-ev="tour_en_cta_stocks">Browse all stocks</a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© ASTRO IRON · An information service, not investment advice. · <a href="/tour.html" hreflang="ko" lang="ko">한국어</a></span>
+    <nav aria-label="Footer links"><a href="/en/about.html">About</a><a href="/en/blog/">Guides</a><a href="/en/faq.html">FAQ</a><a href="/en/data-sources.html">Data sources</a><a href="/en/privacy.html">Privacy</a><a href="/en/terms.html">Terms</a></nav>
+    <p class="credit">Photos: <a href="https://unsplash.com/photos/OVbeSXRk_9E" rel="noopener" target="_blank">Nikita Kachanovsky</a> · <a href="https://unsplash.com/photos/PxX9ssopXtI" rel="noopener" target="_blank">Dan Silva</a> · <a href="https://unsplash.com/photos/Q1p7bh3SHj8" rel="noopener" target="_blank">NASA</a> · <a href="https://unsplash.com/photos/rLUZ8ii2LVQ" rel="noopener" target="_blank">Minku Kang</a> (Unsplash). Every screen on the monitor and phone, and every AI and stock screen, is a real ASTRO IRON capture.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var RM=matchMedia("(prefers-reduced-motion: reduce)").matches,wide=matchMedia("(min-width:901px)");
+  function $(id){return document.getElementById(id)}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function api(t){return fetch("/api/finance?type="+t).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
+  function fmt(n,d){return n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})}
+  function chg(c){if(typeof c!=="number")return{cl:"z",t:"–"};return{cl:c>0?"u":c<0?"d":"z",t:(c>0?"▲ ":c<0?"▼ ":"")+Math.abs(c).toFixed(2)+"%"}}
+
+  // Search box → the English app's stock route
+  $("tqf").addEventListener("submit",function(e){var v=$("tq").value.trim();if(!v)return;e.preventDefault();location.href="/en/#stock/"+encodeURIComponent(v.toUpperCase())});
+
+  // 01 hero photo is revealed once decoded (max 1.2s wait; text does not wait)
+  var hero=$("hero"),hph=$("hph"),shown=false;
+  function ready(){if(shown)return;shown=true;hero.classList.add("ready")}
+  function dec(){(hph.decode?hph.decode():Promise.resolve()).then(ready,ready)}
+  if(hph.complete&&hph.naturalWidth)dec();else{hph.addEventListener("load",dec);hph.addEventListener("error",ready)}
+  setTimeout(ready,1200);
+
+  // Clock, market status, countdown (DST handled by Intl; holidays not included)
+  function hm(tz,ms){var o={hour:"numeric",minute:"2-digit"};if(tz)o.timeZone=tz;return new Intl.DateTimeFormat("en-US",o).format(ms?new Date(ms):new Date())}
+  function ny(){var p=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()),o={};p.forEach(function(x){o[x.type]=x.value});return{d:o.weekday,m:(+o.hour%24)*60+ +o.minute}}
+  function dur(min){var d=Math.floor(min/1440),h=Math.floor(min%1440/60),m=min%60;return d?d+"d "+h+"h":h?h+"h "+m+"m":m+"m"}
+  function tick(){
+    $("kst").textContent=hm();$("nyt").textContent=hm("America/New_York");
+    var n=ny(),wk=!/Sat|Sun/.test(n.d),s="Market closed",on=false;
+    if(wk&&n.m>=570&&n.m<960){s="Regular session";on=true}else if(wk&&n.m>=240&&n.m<570)s="Pre-market";else if(wk&&n.m>=960&&n.m<1200)s="After hours";else if(!wk)s="Weekend";
+    $("mst").textContent=s;$("mdot").classList.toggle("on",on);
+    var wd={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[n.d],left,txt;
+    if(on){left=960-n.m;txt="Closes in <b>"+dur(left)+"</b>"}
+    else{var add=0;if(!(wk&&n.m<570)){add=1;var w=(wd+1)%7;while(w===0||w===6){add++;w=(w+1)%7}}
+      left=add*1440+570-n.m;txt="Opens in <b>"+dur(left)+"</b> · "+hm(null,Date.now()+left*60000)+" your time"}
+    $("cd").innerHTML=txt;
+  }
+  tick();setInterval(tick,20000);
+  // Regular session in the visitor's local time (computed from today's New York offset)
+  (function(){try{var n=ny(),now=Date.now(),openMs=now+(570-n.m)*60000,closeMs=now+(960-n.m)*60000;$("mkLocal").textContent="which is "+hm(null,openMs)+" to "+hm(null,closeMs)+" your time"}catch(e){}})();
+
+  // Real SPY one-month line
+  api("sparkline&symbol=SPY").then(function(j){
+    var a=(j&&j.spark||[]).filter(function(v){return typeof v==="number"});if(a.length<2)return;
+    var mn=Math.min.apply(0,a),mx=Math.max.apply(0,a),W=1000,H=110,pts=a.map(function(v,i){return[(i/(a.length-1))*W,H-((v-mn)/((mx-mn)||1))*(H-10)]});
+    var d="M"+pts.map(function(p){return p[0].toFixed(1)+","+p[1].toFixed(1)}).join(" L"),l=$("sl");l.setAttribute("d",d);$("sa").setAttribute("d",d+" L"+W+",120 L0,120 Z");
+    var c=(a[a.length-1]/a[0]-1)*100;$("scap").textContent="S&P 500 (SPY) · last month "+(c>=0?"+":"")+c.toFixed(2)+"%";
+    if(!RM){l.style.setProperty("--len",l.getTotalLength?Math.ceil(l.getTotalLength()):1200);l.classList.add("draw")}
+  });
+
+  // ── Reveal system ──
+  var pend=[];
+  function show(el){if(el.classList.contains("in"))return;
+    if(el.hasAttribute("data-wait")){var im=el.querySelector("img");if(im&&!(im.complete&&im.naturalWidth)){if(!el._w){el._w=1;var go=function(){el.classList.add("in")};im.addEventListener("load",go);im.addEventListener("error",go);setTimeout(go,2500)}return}}
+    el.classList.add("in")}
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting||e.boundingClientRect.top<0){show(e.target);io.unobserve(e.target)}})},{rootMargin:"0px 0px -10% 0px"});
+  function watch(root){(root||document).querySelectorAll("[data-r]").forEach(function(el){if(el._o)return;el._o=1;if(RM){el.classList.add("in");return}pend.push(el);io.observe(el)})}
+  watch();
+  var sweepT=0;function sweep(){sweepT=0;var vh=innerHeight;pend=pend.filter(function(el){if(el.classList.contains("in"))return false;if(el.getBoundingClientRect().top<vh*.9){show(el);return!el.classList.contains("in")}return true})}
+
+  // Count-up numbers
+  if(!RM){var no=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;no.unobserve(e.target);var el=e.target,n=+el.dataset.n,s=el.dataset.s||"",pf=el.dataset.pre||"",t0=performance.now();if(!n)return;
+      (function step(t){var k=Math.min(1,(t-t0)/1100);el.textContent=pf+Math.round(n*(1-Math.pow(1-k,3)))+s;if(k<1)requestAnimationFrame(step)})(t0)})},{threshold:.6});
+    document.querySelectorAll(".facts b[data-n]").forEach(function(el){if(el.getBoundingClientRect().top>innerHeight&&+el.dataset.n)el.textContent=(el.dataset.pre||"")+"0"+(el.dataset.s||"");no.observe(el)})}
+
+  // 02 Market data (live API)
+  var NM={SPY:"S&P 500",QQQ:"Nasdaq 100",DIA:"Dow Jones",IWM:"Russell 2000"};
+  function spark(a){if(!a||a.length<2)return"";var mn=Math.min.apply(0,a),mx=Math.max.apply(0,a),up=a[a.length-1]>=a[0];
+    var d=a.map(function(v,i){return(i?"L":"M")+(i/(a.length-1)*100).toFixed(1)+","+(32-((v-mn)/((mx-mn)||1))*30).toFixed(1)}).join(" ");
+    return'<svg viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><path d="'+d+'" fill="none" stroke="'+(up?"#22C55E":"#F04452")+'" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>'}
+  Promise.all([api("indices"),api("movers")]).then(function(v){
+    var idx=((v[0]&&v[0].indices)||[]).filter(function(x){return NM[x.symbol]&&typeof x.price==="number"}),mk=$("mk");
+    if(idx.length>=3){
+      mk.innerHTML=idx.map(function(x,i){var c=chg(x.changePercent);return'<div class="mkc" data-r="up" style="--d:'+(.1+i*.1)+'s"><div class="n">'+NM[x.symbol]+'<small>'+x.symbol+'</small></div><div class="v">$'+fmt(x.price,2)+'</div><div class="c '+c.cl+'">'+c.t+'</div>'+spark(x.spark)+'</div>'}).join("");watch(mk);
+      $("mkNote").textContent="Quotes from Yahoo Finance and others · indices shown as their benchmark ETF · lines show the latest session intraday · as of "+hm()+" your time, may be delayed";
+    }else mk.remove();
+    var rows=((v[1]&&v[1].movers)||[]).filter(function(x){return x&&x.symbol&&typeof x.price==="number"});
+    if(rows.length>=4){
+      var one=rows.map(function(x){var c=chg(x.changePercent);return'<a href="/en/stock/'+encodeURIComponent(x.symbol)+'" data-ev="tour_en_tick"><b>'+esc(x.symbol)+'</b><span>'+esc(x.name||"")+'</span><em>$'+fmt(x.price,2)+'</em><em class="'+c.cl+'">'+c.t+'</em></a>'}).join("");
+      $("tickTr").innerHTML=one+(RM?"":one.replace(/<a /g,'<a tabindex="-1" aria-hidden="true" '));
+      $("tickAt").textContent="as of "+hm()+" · may be delayed";$("tick").hidden=false;
+    }
+  });
+
+  // 04 News count by country (live)
+  var DN=null;try{DN=new Intl.DisplayNames(["en"],{type:"region"})}catch(e){}
+  function cname(k){var o={US:"US",GB:"UK",AE:"UAE"};if(o[k])return o[k];try{return DN?DN.of(k):k}catch(e){return k}}
+  api("worldheat").then(function(j){
+    var c=j&&j.counts;if(!c)return;var arr=Object.keys(c).filter(function(k){return /^[A-Z]{2}$/.test(k)&&c[k]>0}).sort(function(a,b){return c[b]-c[a]}).slice(0,7);if(arr.length<3)return;
+    var mx=c[arr[0]],cn=$("cn");$("cnLb").textContent="Countries in the news right now · articles in the last "+(j.hours||12)+" hours";
+    cn.insertAdjacentHTML("beforeend",arr.map(function(k,i){return'<a href="/en/#map" data-ev="tour_en_map_chip" data-r="up" style="--d:'+(.15+i*.09)+'s;--h:'+(c[k]/mx).toFixed(2)+'"><i></i>'+esc(cname(k))+' <b>'+c[k]+'</b></a>'}).join(""));
+    cn.hidden=false;watch(cn);
+  });
+
+  // 06 Upcoming economic releases (official schedule), shown in local time
+  function evName(e){var id=String(e.id||""),note=String(e.note||"");
+    if(/^fomc/.test(id))return["FOMC rate decision","Monetary policy"];
+    if(/^bea-gdp/.test(id)){var m=note.match(/\((Advance|Second|Third) Estimate\)/i);return["GDP"+(m?" ("+m[1].toLowerCase()+" estimate)":""),"Growth"]}
+    if(/^bea-pce/.test(id))return["PCE inflation & personal income","Inflation"];
+    if(/^bls-cpi/.test(id))return["CPI (consumer prices)","Inflation"];
+    if(/^bls-ppi/.test(id))return["PPI (producer prices)","Inflation"];
+    if(/^bls-(emp|nfp|jobs|sit)/.test(id))return["Jobs report","Jobs"];
+    return null}
+  api("release_cal").then(function(j){
+    var now=Date.now(),ev=((j&&j.events)||[]).filter(function(e){return e&&e.at>now&&evName(e)}).sort(function(a,b){return a.at-b.at}).slice(0,5);if(ev.length<2)return;
+    var f=new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",weekday:"short",hour:"numeric",minute:"2-digit"});
+    var h=ev.map(function(e,i){var p={};f.formatToParts(new Date(e.at)).forEach(function(x){p[x.type]=x.value});var nm=evName(e);
+      return'<div class="ev" data-r="up" style="--d:'+(.1+i*.1)+'s"><div class="dt"><b>'+esc(p.day)+'</b><span>'+esc(p.month)+' '+esc(p.weekday)+'</span></div><div class="tt">'+esc(nm[0])+'<span class="tm">'+esc(p.hour)+":"+esc(p.minute)+" "+esc(p.dayPeriod||"")+' your time</span></div><span class="cat">'+esc(nm[1])+'</span></div>'}).join("");
+    var el=$("evs");el.innerHTML='<p class="note" style="margin:0 0 4px">Coming up · official release schedule</p>'+h;el.hidden=false;watch(el);
+  });
+
+  // 03 Stock screen zoom (sticky screen + step text)
+  var zimg=$("zimg"),zs=document.querySelectorAll(".zs"),stp=document.querySelectorAll(".steps button"),zlab=$("zlab");
+  function zt(a){var p=a.split(","),cx=+p[0],cy=+p[1],s=+p[2],cl=function(v){return Math.max((1-s)*100,Math.min(0,v))};
+    return"translate("+cl(50-s*cx/1440*100).toFixed(2)+"%,"+cl(50-s*cy/900*100).toFixed(2)+"%) scale("+s+")"}
+  zs.forEach(function(a){var im=a.querySelector(".zcrop img");if(im)im.style.transform=zt(a.dataset.z)});
+  var zo=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;var i=+e.target.dataset.i;
+    zs.forEach(function(a){a.classList.toggle("on",a===e.target)});if(!RM)zimg.style.transform=zt(e.target.dataset.z);zlab.textContent=e.target.dataset.l;
+    stp.forEach(function(b,k){b.classList.toggle("on",k===i);if(k===i)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current")})})},{rootMargin:"-45% 0px -45% 0px"});
+  zs.forEach(function(a){zo.observe(a)});
+  stp.forEach(function(b){b.addEventListener("click",function(){var a=zs[+b.dataset.go];if(a)a.scrollIntoView({behavior:RM?"auto":"smooth",block:"center"})})});
+  var stSec=$("stock");new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting&&!RM){zimg.style.transform="";zlab.textContent="Full view";zs.forEach(function(a){a.classList.remove("on")});stp.forEach(function(b){b.classList.remove("on")})}})}).observe(stSec);
+
+  // Current section in the top nav
+  var nav=document.querySelectorAll(".top nav a"),so=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;nav.forEach(function(a){a.classList.toggle("on",a.getAttribute("href")==="#"+e.target.id)})})},{rootMargin:"-50% 0px -50% 0px"});
+  ["market","stock","map","ai","cal","product","trust"].forEach(function(id){var s=$(id);if(s)so.observe(s)});
+
+  // Phone photo tilt (mouse only)
+  var mph=document.querySelector(".mph");
+  if(mph&&!RM&&matchMedia("(hover:hover) and (pointer:fine)").matches){
+    mph.addEventListener("pointermove",function(ev){var r=mph.getBoundingClientRect();mph.style.setProperty("--ry",(((ev.clientX-r.left)/r.width-.5)*8).toFixed(2)+"deg");mph.style.setProperty("--rx",((.5-(ev.clientY-r.top)/r.height)*8).toFixed(2)+"deg")});
+    mph.addEventListener("pointerleave",function(){mph.style.setProperty("--ry","0deg");mph.style.setProperty("--rx","0deg")});
+  }
+
+  // ── Scroll-linked effects: read everything first, then write ──
+  var top=$("top"),dev=$("dev"),mw=$("mw"),prog=$("prog"),raf=0,pl=[].slice.call(document.querySelectorAll("[data-p]"));
+  function onScroll(){raf=0;var y=scrollY,vh=innerHeight,H=document.documentElement.scrollHeight,W=wide.matches,wr=[];
+    var md=W||!RM?mw.getBoundingClientRect():null,dr=!RM?dev.parentNode.getBoundingClientRect():null;
+    if(W&&!RM)pl.forEach(function(el){var r=el.getBoundingClientRect();if(r.bottom<-vh*.3||r.top>vh*1.3)return;
+      var p=el.dataset.p==="enter"?(vh-r.top)/(vh*.75):(vh-r.top)/(vh+r.height);wr.push([el,Math.max(0,Math.min(1,p))])});
+    top.classList.toggle("solid",y>20);prog.style.setProperty("--s",Math.min(1,y/Math.max(1,H-vh)).toFixed(4));
+    if(RM)return;
+    if(W){if(y<vh*1.2)hph.style.transform="translate3d(0,"+(y*.22).toFixed(1)+"px,0) scale(1.04)"}else if(hph.style.transform)hph.style.transform="";
+    dev.style.setProperty("--p",Math.max(0,Math.min(1,1-(dr.top-vh*.12)/(vh*.7))).toFixed(3));
+    mw.style.setProperty("--m",Math.max(0,Math.min(1,(vh-md.top)/(vh*.85))).toFixed(3));
+    wr.forEach(function(x){x[0].style.setProperty("--p",x[1].toFixed(3))});
+    if(!sweepT)sweepT=setTimeout(sweep,140);
+  }
+  function req(){if(!raf)raf=requestAnimationFrame(onScroll)}
+  addEventListener("scroll",req,{passive:true});addEventListener("resize",req);
+  addEventListener("pageshow",function(e){if(e.persisted){req();sweep()}});
+  onScroll();
+
+  // Event tracking (Vercel Analytics)
+  document.addEventListener("click",function(e){var a=e.target.closest("[data-ev]");if(a&&window.va)try{va("event",{name:a.dataset.ev})}catch(_){}});
+})();
+</script>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
+</body>
+</html>
