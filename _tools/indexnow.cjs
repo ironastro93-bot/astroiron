@@ -2,7 +2,7 @@
 // 사용: node _tools/indexnow.cjs                 → rss.xml에 있는 글 전체(블로그·종목 해설) + 주요 허브
 //       node _tools/indexnow.cjs /stocks/pdd.html /blog/etf-guide.html   → 지정한 주소만
 // 배포가 끝난 뒤 실행할 것 (검색엔진이 키 파일과 페이지를 바로 확인함)
-// 자동: Vercel Cron(매일 23:30 UTC) → /cron/indexnow 가 사이트맵·RSS 중 아직 안 보낸 주소만 api.indexnow.org로 전송 (api/finance.js indexNowRun)
+// 자동: Vercel Cron(매일 23:30 UTC) → /cron/indexnow 가 사이트맵·RSS 중 아직 안 보낸 주소와, 사이트맵 lastmod가 바뀐 주소를 api.indexnow.org로 전송 (api/finance.js indexNowRun)
 const fs = require("fs"), path = require("path");
 const R = path.join(__dirname, "..");
 const HOST = "astroiron.com";

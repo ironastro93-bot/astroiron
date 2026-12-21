@@ -1,5 +1,5 @@
 // rss.xml 만들기: 검색 노출용 블로그 글 + 직접 쓴 해설이 있는 종목 페이지
-// 사용: node _tools/build-rss.cjs  (블로그 글이나 종목 해설을 추가한 뒤 다시 실행)
+// 사용: node _tools/build-rss.cjs  (블로그 글이나 종목 해설을 추가·커밋한 뒤 다시 실행 → rss.xml과 sitemap.xml 날짜(lastmod)를 함께 갱신)
 const fs = require("fs"), path = require("path"), cp = require("child_process");
 const R = path.join(__dirname, "..");
 const SITE = "https://astroiron.com";
@@ -50,3 +50,4 @@ ${items.map((i) => `<item><title>${esc(i.title)}</title><link>${i.link}</link><g
 `;
 fs.writeFileSync(path.join(R, "rss.xml"), xml);
 console.log(`rss.xml: ${items.length} items`);
+require("./sitemap-lastmod.cjs");

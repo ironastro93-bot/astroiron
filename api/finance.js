@@ -2392,13 +2392,17 @@ async function indexNowRun(dry) {
   const urls = [...new Set([...pick(sm, "loc"), ...pick(wk, "loc"), ...pick(rss, "link")])];
   if (!urls.length) return { ok: false, error: "sitemap_empty" };
   if (!SNAP_URL || !SNAP_TOK) return { ok: false, error: "no_redis", candidates: urls.length };
-  const seen = await snapCmd(["SMISMEMBER", "inow:sent", ...urls], 5000);
-  const fresh = urls.filter((u, i) => !seen[i]).slice(0, 9000);
+  // 사이트맵 lastmod가 있는 주소는 '주소|날짜'로 기록 → 내용이 바뀌어 날짜가 달라지면 다시 보냄
+  const lm = new Map([...(sm + wk).matchAll(/<loc>(https:\/\/astroiron\.com[^<]*)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/g)].map((m) => [m[1].replace(/&amp;/g, "&"), m[2]]));
+  const keys = urls.map((u) => (lm.has(u) ? `${u}|${lm.get(u)}` : u));
+  const seen = await snapCmd(["SMISMEMBER", "inow:sent", ...keys], 5000);
+  const idx = urls.map((u, i) => i).filter((i) => !seen[i]).slice(0, 9000);
+  const fresh = idx.map((i) => urls[i]);
   if (dry || !fresh.length) return { ok: true, dry: !!dry, candidates: urls.length, fresh: fresh.length, sample: fresh.slice(0, 15) };
   const r = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "Content-Type": "application/json; charset=utf-8" },
     body: JSON.stringify({ host: "astroiron.com", key: INDEXNOW_KEY, keyLocation: `https://astroiron.com/${INDEXNOW_KEY}.txt`, urlList: fresh }), signal: AbortSignal.timeout(15000) });
   if (r.status !== 200 && r.status !== 202) return { ok: false, status: r.status, error: (await r.text()).slice(0, 200), fresh: fresh.length };
-  await snapCmd(["SADD", "inow:sent", ...fresh], 8000);
+  await snapCmd(["SADD", "inow:sent", ...idx.map((i) => keys[i])], 8000);
   return { ok: true, status: r.status, candidates: urls.length, sent: fresh.length, sample: fresh.slice(0, 15) };
 }
 import { liveAffiliate, sponsorBox } from "./_monetize.js";
