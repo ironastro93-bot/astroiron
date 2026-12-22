@@ -507,7 +507,7 @@ window.explainMove=async function(){
   const chg=(q.changePercent>=0?"+":"")+fmt(q.changePercent)+"%";
   const ques=name+"("+d.symbol+") stock moved "+chg+" today. Based on the recent headlines above, 'why it moved this way' Explain in 2–3 sentences of plain English for beginner investors. If the news does not point to a clear individual cause, 'say it appears to reflect broader market trends rather than a specific catalyst' . Do not make trading recommendations or state target prices.";
   let r;try{r=await aiApi("chat",{ticker:d.symbol,name:name,price:q.price,changePercent:q.changePercent,headlines:heads},ques)}catch(e){r=null}
-  if(!r||r.aiUnavailable||!r.answer){box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">Could not retrieve the reason right now. Check the latest updates in the [News] tab.</div>';return}
+  if(!r||r.aiUnavailable||!r.answer){box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">'+(r&&r.limited&&r.error?esc(r.error):"Could not retrieve the reason right now. Check the latest updates in the [News] tab.")+'</div>';return}
   addUsage();
   aiCacheSet(ck,r.answer);box.innerHTML=moveWhyHtml(r.answer);
 };

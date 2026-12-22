@@ -505,7 +505,7 @@ window.explainMove=async function(){
   const chg=(q.changePercent>=0?"+":"")+fmt(q.changePercent)+"%";
   const ques=name+"("+d.symbol+") 주가가 오늘 "+chg+" 움직였어요. 위 최근 뉴스 제목을 근거로 '왜 이렇게 움직였는지' 초보 투자자도 이해하게 한국어 2~3문장으로 설명해 주세요. 뉴스에 뚜렷한 개별 이유가 없으면 '개별 호재·악재보다 시장 전반 흐름의 영향으로 보인다'고 해 주세요. 매매 지시·목표가 단정 금지.";
   let r;try{r=await aiApi("chat",{ticker:d.symbol,name:name,price:q.price,changePercent:q.changePercent,headlines:heads},ques)}catch(e){r=null}
-  if(!r||r.aiUnavailable||!r.answer){box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">지금은 이유를 불러올 수 없어요. [뉴스] 탭에서 최근 소식을 확인해 보세요.</div>';return}
+  if(!r||r.aiUnavailable||!r.answer){box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">'+(r&&r.limited&&r.error?esc(r.error):"지금은 이유를 불러올 수 없어요. [뉴스] 탭에서 최근 소식을 확인해 보세요.")+'</div>';return}
   addUsage();
   aiCacheSet(ck,r.answer);box.innerHTML=moveWhyHtml(r.answer);
 };
