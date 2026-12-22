@@ -294,17 +294,27 @@ async function nvidiaProvider(prompt, maxTokens, fast) {
 }
 
 // NVIDIA 상태 진단(무료 키/모델 점검용) — GET /api/ai?diag=1
+// 실제로 쓰는 순서의 모델을 실제 답변 길이로 동시에 점검. 결과는 10분 기억하고, 운영에서 쓰는 모델 선택은 바꾸지 않음
+let nvProbe = null;
 async function nvidiaProbe() {
   if (!NVIDIA_KEY) return { ok: false, msg: "NVIDIA_API_KEY 미설정" };
-  const candidates = []; let chosen = null;
-  const _seen = new Set();
-  const probeList = [...rankNvModels(await listNvidiaModels()), ...NV_MODELS].filter((m) => m && !_seen.has(m) && _seen.add(m)).slice(0, 6);
-  for (const m of probeList) {
-    try { const { text: t } = await nvidiaCall(m, "Reply with the single word: OK", 5); candidates.push({ model: m, ok: true, sample: String(t).slice(0, 30) }); if (!chosen) chosen = m; }
-    catch (e) { candidates.push({ model: m, ok: false, code: e && e.code, gone: !!(e && e.gone), msg: String((e && e.msg) || e).replace(/account '[^']*'/gi, "account '…'").slice(0, 120) }); }
-  }
-  if (chosen) goodNvModel = chosen;
-  return { ok: !!chosen, chosen, candidates };
+  if (nvProbe && Date.now() - nvProbe.t < 600000) return nvProbe.p;
+  const run = (async () => {
+    const live = await listNvidiaModels();
+    const candidates = await Promise.all([...new Set([...NV_ENV_MODELS, ...NV_DEFAULT_MODELS])].slice(0, 8).map(async (model) => {
+      const listed = live.length ? live.includes(model) : null, t0 = Date.now();
+      if (listed === false) return { model, ok: false, listed, msg: "목록에 없음" };
+      try {
+        const { text, cut } = await nvidiaCall(model, "In two short sentences, explain to a beginner why falling Treasury yields can lift tech stocks.", 500, NV_TIMEOUT_LONG);
+        return { model, ok: !cut, listed, cut, ms: Date.now() - t0, sample: text.slice(0, 80) };
+      } catch (e) { return { model, ok: false, listed, ms: Date.now() - t0, code: e && e.code, gone: !!(e && e.gone), msg: String((e && e.msg) || e).replace(/account '[^']*'/gi, "account '…'").slice(0, 120) }; }
+    }));
+    const first = candidates.find((c) => c.ok);
+    return { ok: !!first, chosen: first ? first.model : null, at: Date.now(), candidates };
+  })();
+  nvProbe = { t: Date.now(), p: run };
+  run.catch(() => { nvProbe = null; });
+  return run;
 }
 
 // ── 무료 공급자(OpenAI 호환). Vercel에 키를 넣은 것만 사용. 모델 이름은 자주 바뀌므로 각 공급자의 /models 목록에서 찾음 ──
