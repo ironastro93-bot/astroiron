@@ -244,6 +244,17 @@ async function flowChecks() {
         await clickOn("mySize(''"); await clickOn("myRemove('AAPL'"); await sleep(300);
         if (((await LS("watchlist")) || []).length) return "빼기가 안 됨";
       });
+      await flow(`${lang} 쿠키 동의: 고르기 전·거부 뒤에는 GA4를 불러오지 않음`, async () => {
+        const ga = `!!document.querySelector('script[src*="gtag/js"]')`;
+        await ev(`localStorage.removeItem("cookieConsent")`); await nav(pre + "/privacy.html"); // 정적 페이지
+        if (!(await waitFor(`!!document.querySelector("#cookieBar [data-v=denied]")`))) return "정적 페이지에 배너가 없음";
+        await nav(pre + "/");
+        if (!(await waitFor(`!!document.querySelector("#cookieBar [data-v=denied]")`))) return "앱에 배너가 없음";
+        if (await ev(ga)) return "고르기 전에 GA4를 불러옴";
+        await ev(`document.querySelector("#cookieBar [data-v=denied]").click()`); await sleep(400);
+        if (await ev(ga)) return "거부했는데 GA4를 불러옴";
+        if (await ev(`!!document.getElementById("cookieBar")||localStorage.getItem("cookieConsent")!=="denied"`)) return "거부가 저장되지 않음";
+      });
       await flow(`${lang} 가격 알림 입력 검증·등록·도달 감지(NVDA)`, async () => {
         await nav(pre + "/stock/NVDA");
         if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "개요 탭에 목표가 입력칸이 없음";

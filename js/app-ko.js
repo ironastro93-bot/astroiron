@@ -39,21 +39,16 @@ window.setTextSize=function(v){try{var h=document.documentElement;if(v==="lg"||v
 try{setTextSize(localStorage.getItem("textSize"))}catch(e){}
 window.setTheme=function(t){try{document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light");localStorage.setItem("theme",t==="dark"?"dark":"light")}catch(e){}applyThemeIcon()};
 window.toggleTheme=function(){var cur=document.documentElement.getAttribute("data-theme")==="dark"?"dark":"light";setTheme(cur==="dark"?"light":"dark");try{trackEvent("theme_toggle",{to:(cur==="dark"?"light":"dark")})}catch(e){}};
-// 쿠키 동의 (동의 전 GA4 미로드)
-function mountConsent(){
-  const c=localStorage.getItem("cookieConsent");
-  if(c==="granted"){initGA();return}
-  if(c==="denied")return;
-  const bar=document.createElement("div");bar.id="cookieBar";
-  bar.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;max-width:640px;margin:0 auto;z-index:200;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 10px 34px rgba(0,0,0,.28);font-size:12.5px;color:var(--sub);display:flex;gap:12px;align-items:center;flex-wrap:wrap;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)";
-  bar.innerHTML='<div style="flex:1;min-width:200px;line-height:1.55">이 사이트는 트래픽 분석·광고를 위해 쿠키를 사용합니다. 자세한 내용은 <a href="/privacy.html" target="_blank" style="color:var(--steel)">개인정보처리방침</a>을 확인하세요.</div><div style="display:flex;gap:8px"><button class="btn-g" onclick="setConsent(\'denied\')">거부</button><button class="btn-sm" onclick="setConsent(\'granted\')">동의</button></div>';
-  document.body.appendChild(bar);
-}
-window.setConsent=(v)=>{try{localStorage.setItem("cookieConsent",v)}catch(e){}const b=document.getElementById("cookieBar");if(b)b.remove();if(v==="granted")initGA()};
+// 쿠키 동의 배너와 GA 시작은 /consent.js
+window.initGA=initGA;
 window.aiDwellStart=()=>{clearTimeout(window._aiDwell);window._aiDwell=setTimeout(()=>trackEvent("read_ai_summary_fully",{section:"stock_ai",duration_sec:10}),10000)};
 window.aiDwellStop=()=>{clearTimeout(window._aiDwell)};
 // AdSense
-function initAds(){ /* 광고 비활성: 스크립트 로딩 안 함 */ }
+function initAds(){ // 앱 화면에는 광고 칸이 없으므로(adUnit) 스크립트는 화면이 다 뜬 뒤에. 사이트 소유 확인은 meta google-adsense-account
+  if(window._adsOn)return;window._adsOn=true;
+  var add=function(){setTimeout(function(){var s=document.createElement("script");s.async=true;s.crossOrigin="anonymous";s.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9617531470345660";document.head.appendChild(s)},4000)};
+  if(document.readyState==="complete")add();else window.addEventListener("load",add);
+}
 function proTeaser(){ return ""; } // 2026-12-22 수익화 합법화: AI·투자 정보는 유료 여부와 관계없이 모두에게 같게(이용자에게서 투자 조언의 대가를 받지 않음)
 function adUnit(){ return ""; }  /* 광고 비활성(계정·스크립트는 유지, 화면엔 표시 안 함) */
 // 화면에 실제로 붙었고(폭>0) 아직 광고가 채워지지 않은 ins만 안전하게 push
@@ -829,7 +824,7 @@ function renderEconCal(){
 }
 window.toggleEconRemind=(d)=>{const l=getList("econRemind"),ex=l.includes(d);setList("econRemind",ex?l.filter(x=>x!==d):[...l,d]);if(!ex){try{if(window.Notification&&Notification.permission==="default")Notification.requestPermission()}catch{}toast("알림 설정됨 · 해당일 접속 시 알려드려요")}renderEconCal()};
 function checkEconReminders(){try{const rem=getList("econRemind"),nt=getList("econNotified");rem.forEach(d=>{const dd=econDday(d);if(dd>=0&&dd<=1&&!nt.includes(d)){const ev=ECON_EVENTS.find(e=>e.d===d);if(ev){const msg=(dd===0?"오늘":"내일")+" · "+ev.t;if(window.Notification&&Notification.permission==="granted"){try{new Notification("ASTRO IRON 경제 캘린더",{body:msg})}catch{}}toast(msg);setList("econNotified",[...nt,d])}}})}catch(e){}}
-function mktSessionBadge(){try{var ss=ppSession();var map={reg:["#16A34A","정규장 열림"],pre:["#B45309","프리마켓"],post:["#B45309","애프터마켓"],closed:["#6B7280","미국장 휴장"]};var c=map[ss.k]||map.closed;return '<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;padding:3px 10px;border-radius:20px;background:color-mix(in srgb,'+c[0]+' 15%,transparent);color:'+c[0]+';vertical-align:middle;margin-left:10px;white-space:nowrap"><span style="width:6px;height:6px;border-radius:50%;background:'+c[0]+';display:inline-block"></span>'+c[1]+'</span>'}catch(e){return ""}}
+function mktSessionBadge(){try{var ss=ppSession();var map={reg:["#16A34A","정규장 열림"],pre:["#B45309","프리마켓"],post:["#B45309","애프터마켓"],closed:["#6B7280","미국장 휴장"]};var c=map[ss.k]||map.closed;return '<span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;padding:3px 10px;border-radius:20px;background:color-mix(in srgb,'+c[0]+' 15%,transparent);color:color-mix(in srgb,'+c[0]+' 60%,var(--ink));vertical-align:middle;margin-left:10px;white-space:nowrap"><span style="width:6px;height:6px;border-radius:50%;background:'+c[0]+';display:inline-block"></span>'+c[1]+'</span>'}catch(e){return ""}}
 function navIcon(k){
   const p={
     news:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/>',
@@ -848,7 +843,7 @@ function renderHome(){
   ${morningBriefCardHtml()}
   <div id="idxBoard" class="idxgrid"><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div></div>
   <div id="pulseStrip" class="pstrip"><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div></div>
-  <div id="pulseStatus" onclick="pollHome()" title="지금 새로고침" style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint);margin:-6px 0 14px;cursor:pointer"><span class="live-dot" style="background:var(--faint)"></span> 실시간 연결 준비 중…</div>
+  <div id="pulseStatus" role="button" tabindex="0" onclick="pollHome()" title="지금 새로고침" style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint);margin:-6px 0 14px;cursor:pointer"><span class="live-dot" style="background:var(--faint)"></span> 실시간 연결 준비 중…</div>
   <div style="font-size:12px;font-weight:800;color:var(--sub);letter-spacing:.02em;margin:2px 2px 9px">주요 기능 바로가기</div>
   <div class="qagrid">
     ${[["news","뉴스"],["cal","캘린더"],["watchlist","관심종목"],["portfolio","포트폴리오"],["paper","모의투자"],["map","세계지도"]].map(f=>`<button class="qa" onclick="switchView('${f[0]}')"><div style="height:24px;display:flex;align-items:center;justify-content:center;color:var(--steel)">${navIcon(f[0])}</div><div style="font-weight:700;font-size:12.5px;margin-top:9px;color:var(--ink)">${f[1]}</div></button>`).join("")}
@@ -963,12 +958,12 @@ function renderMarketScore(c){
   const ups=all.filter(x=>x.changePercent>=0).length;const score=Math.round(ups/all.length*100);
   const sen=score>=70?["강세 우세","var(--up)"]:score>=56?["매수 우위","#E86A3A"]:score>=45?["중립 · 관망","#94A3B8"]:score>=30?["매도 우위","#5B7FD0"]:["약세 우세","var(--down)"];
   const se=document.getElementById("mktSentiment");if(se)se.textContent=sen[0];
-  const sc=document.getElementById("mktScore");if(sc){sc.textContent=score;sc.style.background=sen[1]}
+  const sc=document.getElementById("mktScore");if(sc){sc.textContent=score;sc.style.background="color-mix(in srgb,"+sen[1]+" 66%,#000)"}
   try{paintAutoSummary(c)}catch(e){}
 }
 function volFmt(v){if(v==null)return "—";if(v>=1e8)return (v/1e8).toFixed(2)+"억 주";if(v>=1e4)return Math.round(v/1e4).toLocaleString()+"만 주";return Math.round(v).toLocaleString()+" 주"}
 function rankRow(x,i){const rank=i+1,up=x.changePercent>=0;const rc=rank===1?"#F5C451":rank<=3?"var(--steel)":"var(--faint)";const arrow=x.changePercent==null?"—":(up?"▲":"▼");
-  return `<div class="rankrow" onclick="loadStock('${x.symbol}')"><span class="rk" style="color:${rc}">${rank}</span><div style="flex:1;min-width:0"><div class="tk">${esc(x.symbol)}</div><div class="nm">${esc(x.name)}</div></div><div style="text-align:right"><div class="vol"><span class="vlab">거래량</span> ${volFmt(x.volume)}</div><div class="chg">${x.changePercent!=null?`<span style="color:${up?"var(--up)":"var(--down)"}">${arrow} ${fmt(Math.abs(x.changePercent),1)}%</span>`:'<span style="color:var(--faint)">—</span>'}</div></div></div>`;
+  return `<div class="rankrow" role="button" tabindex="0" onclick="loadStock('${x.symbol}')"><span class="rk" style="color:${rc}">${rank}</span><div style="flex:1;min-width:0"><div class="tk">${esc(x.symbol)}</div><div class="nm">${esc(x.name)}</div></div><div style="text-align:right"><div class="vol"><span class="vlab">거래량</span> ${volFmt(x.volume)}</div><div class="chg">${x.changePercent!=null?`<span style="color:${up?"var(--up)":"var(--down)"}">${arrow} ${fmt(Math.abs(x.changePercent),1)}%</span>`:'<span style="color:var(--faint)">—</span>'}</div></div></div>`;
 }
 function rankAd(){ return ""; }  /* 추천/네이티브 블록 비활성 */
 function renderRank(list){
@@ -1224,8 +1219,8 @@ document.addEventListener("visibilitychange",resumeLive);
 try{window.addEventListener("focus",resumeLive);window.addEventListener("pageshow",resumeLive);}catch(e){}
 
 // ═══ AI 뉴스 센터 ═══
-function newsSentBadge(sen){const m=({positive:["긍정","#16A34A","▲"],negative:["부정","#DC2626","▼"],neutral:["중립","#B45309","•"]})[sen]||["중립","#B45309","•"];return `<span class="pill" style="font-size:10px;font-weight:700;background:color-mix(in srgb,${m[1]} 15%,transparent);color:${m[1]}">${m[2]} ${m[0]}</span>`}
-function newsImpactBadge(imp){const m=({high:["영향 큼","#7C3AED"],medium:["영향 보통","#2563EB"],low:["영향 작음","#64748B"]})[imp];if(!m)return "";return `<span class="pill" style="font-size:10px;font-weight:700;background:color-mix(in srgb,${m[1]} 14%,transparent);color:${m[1]}">${m[0]}</span>`}
+function newsSentBadge(sen){const m=({positive:["긍정","#16A34A","▲"],negative:["부정","#DC2626","▼"],neutral:["중립","#B45309","•"]})[sen]||["중립","#B45309","•"];return `<span class="pill" style="font-size:10px;font-weight:700;background:color-mix(in srgb,${m[1]} 15%,transparent);color:color-mix(in srgb,${m[1]} 60%,var(--ink))">${m[2]} ${m[0]}</span>`}
+function newsImpactBadge(imp){const m=({high:["영향 큼","#7C3AED"],medium:["영향 보통","#2563EB"],low:["영향 작음","#64748B"]})[imp];if(!m)return "";return `<span class="pill" style="font-size:10px;font-weight:700;background:color-mix(in srgb,${m[1]} 14%,transparent);color:color-mix(in srgb,${m[1]} 60%,var(--ink))">${m[0]}</span>`}
 function newsSentBanner(){const sN=window._newsSent;if(!sN)return "";const col=sN.sentiment==="positive"?"#16A34A":sN.sentiment==="negative"?"#DC2626":"#B45309";const kw=(sN.keywords||[]).slice(0,6).map(k=>`<span class="pill" style="font-size:10.5px;background:var(--soft);color:var(--sub);border:1px solid var(--line)">#${esc(k)}</span>`).join(" ");return `<div class="card" style="margin-bottom:14px;border-left:4px solid ${col}"><div style="padding:14px 18px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:12px;font-weight:800;color:var(--steel)">AI 감성 분석</span>${newsSentBadge(sN.sentiment)}${sN.score!=null?`<span style="font-size:11px;color:var(--faint)">점수 ${sN.score>0?"+":""}${sN.score}</span>`:""}${sN.provider?`<span style="font-size:10px;color:var(--faint)">· ${String(sN.provider).toUpperCase()}</span>`:""}</div><div style="font-size:13px;line-height:1.6">${esc(sN.overall||"")}</div>${kw?`<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${kw}</div>`:""}<div style="font-size:10px;color:var(--faint);margin-top:6px">참고용 · 투자권유 아님</div></div></div>`}
 function newsAiArea(it,idx){
   if(it._ai==="loading")return '<div class="skel" style="height:30px"></div>';
@@ -1532,7 +1527,7 @@ window.reqNotif=()=>{if(window.Notification)Notification.requestPermission().the
 function alertSetter(sym,name){
   const mine=getList("alerts").filter(a=>a.ticker===sym&&!a.done);
   return `<div class="aibox" style="margin-top:16px"><div style="font-size:13px;font-weight:700;margin-bottom:10px">🔔 가격 알림</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="alDir" aria-label="가격 알림 조건(이상/이하)" style="padding:9px 10px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"><option value="ge">이상</option><option value="le">이하</option></select><input id="alPrice" placeholder="목표가($)" inputmode="decimal" style="width:120px;padding:9px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><button class="btn-sm" onclick="addAlert('${sym}','${jsq(name)}')">추가</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="alDir" aria-label="가격 알림 조건(이상/이하)" style="padding:9px 10px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"><option value="ge">이상</option><option value="le">이하</option></select><input id="alPrice" aria-label="목표가(달러)" placeholder="목표가($)" inputmode="decimal" style="width:120px;padding:9px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><button class="btn-sm" onclick="addAlert('${sym}','${jsq(name)}')">추가</button></div>
     ${mine.length?`<div style="margin-top:10px">${mine.map(a=>`<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:6px 0;border-top:1px solid var(--line)"><span>${a.dir==="ge"?"≥":"≤"} $${fmt(a.price)}</span><button onclick="delAlert(${a.id})" style="font-size:12px;color:var(--faint);background:none;border:none">삭제</button></div>`).join("")}</div>`:'<div style="font-size:11.5px;color:var(--faint);margin-top:8px">브라우저 알림을 허용하면 목표가 도달 시 알려드려요. (사이트가 열려 있을 때 감지 · 이 기기 기준)</div>'}
   </div>`;
 }
@@ -1683,11 +1678,11 @@ function renderMyCal(){
   if(window._calSel){
     const ds=window._calSel,o=evOf(ds),dt=new Date(ds+"T00:00:00");
     panel='<div class="card" style="margin-top:16px"><div style="padding:14px 18px 4px"><h2 style="font-size:15px">'+(dt.getMonth()+1)+'월 '+dt.getDate()+'일 ('+"일월화수목금토"[dt.getDay()]+')</h2></div><div style="padding:2px 18px 8px">'+
-      o.econ.map(e=>'<div onclick="evInfo(this.dataset.ev)" data-ev="'+esc(e.t)+'" style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px;cursor:pointer"><span style="width:8px;height:8px;border-radius:2px;background:var(--accent);flex:0 0 auto"></span>'+esc(e.t)+'<span style="color:var(--steel);font-size:11px;margin-left:4px">ⓘ 설명</span></div>').join("")+
+      o.econ.map(e=>'<div role="button" tabindex="0" onclick="evInfo(this.dataset.ev)" data-ev="'+esc(e.t)+'" style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px;cursor:pointer"><span style="width:8px;height:8px;border-radius:2px;background:var(--accent);flex:0 0 auto"></span>'+esc(e.t)+'<span style="color:var(--steel);font-size:11px;margin-left:4px">ⓘ 설명</span></div>').join("")+
       (o.earn||[]).map(t=>'<div style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px"><span style="width:8px;height:8px;border-radius:2px;background:var(--up);flex:0 0 auto"></span><b onclick="loadStock(\''+esc(t)+'\')" style="cursor:pointer">'+esc(t)+'</b> 실적 발표<span style="color:var(--faint);font-size:11px;margin-left:4px">· 관심종목</span></div>').join("")+
       o.mine.map(e=>'<div style="display:flex;gap:8px;align-items:center;padding:6px 0;font-size:13px"><span style="width:8px;height:8px;border-radius:2px;background:var(--steel);flex:0 0 auto"></span><span style="flex:1;min-width:0">'+(e.t?'<b>'+esc(e.t)+'</b> ':'')+esc(e.title)+(e.note?'<span style="color:var(--faint);font-size:11px"> · '+esc(e.note)+'</span>':'')+'</span><button onclick="delMyCal('+e.id+')" style="font-size:11px;color:var(--faint);background:none;border:none">삭제</button></div>').join("")+
       ((o.econ.length+o.mine.length+(o.earn?o.earn.length:0))===0?'<div style="font-size:12.5px;color:var(--faint);padding:6px 0">등록된 일정이 없어요.</div>':"")+
-      '</div><div style="padding:8px 18px 16px;border-top:1px solid var(--line)"><div style="display:flex;gap:8px;margin:10px 0 8px"><input id="calT" type="time" style="padding:8px 10px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><input id="calTitle" maxlength="60" placeholder="일정 제목" style="flex:1;min-width:0;padding:9px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/></div><input id="calNote" maxlength="200" placeholder="메모 (선택)" style="width:100%;padding:9px 12px;margin-bottom:8px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><button class="btn-sm" onclick="addMyCal()">이 날짜에 일정 추가</button></div></div>';
+      '</div><div style="padding:8px 18px 16px;border-top:1px solid var(--line)"><div style="display:flex;gap:8px;margin:10px 0 8px"><input id="calT" type="time" style="padding:8px 10px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><input id="calTitle" aria-label="일정 제목" maxlength="60" placeholder="일정 제목" style="flex:1;min-width:0;padding:9px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/></div><input id="calNote" aria-label="메모(선택)" maxlength="200" placeholder="메모 (선택)" style="width:100%;padding:9px 12px;margin-bottom:8px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><button class="btn-sm" onclick="addMyCal()">이 날짜에 일정 추가</button></div></div>';
   }
   app.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><button class="btn-g" style="font-size:20px;padding:2px 12px" onclick="calNav(-1)">‹</button><h1 style="margin:0;font-size:20px">'+y+'. '+(m+1)+'.</h1><button class="btn-g" style="font-size:20px;padding:2px 12px" onclick="calNav(1)">›</button></div><p class="lede" style="margin-bottom:12px">파란=전세계 경제일정(🇺🇸미국·🇪🇺유럽·🇯🇵일본·🇰🇷한국·🇨🇳중국·🇬🇧영국), <span style="color:var(--up);font-weight:700">초록=관심종목 실적</span>, 회색=내 일정. 날짜를 눌러 개인 일정을 추가하세요.</p><div class="calc-grid calc-head">'+["일","월","화","수","목","금","토"].map((w,i)=>'<div class="calc-wd" style="'+(i===0?'color:var(--wk-sun)':i===6?'color:var(--wk-sat)':'')+'">'+w+'</div>').join("")+'</div><div class="calc-grid">'+cells+'</div>'+calUpcoming()+panel;var _ek=y+'|'+m+'|'+getList('watchlist').length;if(window._earnCalKey!==_ek){window._earnCalKey=_ek;setTimeout(loadEarningsCal,20)}
 }
@@ -1758,7 +1753,7 @@ async function loadEarningsCal(){
 // ═══ 모의투자: 본체는 /js/paper-ko.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 function ppSession(){var now=new Date();var et=new Date(now.getTime()+now.getTimezoneOffset()*60000-4*3600000);var d=et.getDay(),m=et.getHours()*60+et.getMinutes();if(d===0||d===6)return{k:"closed",t:"휴장(주말)"};if(m>=240&&m<570)return{k:"pre",t:"장전"};if(m>=570&&m<960)return{k:"reg",t:"정규장"};if(m>=960&&m<1200)return{k:"post",t:"장후"};return{k:"closed",t:"휴장"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=ec20ff5943";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=6d10ecbaf8";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">불러오는 중…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">모의투자를 불러오지 못했어요. 새로고침해 주세요.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){
@@ -1989,7 +1984,6 @@ function _boot(){
   // 2) 부가기능은 렌더 이후, 각각 격리 (하나가 실패해도 앱은 뜬다)
   try{ if(getList("alerts").filter(a=>!a.done).length)startAlertPoll() }catch(e){}
   try{ checkEconReminders() }catch(e){}
-  try{ initGA() }catch(e){}
   try{ if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})} }catch(e){}
   try{ updateAuthUI() }catch(e){}
   try{ _deferHeavy() }catch(e){}

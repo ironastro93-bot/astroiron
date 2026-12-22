@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 a2b300738b)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 c80d00b7f2)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000278;
@@ -376,8 +376,8 @@ function ppInjectCSS(){
   .ppSeg>button i.pend{background:#F59E0B}
   .ppSeg2{display:flex;gap:6px}
   .ppSeg2>button{flex:1;border:1.5px solid var(--line-d);background:var(--card);color:var(--faint);font-weight:800;font-size:15px;padding:11px;border-radius:12px;cursor:pointer;transition:.15s}
-  .ppSeg2>button.on.buy{background:var(--up);border-color:var(--up);color:#fff}
-  .ppSeg2>button.on.sell{background:var(--down);border-color:var(--down);color:#fff}
+  .ppSeg2>button.on.buy{background:color-mix(in srgb,var(--up) 66%,#000);border-color:transparent;color:#fff}
+  .ppSeg2>button.on.sell{background:color-mix(in srgb,var(--down) 66%,#000);border-color:transparent;color:#fff}
   .ppList{display:flex;flex-direction:column;gap:8px}
   .ppRow{display:flex;align-items:center;gap:10px;padding:13px 15px;background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 2px 10px rgba(20,30,60,.04)}
   .ppMini2{border:1px solid var(--line-d);background:var(--card);color:var(--ink);font-size:11.5px;font-weight:800;padding:5px 11px;border-radius:8px;cursor:pointer;transition:.12s}

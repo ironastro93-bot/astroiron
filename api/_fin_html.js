@@ -19,7 +19,7 @@ function shellParts(en) {
     ? [["/en/stocks/", "Stocks"], ["/en/screener", "Screener"], ["/en/etf", "ETFs"], ["/en/earnings", "Earnings"], ["/en/calendar", "Calendar"], ["/en/daily", "Recaps"], ["/en/compare", "Compare"]]
     : [["/stocks/", "종목"], ["/screener", "종목 찾기"], ["/etf", "ETF"], ["/earnings", "실적 일정"], ["/calendar", "경제지표"], ["/daily", "마감 시황"], ["/compare", "비교"]];
   const links = nav.map(([h, t]) => '<a href="' + h + '">' + t + "</a>").join("");
-  const head = SHELL_CSS + '<script async src="https://www.googletagmanager.com/gtag/js?id=' + GA4 + '"></script><script data-shell>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","' + GA4 + '");</script>';
+  const head = SHELL_CSS + '<script defer src="/consent.js"></script><script data-shell>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","' + GA4 + '");</script>';
   const header = '<header class="sh" data-shell><div class="sh-in"><a class="sh-logo" href="' + (en ? "/en/" : "/") + '"><img src="/favicon.svg" alt="" width="22" height="22">ASTRO IRON</a>'
     + '<form class="sh-q" action="' + L + '/go" method="get" role="search" autocomplete="off"><input name="q" type="search" placeholder="' + (en ? "Search stocks (e.g. Nvidia, TSLA)" : "종목 검색 (예: 엔비디아, TSLA)") + '" aria-label="' + (en ? "Search stocks" : "종목 검색") + '" maxlength="40"><button type="submit">' + (en ? "Search" : "검색") + '</button><ul class="sh-sug" role="listbox"></ul></form>'
     + '<a class="sh-cta" href="' + (en ? "/en/" : "/") + '">' + (en ? "Open app" : "앱 열기") + "</a>"
@@ -60,6 +60,7 @@ export function applyShell(html) {
   s = s.replace(/(<style[^>]*>[^<]*?)\bbody\{([^}]*max-width[^}]*)\}/, (m0, pre, rule) => { wrapMain = true; return pre + "body{margin:0;padding:0;max-width:none}.sh-main{" + rule + "}"; });
   s = s.replace("</head>", p.head + "</head>").replace(/<body([^>]*)>/, (m) => m + p.header + (wrapMain ? "<div class=\"sh-main\">" : ""));
   if (wrapMain) { const ci = s.lastIndexOf("</body>"); s = s.slice(0, ci) + "</div>" + s.slice(ci); }
+  if (!/<main|role="main"/.test(s)) s = s.replace('<div class="wrap">', '<div class="wrap" role="main">');
   const fi = s.indexOf('<div class="foot">'); const ad = adBox(en);
   if (ad && fi > 0) s = s.slice(0, fi) + ad + s.slice(fi);
   const bi = s.lastIndexOf("</body>");

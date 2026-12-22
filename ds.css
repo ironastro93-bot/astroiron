@@ -6,7 +6,7 @@
   --bg:#FFFFFF;--soft:#F5F7FA;--card:#FFFFFF;--line:#E5E8ED;--line-d:#D3D8E0;
   --ink:#0F172A;--sub:#4B5565;--faint:#677284;--charcoal:#111827;--charcoal-d:#0F172A;
   --steel:#2563EB;--accent:#2563EB;--accent-soft:#EFF4FF;--hold:#8A93A3;
-  --up:#E5484D;--down:#2F6BDE;--ok:#16A34A;--warn:#B45309;
+  --up:#C92A31;--down:#2560D0;--ok:#16A34A;--fill:#2563EB;--warn:#B45309;
   --r-sm:8px;--r:12px;--r-lg:16px;--r-pill:999px;
   --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
   --sh-1:0 1px 2px rgba(15,23,42,.05);--sh-2:0 1px 2px rgba(15,23,42,.04),0 4px 14px rgba(15,23,42,.06);--sh-3:0 8px 28px rgba(15,23,42,.12);
@@ -17,11 +17,11 @@
 [data-theme="dark"]{
   --bg:#0B0E14;--soft:#141922;--card:#11161E;--line:#222A36;--line-d:#2F3846;
   --ink:#E7ECF3;--sub:#A4AEBD;--faint:#808B9B;--charcoal:#E7ECF3;--charcoal-d:#F3F6FA;
-  --steel:#5B9BFF;--accent:#5B9BFF;--accent-soft:rgba(91,155,255,.12);--down:#5B9BFF;
+  --steel:#5B9BFF;--accent:#5B9BFF;--accent-soft:rgba(91,155,255,.12);--up:#F0686C;--down:#5B9BFF;--fill:#2B69E3;
   --sh-1:0 1px 2px rgba(0,0,0,.3);--sh-2:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25);--sh-3:0 12px 32px rgba(0,0,0,.45);
 }
-html[lang="en"]{--up:#16A34A;--down:#DC2626}
-html[lang="en"][data-theme="dark"]{--up:#22C55E;--down:#F05252}
+html[lang="en"]{--up:#137638;--down:#C81E1E}
+html[lang="en"][data-theme="dark"]{--up:#22C55E;--down:#F46A6A}
 
 /* ── Static pages (stocks/, blog/, about, faq …) ── */
 .ds-page{margin:0;font-family:var(--font);color:var(--ink);background:var(--bg);line-height:1.7;font-size:15px;-webkit-font-smoothing:antialiased}
@@ -41,7 +41,7 @@ html[lang="en"][data-theme="dark"]{--up:#22C55E;--down:#F05252}
 .ds-page .tk{font-family:var(--font);color:var(--faint);font-weight:700;font-variant-numeric:tabular-nums}
 .ds-page .card,.ds-page .box{border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s4) var(--s5);margin:var(--s4) 0;background:var(--card);box-shadow:var(--sh-1)}
 .ds-page .card h2{margin:0 0 var(--s2)}
-.ds-page .cta,.ds-page .btn{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;background:var(--accent);color:#fff;font-weight:700;font-size:15px;padding:var(--s3) var(--s5);border-radius:var(--r);border:none;box-shadow:none;margin:var(--s2) 0;transition:filter .15s,transform .12s}
+.ds-page .cta,.ds-page .btn{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;background:var(--fill);color:#fff;font-weight:700;font-size:15px;padding:var(--s3) var(--s5);border-radius:var(--r);border:none;box-shadow:none;margin:var(--s2) 0;transition:filter .15s,transform .12s}
 .ds-page .cta:hover,.ds-page .btn:hover{filter:brightness(1.08);text-decoration:none}
 .ds-page .cta:active,.ds-page .btn:active{transform:scale(.98)}
 .ds-page .cta.sm{min-height:38px;background:var(--accent-soft);color:var(--accent);padding:var(--s2) var(--s4);font-size:var(--fs-md)}

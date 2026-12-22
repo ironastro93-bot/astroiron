@@ -14,10 +14,15 @@
   function e(s) { return typeof esc === "function" ? esc(s) : String(s == null ? "" : s); }
 
   /* ---------- logo with letter fallback ---------- */
+  // role="button"/"link"를 준 div도 키보드(Enter·Space)로 눌리게
+  document.addEventListener("keydown", function (ev) {
+    var t = ev.target; if ((ev.key !== "Enter" && ev.key !== " ") || !t || !t.matches || !t.matches("div[role=button][onclick],div[role=link][onclick]") || t.hasAttribute("onkeydown")) return;
+    ev.preventDefault(); t.click();
+  });
   function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
   function logo(sym, size) {
     sym = String(sym || "?").toUpperCase(); size = size || 36;
-    return '<span class="lg" style="width:' + size + "px;height:" + size + "px;background:hsl(" + hue(sym) + ',45%,42%)"><b>' + e(sym.charAt(0)) +
+    return '<span class="lg" style="width:' + size + "px;height:" + size + "px;background:hsl(" + hue(sym) + ',45%,33%)"><b>' + e(sym.charAt(0)) +
       '</b><img src="https://financialmodelingprep.com/image-stock/' + encodeURIComponent(sym) + '.png" alt="" loading="lazy" decoding="async" onload="this.parentNode.classList.add(\'ok\')" onerror="this.remove()"></span>';
   }
   window.aiLogo = logo;
@@ -406,7 +411,7 @@
   }
   function storiesTop() {
     return '<section class="st" aria-labelledby="stH"><div class="st-h"><h2 id="stH">' + T("오늘의 정리", "Today's reads") + '</h2><a href="' + BP + '">' + T("글 전체 보기", "All articles") + ' →</a></div><div class="st-g">' +
-      '<a class="st-l" href="' + (EN ? "/en/daily" : "/daily") + '" data-st="daily"><img src="' + IMG + 'earth.webp" srcset="' + IMG + "earth-s.webp 640w, " + IMG + 'earth.webp 1200w" sizes="(max-width:899px) 100vw, 540px" width="1200" height="800" alt="" fetchpriority="high" decoding="async">' +
+      '<a class="st-l" href="' + (EN ? "/en/daily" : "/daily") + '" data-st="daily"><img src="' + IMG + 'earth.webp" srcset="' + IMG + "earth-s.webp 640w, " + IMG + "earth-m.webp 828w, " + IMG + 'earth.webp 1200w" sizes="(max-width:899px) 100vw, 540px" width="1200" height="800" alt="" fetchpriority="high" decoding="async">' +
       '<span class="st-lb"><span class="st-k">' + T("시장 정리", "Market recap") + '</span><b id="stT">' + T("오늘의 미국 증시 한눈에", "The US market at a glance") + '</b><span class="st-q" id="stQ"></span><span class="st-d" id="stD">' + T("지수·섹터·종목 등락과 그날의 실적·지표를 한 페이지로 정리했어요.", "Indices, sectors, movers and the day's releases on one page.") + '</span><span class="st-go">' + T("정리 읽기", "Read the recap") + " →</span></span></a>" +
       '<div class="st-r">' + stories().slice(0, 4).map(stCard).join("") + "</div></div></section>";
   }
@@ -453,7 +458,7 @@
     document.getElementById("app").innerHTML = tapeHtml() +
       '<div class="h-top"><div class="h-greet"><h1>' + T("오늘의 미국 증시", "US markets today") + "</h1>" + (typeof mktSessionBadge === "function" ? mktSessionBadge() : "") + "</div>" +
       '<div class="srow h-search" id="searchWrap"><svg class="h-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="tin" placeholder="' + T("종목·티커 검색 (예: 엔비디아, TSLA)", "Search stocks (e.g. NVDA, Apple)") + '" value="' + e(state.symbol || "") + '" autocomplete="off" aria-label="' + T("종목 검색", "Search stocks") + '"/><button class="btn" onclick="loadStock()">' + T("검색", "Search") + "</button></div></div>" +
-      '<div id="pulseStatus" onclick="pollHome()" title="' + T("지금 새로고침", "Refresh now") + '" class="h-status"><span class="live-dot" style="background:var(--faint)"></span> ' + T("실시간 연결 준비 중…", "Connecting to live data…") + "</div>" +
+      '<div id="pulseStatus" role="button" tabindex="0" onclick="pollHome()" title="' + T("지금 새로고침", "Refresh now") + '" class="h-status"><span class="live-dot" style="background:var(--faint)"></span> ' + T("실시간 연결 준비 중…", "Connecting to live data…") + "</div>" +
       storiesTop() +
       '<div class="h-cols"><div class="h-main">' + main + '</div><div class="h-side">' + side + "</div></div>" + storiesMore();
     bindSearch(); paintPulse(); loadDashboard(); startHomePoll();
@@ -733,7 +738,7 @@
         var sd = window._calSel, so = evOf(sd), n = so.econ.length + so.earn.length + so.div.length + so.mine.length;
         panel = '<section class="cv-day"><div class="cv-day-h"><div><h2>' + esc(dLabel(sd, true)) + '</h2><small>' + (n ? T("일정 " + n + "개", n + (n > 1 ? " events" : " event")) : T("예정된 일정이 없어요", "Nothing scheduled")) + (dday(sd) ? ' · ' + dday(sd) : "") + '</small></div><button class="cv-x" onclick="calPick(\'' + sd + '\')" aria-label="' + T("닫기", "Close") + '">✕</button></div>' +
           '<div class="cv-list">' + so.econ.map(function (e) { return item("econ", e); }).join("") + so.earn.map(function (t) { return item("earn", t); }).join("") + so.div.map(function (x) { return item("div", x); }).join("") + so.mine.map(function (e) { return item("mine", e); }).join("") + '</div>' +
-          '<div class="cv-add"><div class="cv-add-h">' + T("내 일정 추가", "Add an event") + '</div><div class="cv-add-r"><input id="calT" type="time" aria-label="' + T("시간", "Time") + '"><input id="calTitle" maxlength="60" placeholder="' + T("예: 엔비디아 실적 확인", "e.g. Check NVDA earnings") + '"></div><div class="cv-add-r"><input id="calNote" maxlength="200" placeholder="' + T("메모 (선택)", "Note (optional)") + '"><button class="cv-btn" onclick="addMyCal()">' + T("추가", "Add") + '</button></div></div></section>';
+          '<div class="cv-add"><div class="cv-add-h">' + T("내 일정 추가", "Add an event") + '</div><div class="cv-add-r"><input id="calT" type="time" aria-label="' + T("시간", "Time") + '"><input id="calTitle" aria-label="' + T("일정 제목", "Event title") + '" maxlength="60" placeholder="' + T("예: 엔비디아 실적 확인", "e.g. Check NVDA earnings") + '"></div><div class="cv-add-r"><input id="calNote" aria-label="' + T("메모(선택)", "Note (optional)") + '" maxlength="200" placeholder="' + T("메모 (선택)", "Note (optional)") + '"><button class="cv-btn" onclick="addMyCal()">' + T("추가", "Add") + '</button></div></div></section>';
       }
 
       // upcoming (next 8, grouped by date)
