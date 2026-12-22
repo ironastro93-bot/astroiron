@@ -122,12 +122,18 @@ async function fundMap() {
 }
 async function fundSave() { if (_fund && SNAP_URL && SNAP_TOK) { try { await snapCmd(["SET", "fund:v1", JSON.stringify(_fund)], 4000); } catch { /* 무시 */ } } }
 const fundStale = (x) => !x || Date.now() - x.t > (x.etf ? 3 : 1) * 86400e3;
+const FUND_WAIT = 2500, FUND_WAIT_NEW = 9000;
 async function fundAll(syms, maxFetch) {
   const m = await fundMap();
-  const need = syms.filter((s) => fundStale(m[s])).sort((a, b) => (m[a] ? 1 : 0) - (m[b] ? 1 : 0)).slice(0, maxFetch);
+  // 없는 종목 먼저, 그다음 오래된 순서
+  const need = syms.filter((s) => fundStale(m[s])).sort((a, b) => (m[a] ? m[a].t : 0) - (m[b] ? m[b].t : 0)).slice(0, maxFetch);
   if (need.length) {
-    const got = await pooled(need, 8, (s) => fundFetch(s));
-    let n = 0; need.forEach((s, i) => { if (got[i]) { m[s] = got[i]; n++; } });
+    // 이전 값이 있으면 그대로 보여주고 갱신은 정해진 시간만큼만(방문자가 10초 넘게 기다리던 문제). 남은 종목은 다음 요청에서 이어서 갱신
+    const end = Date.now() + (need.filter((s) => !m[s]).length > syms.length * 0.1 ? FUND_WAIT_NEW : FUND_WAIT);
+    let n = 0, tm;
+    const run = pooled(need, 8, async (s) => { if (Date.now() >= end) return; const g = await fundFetch(s); if (g) { m[s] = g; n++; } });
+    await Promise.race([run, new Promise((ok) => { tm = setTimeout(ok, end - Date.now()); })]);
+    clearTimeout(tm);
     if (n) await fundSave();
   }
   return m;
@@ -167,8 +173,8 @@ function tblHtml(cols, rows, en, sortKey) { // 서버에서 미리 그린 표 (�
 }
 // ── 종목 찾기 (/screener) ──
 async function screenerPage(en) {
-  const [d, names] = await Promise.all([hl52Data(), stockNames()]);
-  const fm = await fundAll(Object.keys(names.ko), 60);
+  const names = await stockNames();
+  const [d, fm] = await Promise.all([hl52Data(), fundAll(Object.keys(names.ko), 60)]);
   const L = en ? "/en" : "";
   const rows = d.rows.map((x) => { const f = fm[x.sym] || {}, etf = f.etf || /ETF|Trust|Fund/.test(names.en[x.sym] || "") || x.lev;
     const sec = etf ? (en ? "ETF" : "ETF") : f.sec ? (en ? f.sec : SECTOR_KO[f.sec] || f.sec) : "–";
