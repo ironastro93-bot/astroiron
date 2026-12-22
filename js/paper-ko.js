@@ -1,4 +1,4 @@
-// 모의투자 (탭을 열 때 app-ko.js의 loadPaper()가 불러옴). 수정 후: node _tools/stamp-assets.js
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 a2b300738b)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000278;

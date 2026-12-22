@@ -75,16 +75,25 @@ let tickerCikMap = null;
 async function loadCikMap() {
   if (tickerCikMap) return tickerCikMap;
   const r = await fetch("https://www.sec.gov/files/company_tickers.json", { headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
-  const j = await r.json();
-  tickerCikMap = {};
-  for (const k in j) tickerCikMap[j[k].ticker] = String(j[k].cik_str).padStart(10, "0");
-  return tickerCikMap;
+  if (!r.ok) throw new Error("SEC " + r.status);
+  const j = await r.json(), map = {};
+  for (const k in j) map[j[k].ticker] = String(j[k].cik_str).padStart(10, "0");
+  return (tickerCikMap = map); // 다 만든 뒤에만 기억(중간에 실패한 빈 목록이 남지 않게)
 }
+// SEC가 응답하지 않으면 한 번 더 시도하고, 그래도 안 되면 null(= 공시가 없는 것과 구분)
 async function getFilings(ticker) {
+  for (let i = 0; i < 2; i++) {
+    try { return await filingsOnce(ticker); } catch { if (!i) await new Promise((ok) => setTimeout(ok, 400)); }
+  }
+  return null;
+}
+async function filingsOnce(ticker) {
+  const t = withTimeout();
   try {
     const map = await loadCikMap(); const cik = map[ticker];
     if (!cik) return [];
-    const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
+    const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { signal: t.signal, headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
+    if (!r.ok) throw new Error("SEC " + r.status);
     const j = await r.json(); const rec = j.filings?.recent; if (!rec) return [];
     const LABEL = { "10-K": "연간 보고서", "10-Q": "분기 보고서", "8-K": "수시 공시", "S-1": "상장 신고서", "424B4": "증권 신고서" };
     const out = [];
@@ -95,7 +104,7 @@ async function getFilings(ticker) {
       }
     }
     return out;
-  } catch { return []; }
+  } finally { t.done(); }
 }
 
 // ── 차트 이벤트: 실적 발표일(SEC 8-K 2.02 "실적 공시" 제출일) + 배당락일(Yahoo) ──

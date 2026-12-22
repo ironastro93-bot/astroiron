@@ -1,4 +1,4 @@
-// 포트폴리오 (탭을 열 때 app-en.js의 loadPortfolio()가 불러옴). 수정 후: node _tools/stamp-assets.js
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/portfolio.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 e52dc51fe2)
 // ═══ 뷰: 포트폴리오 ═══
 function pfChatHtml(){var h=window._pfChat||[];if(!h.length)return "";return '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">'+h.map(function(m){if(m.role==="user")return '<div style="align-self:flex-end;max-width:85%;background:var(--steel);color:#fff;padding:8px 12px;border-radius:14px 14px 4px 14px;font-size:13px;line-height:1.6">'+esc(m.text)+'</div>';return '<div style="align-self:flex-start;max-width:90%;background:var(--soft);padding:9px 13px;border-radius:14px 14px 14px 4px;font-size:13px;line-height:1.7;white-space:pre-wrap">'+esc(m.text)+'</div>'}).join("")+'</div>'}
 window.clearPfChat=function(){window._pfChat=[];var out=document.getElementById("pqOut");if(out)out.innerHTML="";render()};

@@ -111,6 +111,10 @@ function pushRecent(sym,name){const r=getList("recent").filter(x=>x.ticker!==sym
 // 영어판: API가 돌려주는 한국어 라벨을 영어로 바꿈
 const _KO_DATA={"나스닥100":"Nasdaq 100","다우존스":"Dow Jones","러셀2000":"Russell 2000","미국전체":"Total US Market","배당ETF":"Dividend ETF","기술":"Technology","금융":"Financials","에너지":"Energy","헬스케어":"Health Care","임의소비재":"Consumer Discretionary","산업재":"Industrials","필수소비재":"Consumer Staples","유틸리티":"Utilities","소재":"Materials","리츠":"Real Estate","통신":"Communication Services","연간 보고서":"Annual report","분기 보고서":"Quarterly report","수시 공시":"Current report","상장 신고서":"Registration statement","증권 신고서":"Securities registration","경제":"Economy","정치":"Politics","국내":"National","글로벌":"Global","미국 2년물":"US 2-Year","미국 10년물":"US 10-Year","미국 30년물":"US 30-Year","달러인덱스(광의)":"Dollar index (broad)","금 ($/oz)":"Gold ($/oz)","은 ($/oz)":"Silver ($/oz)","WTI 유가 ($/bbl)":"WTI crude ($/bbl)","천연가스 ($/MMBtu)":"Natural gas ($/MMBtu)","금융 데이터 요청이 많아요. 잠시 후 다시 시도해 주세요.":"Too many data requests. Please try again in a moment.","잘못된 티커":"Invalid ticker","티커를 확인해 주세요.":"Please check the ticker.","티커는 영문·숫자 1~6자로 입력해 주세요.":"Tickers are 1 to 6 letters or digits.","금융 데이터를 불러오지 못했어요.":"Could not load market data.","거시 데이터를 불러오지 못했어요.":"Could not load macro data."};
 function _enData(x){if(typeof x==="string")return Object.prototype.hasOwnProperty.call(_KO_DATA,x)?_KO_DATA[x]:x;if(Array.isArray(x))return x.map(_enData);if(x&&typeof x==="object"){for(const k in x)x[k]=_enData(x[k]);}return x}
+// 공시: 불러오지 못한 것(filingsFail)과 공시가 없는 것을 구분
+function loadFilings(sym){const d=state.data;if(!d)return;d.filings=null;d.filingsFail=false;
+  const done=()=>{if(state.data===d&&state.tab==="filings")render()};
+  return finApi("filings",{symbol:sym}).then(r=>{d.filings=r.filings||[];done()}).catch(()=>{d.filings=[];d.filingsFail=true;done()})}
 async function finApi(type,params={}){return _enData(await _finApiRaw(type,params))}
 async function _finApiRaw(type,params={}){
   const qs=new URLSearchParams({type,...params}).toString();
@@ -163,7 +167,7 @@ async function loadStock(sym){
     finApi("candle",{symbol:sym,resolution:state.period}).then(r=>{state.data.candles=r.candles;if(state.tab==="chart")render()}).catch(()=>{state.data.candles=[]});finApi("chart_events",{symbol:sym}).then(r=>{if(state.data&&state.data.symbol===sym){state.data.events=r;if(state.tab==="chart")render()}}).catch(()=>{});
     finApi("financials",{symbol:sym}).then(r=>{state.data.financials=r.metrics;if(state.tab==="financials")render()}).catch(()=>{});
     finApi("news",{symbol:sym}).then(r=>{state.data.news=r.news;if(state.tab==="news"){render();autoTransStock()}}).catch(()=>{state.data.news=[]});
-    finApi("filings",{symbol:sym}).then(r=>{state.data.filings=r.filings;if(state.tab==="filings")render()}).catch(()=>{state.data.filings=[]});
+    loadFilings(sym);
     finApi("recommend",{symbol:sym}).then(r=>{state.data.recommend=r.recommend;if(state.tab==="recommend")render()}).catch(()=>{state.data.recommend=[]});
     finApi("earnings",{symbol:sym}).then(r=>{state.data.earnings=r.earnings;if(state.tab==="earnings")render()}).catch(()=>{state.data.earnings=[]});
     finApi("peers",{symbol:sym}).then(r=>{state.data.peers=(r.peers||[]).filter(p=>p&&p!==sym).slice(0,6);if(state.tab==="overview")render()}).catch(()=>{state.data.peers=[]});
@@ -588,7 +592,8 @@ function renderStockResult(){
   }
   else if(state.tab==="filings"){
     if(d.filings===null)t=Array(3).fill('<div class="skel" style="height:48px;margin-bottom:10px"></div>').join("");
-    else if(!d.filings.length)t='<p style="font-size:14px;color:var(--sub)">Could not load recent SEC filings. (They may be unavailable for ETFs or foreign companies.)</p>';
+    else if(d.filingsFail)t='<p style="font-size:14px;color:var(--sub);margin-bottom:10px">The SEC filings server is not responding right now.</p><button class="btn-sm" onclick="loadFilings(state.data.symbol);render()">Try again</button>';
+    else if(!d.filings.length)t='<p style="font-size:14px;color:var(--sub)">No recent SEC filings found. (They may be unavailable for ETFs or foreign companies.)</p>';
     else t='<div style="font-size:12px;color:var(--sub);margin-bottom:10px;line-height:1.5">🇰🇷 <b>English filings, in Korean</b> — AI summarizes the key points from original 10-K · 10-Q · 8-K filings. (For US-stock investors only)</div>'+d.filings.map((f,i)=>`<div style="border-bottom:${i<d.filings.length-1?"1px solid var(--line)":"none"};padding:13px 0"><div style="display:flex;align-items:center;gap:12px"><span style="flex-shrink:0;font-size:11px;font-weight:700;color:var(--steel);font-family:Inter;background:color-mix(in srgb,var(--steel) 12%,transparent);padding:4px 9px;border-radius:7px">${esc(f.type)}</span><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:500">${esc(f.label||f.desc)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:2px">${esc(f.desc)}</div></div><span style="flex-shrink:0;font-size:11.5px;color:var(--faint);font-family:Inter">${esc(f.date)}</span></div><div style="display:flex;gap:10px;align-items:center;margin-top:9px"><button class="btn-sm" style="font-size:11.5px;padding:6px 12px" onclick="summarizeFiling(${i})">🇰🇷 Korean summary</button><a href="${esc(f.url)}" target="_blank" rel="noreferrer" style="font-size:11.5px;color:var(--faint);align-self:center">Original (English) →</a></div><div id="fsum_${i}"></div></div>`).join("")+'<p style="font-size:11.5px;color:var(--faint);margin-top:14px">Official SEC EDGAR filing. Korean summary is AI-generated from the original for reference only and may contain errors.</p>';
   }
   else if(state.tab==="dividend"){
@@ -1182,7 +1187,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-en.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=dbf62317e9";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=88c97b6b1f";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load the portfolio. Please refresh.</div>'})}
 // ═══ 뷰: 계산기 ═══
 window.calcExample=(k)=>{const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v};if(k==="r"){set("r_buy",180);set("r_sell",200);set("r_qty",10);calcReturn()}else if(k==="c"){set("c_p",1000);set("c_r",8);set("c_y",10);calcCompound()}else if(k==="d"){set("d_inv",10000);set("d_y",4);calcDiv()}};
@@ -1755,7 +1760,7 @@ async function loadEarningsCal(){
 // ═══ 모의투자: 본체는 /js/paper-en.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 function ppSession(){var now=new Date();var et=new Date(now.getTime()+now.getTimezoneOffset()*60000-4*3600000);var d=et.getDay(),m=et.getHours()*60+et.getMinutes();if(d===0||d===6)return{k:"closed",t:"Market closed (weekend)"};if(m>=240&&m<570)return{k:"pre",t:"Pre-market"};if(m>=570&&m<960)return{k:"reg",t:"Regular session"};if(m>=960&&m<1200)return{k:"post",t:"After-hours"};return{k:"closed",t:"Market closed"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=10c6cc928a";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=05615b6be0";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load paper trading. Please refresh.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){

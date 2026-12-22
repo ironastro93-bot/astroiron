@@ -108,6 +108,10 @@ function aiCacheSet(k,d){try{localStorage.setItem("aic_"+k,JSON.stringify({t:Dat
 function pushRecent(sym,name){const r=getList("recent").filter(x=>x.ticker!==sym);r.unshift({ticker:sym,name});setList("recent",r.slice(0,8))}
 
 // ═══ API ═══
+// 공시: 불러오지 못한 것(filingsFail)과 공시가 없는 것을 구분
+function loadFilings(sym){const d=state.data;if(!d)return;d.filings=null;d.filingsFail=false;
+  const done=()=>{if(state.data===d&&state.tab==="filings")render()};
+  return finApi("filings",{symbol:sym}).then(r=>{d.filings=r.filings||[];done()}).catch(()=>{d.filings=[];d.filingsFail=true;done()})}
 async function finApi(type,params={}){
   const qs=new URLSearchParams({type,...params}).toString();
   let res;
@@ -159,7 +163,7 @@ async function loadStock(sym){
     finApi("candle",{symbol:sym,resolution:state.period}).then(r=>{state.data.candles=r.candles;if(state.tab==="chart")render()}).catch(()=>{state.data.candles=[]});finApi("chart_events",{symbol:sym}).then(r=>{if(state.data&&state.data.symbol===sym){state.data.events=r;if(state.tab==="chart")render()}}).catch(()=>{});
     finApi("financials",{symbol:sym}).then(r=>{state.data.financials=r.metrics;if(state.tab==="financials")render()}).catch(()=>{});
     finApi("news",{symbol:sym}).then(r=>{state.data.news=r.news;if(state.tab==="news"){render();autoTransStock()}}).catch(()=>{state.data.news=[]});
-    finApi("filings",{symbol:sym}).then(r=>{state.data.filings=r.filings;if(state.tab==="filings")render()}).catch(()=>{state.data.filings=[]});
+    loadFilings(sym);
     finApi("recommend",{symbol:sym}).then(r=>{state.data.recommend=r.recommend;if(state.tab==="recommend")render()}).catch(()=>{state.data.recommend=[]});
     finApi("earnings",{symbol:sym}).then(r=>{state.data.earnings=r.earnings;if(state.tab==="earnings")render()}).catch(()=>{state.data.earnings=[]});
     finApi("peers",{symbol:sym}).then(r=>{state.data.peers=(r.peers||[]).filter(p=>p&&p!==sym).slice(0,6);if(state.tab==="overview")render()}).catch(()=>{state.data.peers=[]});
@@ -586,6 +590,7 @@ function renderStockResult(){
   }
   else if(state.tab==="filings"){
     if(d.filings===null)t=Array(3).fill('<div class="skel" style="height:48px;margin-bottom:10px"></div>').join("");
+    else if(d.filingsFail)t='<p style="font-size:14px;color:var(--sub);margin-bottom:10px">SEC 공시 서버가 잠시 응답하지 않아요.</p><button class="btn-sm" onclick="loadFilings(state.data.symbol);render()">다시 시도</button>';
     else if(!d.filings.length)t='<p style="font-size:14px;color:var(--sub)">최근 SEC 공시를 찾지 못했어요. (ETF·해외기업은 없을 수 있어요)</p>';
     else t='<div style="font-size:12px;color:var(--sub);margin-bottom:10px;line-height:1.5">🇰🇷 <b>영문 공시를 한글로</b> — 10-K·10-Q·8-K 원문을 AI가 핵심만 요약해 드려요. (서학개미 전용)</div>'+d.filings.map((f,i)=>`<div style="border-bottom:${i<d.filings.length-1?"1px solid var(--line)":"none"};padding:13px 0"><div style="display:flex;align-items:center;gap:12px"><span style="flex-shrink:0;font-size:11px;font-weight:700;color:var(--steel);font-family:Inter;background:color-mix(in srgb,var(--steel) 12%,transparent);padding:4px 9px;border-radius:7px">${esc(f.type)}</span><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:500">${esc(f.label||f.desc)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:2px">${esc(f.desc)}</div></div><span style="flex-shrink:0;font-size:11.5px;color:var(--faint);font-family:Inter">${esc(f.date)}</span></div><div style="display:flex;gap:10px;align-items:center;margin-top:9px"><button class="btn-sm" style="font-size:11.5px;padding:6px 12px" onclick="summarizeFiling(${i})">🇰🇷 한글 요약</button><a href="${esc(f.url)}" target="_blank" rel="noreferrer" style="font-size:11.5px;color:var(--faint);align-self:center">원문(영어) →</a></div><div id="fsum_${i}"></div></div>`).join("")+'<p style="font-size:11.5px;color:var(--faint);margin-top:14px">SEC EDGAR 공식 공시 원문. 한글 요약은 AI가 원문을 요약한 참고용이며 오역이 있을 수 있어요.</p>';
   }
@@ -1180,7 +1185,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-ko.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-ko.js?v=5d13a776e1";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-ko.js?v=bcb94ec833";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">불러오는 중…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">포트폴리오를 불러오지 못했어요. 새로고침해 주세요.</div>'})}
 // ═══ 뷰: 계산기 ═══
 window.calcExample=(k)=>{const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v};if(k==="r"){set("r_buy",180);set("r_sell",200);set("r_qty",10);calcReturn()}else if(k==="c"){set("c_p",1000);set("c_r",8);set("c_y",10);calcCompound()}else if(k==="d"){set("d_inv",10000);set("d_y",4);calcDiv()}};
@@ -1753,7 +1758,7 @@ async function loadEarningsCal(){
 // ═══ 모의투자: 본체는 /js/paper-ko.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 function ppSession(){var now=new Date();var et=new Date(now.getTime()+now.getTimezoneOffset()*60000-4*3600000);var d=et.getDay(),m=et.getHours()*60+et.getMinutes();if(d===0||d===6)return{k:"closed",t:"휴장(주말)"};if(m>=240&&m<570)return{k:"pre",t:"장전"};if(m>=570&&m<960)return{k:"reg",t:"정규장"};if(m>=960&&m<1200)return{k:"post",t:"장후"};return{k:"closed",t:"휴장"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=2bf662d91a";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=ec20ff5943";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">불러오는 중…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">모의투자를 불러오지 못했어요. 새로고침해 주세요.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){

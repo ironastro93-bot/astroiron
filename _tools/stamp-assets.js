@@ -5,9 +5,12 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { fileURLToPath } from "url";
+import { buildLang } from "./build-lang.mjs";
 const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAIRS = [["index.html", "js/app-ko.js"], ["en/index.html", "js/app-en.js"]];
 fs.mkdirSync(path.join(R, "js"), { recursive: true });
+// 한·영 공용 원본(_tools/app-src)에서 js/*-ko.js·*-en.js 생성 (가장 먼저)
+buildLang();
 // 0) 나중에 불러오는 조각(js/paper-ko.js 등)의 ?v=해시를 앱 본체 안에서 먼저 갱신 (그다음 본체 해시)
 for (const [app, part] of [["js/app-ko.js", "js/paper-ko.js"], ["js/app-en.js", "js/paper-en.js"], ["js/app-ko.js", "js/portfolio-ko.js"], ["js/app-en.js", "js/portfolio-en.js"]]) {
   const ap = path.join(R, app), pp = path.join(R, part); if (!fs.existsSync(pp)) continue;

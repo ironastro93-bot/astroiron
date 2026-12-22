@@ -61,7 +61,9 @@ export default async function handler(req, res) {
     switch (type) {
       case "filings":
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "잘못된 티커" });
-        return res.status(200).json({ filings: await getFilings(sym) });
+        const filings = await getFilings(sym);
+        if (!filings) { res.setHeader("Cache-Control", "no-store"); return res.status(503).json({ error: "SEC 공시 서버가 잠시 응답하지 않아요." }); }
+        return res.status(200).json({ filings });
       case "candle":
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
         return res.status(200).json({ candles: await getCandles(sym, resolution) });
