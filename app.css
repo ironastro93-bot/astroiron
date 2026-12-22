@@ -1031,3 +1031,6 @@ footer a{min-height:26px;min-width:26px}
 .sd-mini b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .sd-mini span{white-space:nowrap;font-variant-numeric:tabular-nums}
 @media print{.sd-mini{display:none}}
+/* 어두운 테마에서 하단 정보가 밝은 상자로 뒤집히지 않게 */
+[data-theme="dark"] footer{background:var(--card);color:var(--sub);border:1px solid var(--line);opacity:1}
+[data-theme="dark"] footer b{color:var(--ink)}[data-theme="dark"] footer a{color:var(--sub)!important}
