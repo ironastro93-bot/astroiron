@@ -113,4 +113,19 @@ async function yahooSearch(q) {
     .slice(0, 10).map((x) => ({ symbol: x.symbol, name: x.shortname || x.longname || x.symbol }));
 }
 
-export { KEY, UA, decodeEnt, fetchText, fh, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };
+// ── 배당: 배당 이력(Yahoo)과 최근 12개월 배당금·수익률. 사이트 전체가 이 계산 하나만 씀 ──
+// Finnhub의 dividendYieldIndicatedAnnual은 실제 배당금과 크게 어긋나는 종목이 많아(AT&T 6.85% ↔ 4.7%) 쓰지 않음
+const _etDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+async function divHist(sym) {
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1mo&events=div`);
+  const r = j?.chart?.result?.[0]; if (!r) return null;
+  const divs = Object.values(r.events?.dividends || {}).filter((x) => x && x.amount > 0 && x.date).map((x) => ({ d: _etDay(x.date * 1000), a: +x.amount })).sort((a, b) => (a.d < b.d ? -1 : 1));
+  return { price: r.meta?.regularMarketPrice ?? null, divs };
+}
+function divTtm(divs, price) {
+  const from = new Date(Date.parse(_etDay(Date.now()) + "T12:00:00Z") - 365 * 86400e3).toISOString().slice(0, 10);
+  const l = (divs || []).filter((x) => x.d > from), n = l.length; if (!n) return null;
+  const ttm = l.reduce((s, x) => s + x.a, 0);
+  return { ttm, n, freq: n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1, yld: price > 0 ? (ttm / price) * 100 : null };
+}
+export { divHist, divTtm, KEY, UA, decodeEnt, fetchText, fh, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };

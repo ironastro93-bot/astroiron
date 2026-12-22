@@ -1,7 +1,7 @@
 // ASTRO IRON — 금융 데이터 서버의 입구: 요청 종류(type)에 따라 기능별 파일(_fin_*.js)로 나눠 보냄
 // 서버 함수 수를 늘리지 않으려고 주소는 /api/finance 하나로 유지. '_'로 시작하는 파일은 주소가 되지 않음
 import { liveAffiliate, sponsorBox } from "./_monetize.js";
-import { KEY, fh, yahooJson, yahooQuote, yahooSearch, yahooSpark } from "./_fin_core.js";
+import { KEY, divHist, divTtm, fh, yahooJson, yahooQuote, yahooSearch, yahooSpark } from "./_fin_core.js";
 import { isClickbait, keywordNews, newsCategory, newsSentiment, worldHeat, worldNews } from "./_fin_news.js";
 import { OFFICIAL_HOST, officialDetail, officialNews, releaseCalendar } from "./_fin_official.js";
 import { applyShell, goTarget, notFoundHtml } from "./_fin_html.js";
@@ -362,10 +362,10 @@ export default async function handler(req, res) {
         return res.status(200).json({ news: (n || []).slice(0, 10).map((x) => ({ title: x.headline, source: x.source, url: x.url, datetime: x.datetime, image: x.image || "" })) });
       }
       case "financials": {
-        const f = await fh(`/stock/metric?symbol=${sym}&metric=all`); const m = f.metric || {};
+        const [f, dh] = await Promise.all([fh(`/stock/metric?symbol=${sym}&metric=all`), divHist(sym).catch(() => null)]); const m = f.metric || {}, y1 = dh && divTtm(dh.divs, dh.price);
         return res.status(200).json({ metrics: { per: m.peTTM, pbr: m.pbQuarterly, roe: m.roeTTM, eps: m.epsTTM,
           revenueGrowth: m.revenueGrowthTTMYoy, margin: m.netProfitMarginTTM, high52: m["52WeekHigh"], low52: m["52WeekLow"],
-          beta: m.beta, dividendYield: m.dividendYieldIndicatedAnnual, dividendPerShare: m.dividendPerShareAnnual, payoutRatio: m.payoutRatioTTM, dividendGrowth: m.dividendGrowthRate5Y } });
+          beta: m.beta, dividendYield: y1?.yld, dividendPerShare: y1?.ttm, payoutRatio: m.payoutRatioTTM, dividendGrowth: m.dividendGrowthRate5Y } });
       }
       case "recommend": {
         const r = await fh(`/stock/recommendation?symbol=${sym}`);

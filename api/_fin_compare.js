@@ -2,8 +2,7 @@
 import { usd2 } from "./_fin_official.js";
 import { escH, fmtWhen, padDesc, relShell } from "./_fin_html.js";
 import { stockNames } from "./_fin_market.js";
-import { divHist } from "./_fin_calendar.js";
-import { addDays, etDayOf } from "./_fin_recap.js";
+import { divHist, divTtm } from "./_fin_core.js";
 import { SECTOR_KO, capFmt, fundMap, fundOne, pctF } from "./_fin_screens.js";
 import { curMoney, stockData, stockTemplate } from "./_fin_stock.js";
 
@@ -44,7 +43,7 @@ async function comparePage(slug, en) {
     x.price = num(q.price); x.cp = num(q.changePercent);
     x.r3 = h.length >= 5 ? ((h[h.length - 1][1] - h[0][1]) / h[0][1]) * 100 : null;
     x.cap = num(m.marketCapitalization); x.pe = num(m.peTTM) > 0 ? m.peTTM : null; x.pb = num(m.pbQuarterly) > 0 ? m.pbQuarterly : null;
-    x.roe = num(m.roeTTM); x.eps = num(m.epsTTM); x.dy = num(m.dividendYieldIndicatedAnnual) > 0 ? m.dividendYieldIndicatedAnnual : null; x.beta = num(m.beta);
+    x.roe = num(m.roeTTM); x.eps = num(m.epsTTM); x.dy = null; x.beta = num(m.beta);
     x.off = num(m["52WeekHigh"]) && x.price ? ((x.price - m["52WeekHigh"]) / m["52WeekHigh"]) * 100 : null;
     const r = x.d.rec; const tot = r ? (r.strongBuy || 0) + (r.buy || 0) + (r.hold || 0) + (r.sell || 0) + (r.strongSell || 0) : 0;
     x.buyPct = tot ? (((r.strongBuy || 0) + (r.buy || 0)) / tot) * 100 : null; x.nAn = tot;
@@ -53,13 +52,10 @@ async function comparePage(slug, en) {
   }
   // 배당: Yahoo 배당 이력으로 최근 12개월 배당금·수익률·주기 (ETF는 Finnhub 지표에 배당이 없음)
   const dh = await Promise.all(X.map((x) => divHist(x.sym).catch(() => null)));
-  const yearAgo = addDays(etDayOf(Date.now()), -365);
   X.forEach((x, i) => {
-    const h = dh[i], last12 = h ? h.divs.filter((v) => v.d > yearAgo) : [];
-    if (!last12.length) return;
-    const n = last12.length, px = x.price || h.price;
-    x.ttmDiv = last12.reduce((s, v) => s + v.a, 0); x.freq = n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1;
-    if (px) x.dy = (x.ttmDiv / px) * 100; // 연 배당금과 같은 출처로 맞춤 (배당 일정 페이지와 동일 기준)
+    const h = dh[i], y1 = h && divTtm(h.divs, x.price || h.price);
+    if (!y1) return;
+    x.ttmDiv = y1.ttm; x.freq = y1.freq; x.dy = y1.yld; // 연 배당금과 같은 출처로 맞춤 (배당 일정 페이지와 동일 기준)
   });
   const fd = await Promise.all(X.map((x) => fundOne(x.sym).catch(() => null))); // ETF 총보수·운용자산·보유 종목
   X.forEach((x, i) => { x.f = fd[i] || {}; });

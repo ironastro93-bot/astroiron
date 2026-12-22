@@ -1,6 +1,6 @@
 // 시장 데이터: 캔들·공시·이벤트·지수·랭킹·종목 이름 (api/finance.js에서 분리)
 import { UA, withTimeout, yahooJson, yahooSpark } from "./_fin_core.js";
-import { divHist } from "./_fin_calendar.js";
+import { divHist } from "./_fin_core.js";
 import { addDays, etDayOf } from "./_fin_recap.js";
 
 // ── SpaceX 발사 통계 (Launch Library 2, 무키·best-effort) ──

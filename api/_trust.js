@@ -43,16 +43,18 @@ function derive(f) {
 }
 
 // 서버가 Finnhub에서 직접 모은 데이터. 시세가 없으면 null(호출 측이 공용 캐시를 쓰지 않음)
+import { divHist, divTtm } from "./_fin_core.js";
 export async function stockFacts(sym, withNews) {
   const key = process.env.FINNHUB_API_KEY;
   if (!key || !/^[A-Z0-9.]{1,6}$/.test(sym)) return null;
   const to = etDate(), from = etDate(Date.now() - 7 * 864e5);
-  const [q, m, p, rec, nw] = await Promise.all([
+  const [q, m, p, rec, nw, dh] = await Promise.all([
     fhGet(`/quote?symbol=${sym}`, key),
     fhGet(`/stock/metric?symbol=${sym}&metric=all`, key),
     fhGet(`/stock/profile2?symbol=${sym}`, key),
     fhGet(`/stock/recommendation?symbol=${sym}`, key),
     withNews ? fhGet(`/company-news?symbol=${sym}&from=${from}&to=${to}`, key) : Promise.resolve(null),
+    Promise.race([divHist(sym).catch(() => null), new Promise((ok) => setTimeout(ok, 4000, null))]), // 배당 때문에 분석이 늦어지지 않게
   ]);
   if (!q || !isNum(q.c) || q.c <= 0) return null;
   const mt = (m && m.metric) || {};
@@ -65,7 +67,7 @@ export async function stockFacts(sym, withNews) {
     high52: rnd(mt["52WeekHigh"]), low52: rnd(mt["52WeekLow"]),
     return13w: rnd(mt["13WeekPriceReturnDaily"], 1), return52w: rnd(mt["52WeekPriceReturnDaily"], 1),
     per: rnd(mt.peTTM, 1), roe: rnd(mt.roeTTM, 1), beta: rnd(mt.beta),
-    revenueGrowth: rnd(mt.revenueGrowthTTMYoy, 1), netMargin: rnd(mt.netProfitMarginTTM, 1), dividendYield: rnd(mt.dividendYieldIndicatedAnnual),
+    revenueGrowth: rnd(mt.revenueGrowthTTMYoy, 1), netMargin: rnd(mt.netProfitMarginTTM, 1), dividendYield: rnd(dh && divTtm(dh.divs, q.c)?.yld),
   };
   const a = Array.isArray(rec) && rec[0];
   if (a) f.analysts = { period: String(a.period || "").slice(0, 7), buy: (a.strongBuy || 0) + (a.buy || 0), hold: a.hold || 0, sell: (a.sell || 0) + (a.strongSell || 0) };

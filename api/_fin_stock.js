@@ -1,5 +1,5 @@
 // 종목 페이지·실적 페이지·환산 (api/finance.js에서 분리)
-import { KEY, fh, yahooJson, yahooQuote } from "./_fin_core.js";
+import { KEY, divTtm, fh, yahooJson, yahooQuote } from "./_fin_core.js";
 import { isClickbait } from "./_fin_news.js";
 import { toKo, usd2 } from "./_fin_official.js";
 import { SHARE_BAR, escH, fmtWhen, relShell } from "./_fin_html.js";
@@ -139,7 +139,8 @@ function stockDesc(tplDesc, name, sym, d, en) {
   if (!m0) return null; // 직접 쓴 설명은 그대로
   const n = (v) => (typeof v === "number" && isFinite(v) && v > 0 ? v : null), m = d.m || {}, hl = d.hl, ne = nextEarn(d), F = [], r$ = (v) => (v >= 100 ? "$" + Math.round(v).toLocaleString("en-US") : usd2(v));
   if (n(m.peTTM) && m.peTTM < 1000) F.push(en ? `P/E ${m.peTTM.toFixed(1)}` : `PER ${m.peTTM.toFixed(1)}배`);
-  if (n(m.dividendYieldIndicatedAnnual)) F.push(`${en ? "dividend yield" : "배당수익률"} ${m.dividendYieldIndicatedAnnual.toFixed(2)}%`);
+  const dy = divTtm(d.ev?.div, d.q?.price)?.yld;
+  if (n(dy)) F.push(`${en ? "dividend yield" : "배당수익률"} ${dy.toFixed(2)}%`);
   if (hl && hl.hi > hl.lo) F.push(`${en ? "52-week range" : "52주 범위"} ${r$(hl.lo)}–${r$(hl.hi)}`);
   if (ne && !ne.est) { const dt = new Date(ne.day + "T12:00:00Z"); F.push(en ? `next earnings ${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(dt)}` : `다음 실적 발표 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`); }
   if (!F.length) return null;
@@ -166,7 +167,7 @@ function stockBlock(sym, name, d, en, koNews) {
   const rows = [
     [L.price, q && usd(q.price)], [L.chg, q && pct(q.changePercent, true)], [L.range, q && q.low != null && q.high != null ? usd(q.low) + " – " + usd(q.high) : null], [L.prev, q && usd(q.prevClose)],
     [L.cap, cap(m.marketCapitalization)], [L.hi, usd(m["52WeekHigh"])], [L.lo, usd(m["52WeekLow"])], [L.per, x2(m.peTTM)], [L.pbr, x2(m.pbQuarterly)],
-    [L.roe, pct(m.roeTTM)], [L.eps, num(m.epsTTM) == null ? null : curMoney(m.epsTTM, d.cur)], [L.dy, num(m.dividendYieldIndicatedAnnual) && m.dividendYieldIndicatedAnnual > 0 ? pct(m.dividendYieldIndicatedAnnual) : null], [L.beta, num(m.beta) == null ? null : m.beta.toFixed(2)],
+    [L.roe, pct(m.roeTTM)], [L.eps, num(m.epsTTM) == null ? null : curMoney(m.epsTTM, d.cur)], [L.dy, pct(divTtm(d.ev?.div, q?.price)?.yld)], [L.beta, num(m.beta) == null ? null : m.beta.toFixed(2)],
   ].filter((r) => r[1]);
   const when = fmtWhen(d.at, en, true);
   // 한눈에 보기: 데이터로 만든 문장 (종목마다 내용이 달라짐)
@@ -235,8 +236,8 @@ function nextDiv(d) {
   const gaps = []; for (let i = 1; i < divs.length; i++) gaps.push((Date.parse(divs[i].d) - Date.parse(divs[i - 1].d)) / 86400e3);
   gaps.sort((a, b) => a - b); const g = gaps.length ? Math.round(gaps[Math.floor(gaps.length / 2)]) : 365;
   const lastD = divs[divs.length - 1]; let x = lastD.d; while (x < today) x = addDays(x, g);
-  const n = last12.length, freq = n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1;
-  return { day: toWeekday(x), amt: lastD.a, freq, ttm: last12.reduce((s, v) => s + v.a, 0) };
+  const y1 = divTtm(divs); // 365일 안에 없고 400일 안에만 있으면(연배당 날짜가 밀린 경우) 마지막 배당 기준
+  return { day: toWeekday(x), amt: lastD.a, freq: y1 ? y1.freq : 1, ttm: y1 ? y1.ttm : lastD.a };
 }
 // 실적 발표 전후 주가 반응: 발표일(8-K 제출일) 직전 거래일 종가 → 다음 거래일 종가
 async function earnReactions(sym, days) {

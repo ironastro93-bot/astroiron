@@ -1,5 +1,5 @@
 // 실적·배당 캘린더 페이지 (api/finance.js에서 분리)
-import { KEY, fh, yahooJson } from "./_fin_core.js";
+import { KEY, divHist, divTtm, fh, yahooJson } from "./_fin_core.js";
 import { usd2 } from "./_fin_official.js";
 import { escH, relShell } from "./_fin_html.js";
 import { chartEvents, stockNames } from "./_fin_market.js";
@@ -96,12 +96,6 @@ async function earningsPage(en) {
 }
 // ── 미국 배당 일정 (/dividends): 종목 페이지가 있는 종목의 배당 이력(Yahoo)으로 다음 배당락일 추정·배당수익률 정리 ──
 let _divCache = null, _divTs = 0;
-async function divHist(sym) {
-  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1mo&events=div`);
-  const r = j?.chart?.result?.[0]; if (!r) return null;
-  const divs = Object.values(r.events?.dividends || {}).filter((x) => x && x.amount > 0 && x.date).map((x) => ({ d: etDayOf(x.date * 1000), a: +x.amount })).sort((a, b) => (a.d < b.d ? -1 : 1));
-  return { price: r.meta?.regularMarketPrice ?? null, divs };
-}
 async function dividendData() {
   if (_divCache && Date.now() - _divTs < 6 * 3600e3) return _divCache;
   const names = await stockNames(), tks = Object.keys(names.ko), today = etDayOf(Date.now());
@@ -109,17 +103,15 @@ async function dividendData() {
   const out = [];
   tks.forEach((t, i) => {
     const h = res[i]; if (!h || !h.divs.length || !h.price) return;
-    const yearAgo = addDays(today, -365), last12 = h.divs.filter((x) => x.d > yearAgo);
-    if (!last12.length) return; // 최근 1년 배당 없음 → 제외
-    const n = last12.length, freq = n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1;
+    const y1 = divTtm(h.divs, h.price); if (!y1) return; // 최근 1년 배당 없음 → 제외
+    const { ttm, freq, yld } = y1;
     const gaps = []; for (let k = 1; k < h.divs.length; k++) gaps.push((Date.parse(h.divs[k].d) - Date.parse(h.divs[k - 1].d)) / 86400e3);
     const recent = gaps.slice(-6).sort((a, b) => a - b), med = recent.length ? recent[Math.floor(recent.length / 2)] : 365 / freq;
     const gap = Math.round(Math.min(400, Math.max(25, med)));
     const lastDiv = h.divs[h.divs.length - 1];
     let next = addDays(lastDiv.d, gap); while (next < today) next = addDays(next, gap);
     for (let k = 0; k < 4; k++) { const wd = new Date(next + "T12:00:00Z").getUTCDay(); if (wd === 0 || wd === 6 || /-(01-01|12-25|07-04)$/.test(next)) next = addDays(next, 1); else break; } // 주말·휴장일 → 다음 평일
-    const ttm = last12.reduce((s, x) => s + x.a, 0);
-    out.push({ sym: t, ko: names.ko[t], en: names.en[t] || t, price: h.price, freq, last: lastDiv, next, ttm, yld: (ttm / h.price) * 100, hist: h.divs.slice(-8) });
+    out.push({ sym: t, ko: names.ko[t], en: names.en[t] || t, price: h.price, freq, last: lastDiv, next, ttm, yld, hist: h.divs.slice(-8) });
   });
   if (out.length) { _divCache = out; _divTs = Date.now(); }
   return out;
@@ -176,4 +168,4 @@ async function dividendsPage(en) {
     body, disc: en ? "Not investment advice. Upcoming dates are estimates based on past schedules; dividends and yields come from third-party data and may change." : "투자 권유가 아닙니다. 다가오는 날짜는 과거 주기로 추정한 값이며, 배당금·수익률은 외부 데이터 기준으로 바뀔 수 있습니다." }) };
 }
 
-export { divHist, dividendsPage, earningsPage };
+export { dividendsPage, earningsPage };
