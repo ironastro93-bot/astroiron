@@ -5,12 +5,20 @@ const R = path.join(__dirname, "..");
 const SITE = "https://astroiron.com";
 const esc = (s) => String(s).replace(/&amp;/g, "&").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const meta = (s, re) => ((s.match(re) || [])[1] || "").trim();
-const gitDate = (rel, first) => {
-  try {
-    const out = cp.execSync(`git log ${first ? "--diff-filter=A " : "-1 "}--format=%aI -- "${rel}"`, { cwd: R }).toString().trim().split("\n");
-    return new Date(first ? out.pop() : out[0]);
-  } catch { return new Date(); }
-};
+// 파일마다 git을 부르면 몇 분 걸리므로 기록을 한 번에 읽어 파일별 처음 추가일·마지막 수정일을 모음
+const added = new Map(), last = new Map();
+{
+  const out = cp.execFileSync("git", ["log", "--no-renames", "--name-status", "--format=@%aI", "--", "blog", "stock-tpl/ko"], { cwd: R, encoding: "utf8", maxBuffer: 256 << 20 });
+  let d = "";
+  for (const line of out.split(/\r?\n/)) {
+    if (line.startsWith("@")) { d = line.slice(1); continue; }
+    const [st, p] = line.split("\t");
+    if (!p) continue;
+    if (!last.has(p)) last.set(p, d);
+    if (st === "A") added.set(p, d); // 최신순이라 마지막에 남는 값이 처음 추가일
+  }
+}
+const gitDate = (rel, first) => { const d = (first ? added : last).get(rel); return d ? new Date(d) : new Date(); };
 const items = [];
 for (const f of fs.readdirSync(path.join(R, "blog")).filter((x) => x.endsWith(".html"))) {
   const s = fs.readFileSync(path.join(R, "blog", f), "utf8");
