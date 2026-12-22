@@ -38,6 +38,6 @@
     document.body.appendChild(b);
   }
   window.cookieSettings = show;
-  function start() { var v = get(); if (v === "granted") loadGA(); else if (v !== "denied") show(); }
+  function start() { var v = get(); if (v === "granted") loadGA(); else if (v !== "denied") (window.requestIdleCallback || setTimeout)(show, window.requestIdleCallback ? { timeout: 1500 } : 300); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

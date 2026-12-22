@@ -1810,10 +1810,11 @@ document.getElementById("themeBtn").addEventListener("click",()=>{const cur=docu
 (function(){const saved=localStorage.getItem("theme");if(saved)document.documentElement.setAttribute("data-theme",saved);else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark")})();
 
 // 별밭
-function paintStars(){const dark=document.documentElement.getAttribute("data-theme")==="dark";const col=dark?"#8FA5D0":"#2B3A55";let s="";for(let i=0;i<80;i++){const x=Math.random()*100,y=Math.random()*100,r=(Math.random()*1.3+.4)*.12,o=(Math.random()*.5+.15)*(1-y/110)*(dark?1.5:1);s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" opacity="${Math.max(0,o)}"/>`}document.getElementById("stars").innerHTML=s}
+const SKY_ON=false; // app.css가 #stars·#particles를 숨기므로 그리지 않음
+function paintStars(){if(!SKY_ON)return;const dark=document.documentElement.getAttribute("data-theme")==="dark";const col=dark?"#8FA5D0":"#2B3A55";let s="";for(let i=0;i<80;i++){const x=Math.random()*100,y=Math.random()*100,r=(Math.random()*1.3+.4)*.12,o=(Math.random()*.5+.15)*(1-y/110)*(dark?1.5:1);s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" opacity="${Math.max(0,o)}"/>`}document.getElementById("stars").innerHTML=s}
 ⟦const PARTICLE_COUNT=40; // 밀도 조절: 이 값만 바꾸면 됨¦const PARTICLE_COUNT=40; // Adjust density: change this value only⟧
 function paintParticles(){
-  const box=document.getElementById("particles");if(!box)return;
+  const box=document.getElementById("particles");if(!box||!SKY_ON)return;
   const dark=document.documentElement.getAttribute("data-theme")==="dark";
   if(!dark){box.innerHTML="";return}
   const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
