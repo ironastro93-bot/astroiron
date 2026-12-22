@@ -132,7 +132,7 @@ async function journey() {
       if (!/KO/.test(await b.ev("document.querySelector('.sd-sym').textContent"))) return "다른 종목이 열림";
       if (!(await b.ev(`(()=>{const e=[...document.querySelectorAll(".sd-head [onclick]")].find(x=>/watch/i.test(x.getAttribute("onclick")));if(e)e.click();return !!e})()`))) return "관심 버튼이 없음";
       await sleep(300); if (!(await LS("watchlist")).some((x) => x.ticker === "KO")) return "관심종목에 저장 안 됨";
-      await b.go(pre + "/#watchlist", "/\\bKO(\\b|(?=The Coca))/.test((document.getElementById('app')||{}).innerText||'')"); if (!(await b.ev("/\\bKO(\\b|(?=The Coca))/.test(document.getElementById('app').innerText)"))) return ((await LS("watchlist")).some((x) => x.ticker === "KO") ? "저장은 남아 있으나 12초 안에 화면에 안 나옴: " : "저장된 관심종목이 사라짐: ") + (await b.ev("location.hash+' '+state.view+' '+document.getElementById('app').innerText.replace(/\\s+/g,' ').slice(0,160)"));
+      const row = `[...document.querySelectorAll("#app [onclick]")].some(e=>e.getAttribute("onclick")==="loadStock('KO')"&&e.offsetParent)`; if (!(await b.go(pre + "/#watchlist", row))) return ((await LS("watchlist")).some((x) => x.ticker === "KO") ? "저장은 남아 있으나 12초 안에 화면에 안 나옴: " : "저장된 관심종목이 사라짐: ") + (await b.ev("location.hash+' '+state.view+' '+document.getElementById('app').innerText.replace(/\\s+/g,' ').slice(0,160)"));
     });
     await step(`${L} 포트폴리오 새로고침 유지 · 백업 코드로 복원`, async () => {
       await b.ev(`localStorage.setItem("portfolio",JSON.stringify([{ticker:"AAPL",qty:10,price:180}]))`);
