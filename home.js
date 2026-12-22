@@ -33,12 +33,14 @@
   var RES = { "1D": "5m", "1W": "1h", "1M": "1d", "3M": "1d", "1Y": "1d", "5Y": "1w" };
   var memo = {}, inflight = {};
   function tod(s) { var m = String(s).match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : -1; }
+  var labFmt = null; // 점마다 새로 만들면 느려서 하나를 재사용
   function label(s) {
     s = String(s || "");
     var m = s.match(/^(\d{1,2}):(\d{2})$/);
     if (m) { // intraday labels are UTC
       var d = new Date(); d.setUTCHours(+m[1], +m[2], 0, 0);
-      return d.toLocaleTimeString(LOCALE, { timeZone: TZ, hour: "numeric", minute: "2-digit" }) + (EN ? " ET" : "");
+      labFmt = labFmt || new Intl.DateTimeFormat(LOCALE, { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+      return labFmt.format(d) + (EN ? " ET" : "");
     }
     return s.replace(/(\d+)시$/, "$1:00");
   }

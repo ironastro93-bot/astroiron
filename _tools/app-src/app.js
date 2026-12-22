@@ -300,7 +300,7 @@ function richChart(data,pos){
   // 실적 발표(E)·배당락(D): 일·주·월봉에서만. 일봉은 그날(휴일이면 다음 거래일), 주·월봉은 그 날짜가 속한 봉
   const evs=state.data&&state.data.events,mk={};
   if(evs&&["1d","1w","1mo"].includes(state.period)&&v[0].t){
-    const dayOf=t=>new Date(t*1000).toLocaleDateString("en-CA",{timeZone:"America/New_York"}),days=v.map(d=>dayOf(d.t));
+    const _df=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}),dayOf=t=>_df.format(new Date(t*1000)),days=v.map(d=>dayOf(d.t));
     const at=day=>{if(day<days[0])return -1;if(state.period==="1d"){const i=days.findIndex(x=>x>=day);return i}let i=-1;for(let k=0;k<n;k++)if(days[k]<=day)i=k;return i};
     (evs.earn||[]).forEach(day=>{const i=at(day);if(i>=0)(mk[i]=mk[i]||[]).push(["E","#7c3aed","⟦실적 발표¦Earnings release⟧"])});
     (evs.div||[]).forEach(x=>{const i=at(x.d);if(i>=0)(mk[i]=mk[i]||[]).push(["D","#0d9488","⟦배당락¦Ex-dividend⟧ $"+x.a.toFixed(x.a<0.1?4:2)])});
@@ -1206,7 +1206,10 @@ window.calcCompound=()=>{const p=parseFloat(document.getElementById("c_p").value
 window.calcDiv=()=>{const inv=parseFloat(document.getElementById("d_inv").value),y=parseFloat(document.getElementById("d_y").value);if(!inv||!y)return;const annual=inv*y/100;document.getElementById("d_out").innerHTML=outBox(`⟦연간 배당:¦Annual dividends:⟧ <b style="font-family:Inter">$${fmt(annual)}</b> ⟦· 월 평균:¦· Monthly average:⟧ <b style="font-family:Inter">$${fmt(annual/12)}</b> ⟦· 분기:¦· Quarterly:⟧ <b style="font-family:Inter">$${fmt(annual/4)}</b>`)};
 
 // 내비 실측 → sticky 헤더 위치 보정
-function setNavH(){try{const n=document.querySelector("nav");if(n)document.documentElement.style.setProperty("--navh",n.offsetHeight+"px")}catch{}}
+// 메뉴 높이는 실제로 바뀔 때만 다시 잰다(화면을 그릴 때마다 재면 휴대폰에서 0.2초 넘게 멈춤)
+let _navEl=null,_navRO=null,_navPx=0;
+function _navPut(n){const h=n.offsetHeight;if(h!==_navPx){_navPx=h;document.documentElement.style.setProperty("--navh",h+"px")}}
+function setNavH(){try{const n=document.querySelector("nav");if(!n)return;if(typeof ResizeObserver!=="function"){_navPut(n);return}if(n===_navEl)return;if(_navRO)_navRO.disconnect();_navEl=n;_navRO=new ResizeObserver(()=>_navPut(n));_navRO.observe(n)}catch{}}
 window.addEventListener("resize",setNavH);
 let _ptResizeT;window.addEventListener("resize",()=>{clearTimeout(_ptResizeT);_ptResizeT=setTimeout(paintParticles,300)});
 // 탭을 오래 떠났다 돌아와도 앱이 계속 살아있게: 즉시 갱신 + 폴링 재가동
