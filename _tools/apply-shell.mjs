@@ -1,7 +1,7 @@
-// 정적 HTML 페이지에 공통 상단바·하단바·GA4를 입힘 (api/finance.js의 applyShell 사용)
+// 정적 HTML 페이지에 공통 상단바·하단바·GA4를 입힘 (api/_fin_html.js의 applyShell 사용)
 // 다시 돌리면 예전에 넣은 틀을 지우고 최신으로 다시 넣음:  node _tools/apply-shell.mjs
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
-import { applyShell } from "../api/finance.js";
+import { applyShell } from "../api/_fin_html.js";
 const SKIP = new Set(["index.html", "en/index.html", "offline.html", "en/offline.html"]);
 const dirs = ["", "en/", "blog/", "en/blog/", "stocks/", "en/stocks/"];
 function strip(h) {

@@ -1,0 +1,204 @@
+// 시장 데이터: 캔들·공시·이벤트·지수·랭킹·종목 이름 (api/finance.js에서 분리)
+import { UA, withTimeout, yahooJson, yahooSpark } from "./_fin_core.js";
+import { divHist } from "./_fin_calendar.js";
+import { addDays, etDayOf } from "./_fin_recap.js";
+
+// ── SpaceX 발사 통계 (Launch Library 2, 무키·best-effort) ──
+let spacexCache = null, spacexAt = 0;
+async function spacexStats() {
+  if (spacexCache && Date.now() - spacexAt < 3600000) return spacexCache; // 1시간 캐시
+  try {
+    const [a, b] = await Promise.all([
+      yahooJson("https://ll.thespacedevs.com/2.2.0/launch/?lsp__name=SpaceX&limit=1&mode=list"),
+      yahooJson("https://ll.thespacedevs.com/2.2.0/launch/upcoming/?lsp__name=SpaceX&limit=1&mode=list"),
+    ]);
+    const out = { total: a?.count ?? null, upcoming: b?.count ?? null };
+    if (out.total != null) { spacexCache = out; spacexAt = Date.now(); }
+    return out;
+  } catch { return { total: null, upcoming: null }; }
+}
+
+// ── Yahoo 일봉 차트 (우선), Stooq 폴백 ─────────────────────────
+async function yahooCandles(sym, period) {
+  const map = {
+    "1m": ["1d", "1m"], "5m": ["5d", "5m"], "15m": ["1mo", "15m"], "1h": ["3mo", "60m"],
+    "1d": ["1y", "1d"], "1w": ["5y", "1wk"], "1mo": ["10y", "1mo"],
+    // legacy(스파크라인/구버전 호환)
+    "1D": ["1d", "5m"], "1M": ["1mo", "1d"], "3M": ["3mo", "1d"], "1Y": ["1y", "1d"], "5Y": ["5y", "1wk"],
+  };
+  const [range, interval] = map[period] || map["1d"];
+  const mins = interval.endsWith("m");
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}`);
+  const res = j?.chart?.result?.[0];
+  const ts = res?.timestamp || [];
+  const q = res?.indicators?.quote?.[0] || {};
+  const op = q.open || [], hi = q.high || [], lo = q.low || [], cl = q.close || [], vol = q.volume || [];
+  let rows = ts.map((t, i) => ({ t, o: op[i], h: hi[i], l: lo[i], c: cl[i], v: vol[i] })).filter((x) => x.c != null && !isNaN(x.c));
+  if (!rows.length) return [];
+  if (rows.length > 500) rows = rows.slice(rows.length - 500); // 지표 정확도 위해 다운샘플 대신 최근 500개
+  const intradayLabel = ["1m", "5m", "15m"].includes(interval);
+  return rows.map((x) => {
+    const dt = new Date(x.t * 1000);
+    const p2 = (n) => String(n).padStart(2, "0");
+    let d;
+    if (intradayLabel) d = p2(dt.getHours()) + ":" + p2(dt.getMinutes());
+    else if (interval === "60m") d = (dt.getMonth() + 1) + "/" + dt.getDate() + " " + p2(dt.getHours()) + "시";
+    else if (interval === "1mo") d = String(dt.getFullYear()).slice(2) + "/" + p2(dt.getMonth() + 1);
+    else d = (dt.getMonth() + 1) + "/" + dt.getDate();
+    return { d, t: x.t, o: x.o, h: x.h, l: x.l, c: x.c, v: x.v || 0 };
+  });
+}
+function ymd(dt) { return dt.toISOString().slice(0, 10).replace(/-/g, ""); }
+async function stooqCandles(sym, period) {
+  const spanDays = { "1M": 31, "3M": 93, "1Y": 370, "5Y": 1830 }[period] || 93;
+  const now = new Date();
+  const url = `https://stooq.com/q/d/l/?s=${encodeURIComponent(sym.toLowerCase())}.us&i=d&d1=${ymd(new Date(now - spanDays * 86400000))}&d2=${ymd(now)}`;
+  const t = withTimeout();
+  try {
+    const r = await fetch(url, { signal: t.signal, headers: UA });
+    if (!r.ok) return [];
+    const txt = await r.text();
+    if (!txt || txt.trim().startsWith("<") || /No data|N\/D/i.test(txt.slice(0, 40))) return [];
+    let rows = txt.trim().split("\n").slice(1).map((l) => { const p = l.split(","); return { d: p[0], c: parseFloat(p[4]) }; }).filter((x) => x.d && !isNaN(x.c));
+    if (!rows.length) return [];
+    const step = Math.max(1, Math.floor(rows.length / 56));
+    return rows.filter((_, i) => i % step === 0 || i === rows.length - 1).map((x) => ({ d: x.d.slice(5).replace("-", "/"), c: x.c }));
+  } catch { return []; } finally { t.done(); }
+}
+async function getCandles(sym, period) {
+  const y = await yahooCandles(sym, period);
+  return y.length ? y : await stooqCandles(sym, period);
+}
+
+// ── SEC EDGAR 공시 ─────────────────────────────
+let tickerCikMap = null;
+async function loadCikMap() {
+  if (tickerCikMap) return tickerCikMap;
+  const r = await fetch("https://www.sec.gov/files/company_tickers.json", { headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
+  const j = await r.json();
+  tickerCikMap = {};
+  for (const k in j) tickerCikMap[j[k].ticker] = String(j[k].cik_str).padStart(10, "0");
+  return tickerCikMap;
+}
+async function getFilings(ticker) {
+  try {
+    const map = await loadCikMap(); const cik = map[ticker];
+    if (!cik) return [];
+    const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
+    const j = await r.json(); const rec = j.filings?.recent; if (!rec) return [];
+    const LABEL = { "10-K": "연간 보고서", "10-Q": "분기 보고서", "8-K": "수시 공시", "S-1": "상장 신고서", "424B4": "증권 신고서" };
+    const out = [];
+    for (let i = 0; i < rec.form.length && out.length < 8; i++) {
+      if (LABEL[rec.form[i]]) {
+        out.push({ type: rec.form[i], label: LABEL[rec.form[i]], date: rec.filingDate[i], desc: rec.primaryDocDescription[i] || LABEL[rec.form[i]],
+          url: `https://www.sec.gov/Archives/edgar/data/${parseInt(cik)}/${rec.accessionNumber[i].replace(/-/g, "")}/${rec.primaryDocument[i]}` });
+      }
+    }
+    return out;
+  } catch { return []; }
+}
+
+// ── 차트 이벤트: 실적 발표일(SEC 8-K 2.02 "실적 공시" 제출일) + 배당락일(Yahoo) ──
+// 외국 기업(6-K 제출)·ETF는 실적 표시 없음. 인스턴스별 12시간 캐시.
+const _evCache = new Map();
+async function chartEvents(sym) {
+  const hit = _evCache.get(sym); if (hit && Date.now() - hit.t < 12 * 3600e3) return hit.d;
+  const earnP = (async () => {
+    const map = await loadCikMap(), cik = map[sym]; if (!cik) return [];
+    const t = withTimeout();
+    try {
+      const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { signal: t.signal, headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
+      if (!r.ok) return [];
+      const rec = (await r.json()).filings?.recent; if (!rec) return [];
+      const out = []; const since = addDays(etDayOf(Date.now()), -800);
+      for (let i = 0; i < rec.form.length; i++) if (rec.form[i] === "8-K" && /(^|,)2.02(,|$)/.test(rec.items?.[i] || "") && rec.filingDate[i] >= since && !out.includes(rec.filingDate[i])) out.push(rec.filingDate[i]);
+      return out.sort();
+    } finally { t.done(); }
+  })().catch(() => []);
+  const [earn, dh] = await Promise.all([earnP, divHist(sym).catch(() => null)]);
+  const d = { earn, div: (dh?.divs || []).map((x) => ({ d: x.d, a: x.a })) };
+  if (_evCache.size > 500) _evCache.clear();
+  _evCache.set(sym, { t: Date.now(), d });
+  return d;
+}
+
+// ── 히트맵 목록 ─────────────────────────────
+const IDX = [["SPY", "S&P 500"], ["QQQ", "나스닥100"], ["DIA", "다우존스"], ["IWM", "러셀2000"], ["VTI", "미국전체"], ["SCHD", "배당ETF"]];
+const MOVERS = [["AAPL", "Apple"], ["MSFT", "Microsoft"], ["NVDA", "NVIDIA"], ["AMZN", "Amazon"], ["GOOGL", "Alphabet"], ["META", "Meta"], ["TSLA", "Tesla"], ["AMD", "AMD"], ["AVGO", "Broadcom"], ["NFLX", "Netflix"], ["PLTR", "Palantir"], ["COIN", "Coinbase"], ["JPM", "JPMorgan"], ["XOM", "Exxon"], ["LLY", "Eli Lilly"], ["WMT", "Walmart"]];
+const SECTORS = [["XLK", "기술"], ["XLF", "금융"], ["XLE", "에너지"], ["XLV", "헬스케어"], ["XLY", "임의소비재"], ["XLI", "산업재"], ["XLP", "필수소비재"], ["XLU", "유틸리티"], ["XLB", "소재"], ["XLRE", "리츠"], ["XLC", "통신"]];
+const CRYPTO = [["BTC-USD", "Bitcoin", "BTC"], ["ETH-USD", "Ethereum", "ETH"], ["SOL-USD", "Solana", "SOL"]];
+
+const UNIVERSE = [
+  ["AAPL","Apple"],["MSFT","Microsoft"],["NVDA","NVIDIA"],["AMZN","Amazon"],["GOOGL","Alphabet"],["META","Meta"],["TSLA","Tesla"],["AVGO","Broadcom"],
+  ["AMD","AMD"],["NFLX","Netflix"],["ADBE","Adobe"],["CRM","Salesforce"],["ORCL","Oracle"],["INTC","Intel"],["QCOM","Qualcomm"],["MU","Micron"],
+  ["PLTR","Palantir"],["SMCI","Super Micro"],["ARM","Arm"],["TSM","TSMC"],["ASML","ASML"],["MRVL","Marvell"],["NOW","ServiceNow"],["SNOW","Snowflake"],
+  ["JPM","JPMorgan"],["BAC","Bank of America"],["V","Visa"],["MA","Mastercard"],["GS","Goldman Sachs"],["MS","Morgan Stanley"],["BRK-B","Berkshire"],["COIN","Coinbase"],
+  ["XOM","Exxon"],["CVX","Chevron"],["LLY","Eli Lilly"],["UNH","UnitedHealth"],["JNJ","Johnson & Johnson"],["PFE","Pfizer"],["MRK","Merck"],["ABBV","AbbVie"],
+  ["WMT","Walmart"],["COST","Costco"],["HD","Home Depot"],["MCD","McDonald's"],["NKE","Nike"],["SBUX","Starbucks"],["PG","P&G"],["KO","Coca-Cola"],
+  ["DIS","Disney"],["UBER","Uber"],["ABNB","Airbnb"],["SHOP","Shopify"],["PYPL","PayPal"],["SQ","Block"],["BA","Boeing"],["CAT","Caterpillar"],
+  ["GE","GE Aerospace"],["RTX","RTX"],["LMT","Lockheed"],["RKLB","Rocket Lab"],["MSTR","Strategy"],["RIVN","Rivian"],["F","Ford"],["GM","GM"],
+];
+const POPULAR = [
+  ["NVDA","NVIDIA"],["TSLA","Tesla"],["AAPL","Apple"],["AMD","AMD"],["PLTR","Palantir"],["AMZN","Amazon"],
+  ["MSFT","Microsoft"],["META","Meta"],["GOOGL","Alphabet"],["INTC","Intel"],["SMCI","Super Micro"],["COIN","Coinbase"],
+  ["MU","Micron"],["AVGO","Broadcom"],["SOFI","SoFi"],["F","Ford"],["BAC","Bank of America"],["NFLX","Netflix"],
+  ["UBER","Uber"],["RIVN","Rivian"],["SNAP","Snap"],["PFE","Pfizer"],["T","AT&T"],["DIS","Disney"],
+  ["XOM","Exxon"],["WMT","Walmart"],["BABA","Alibaba"],["LCID","Lucid"],
+];
+async function yahooMeta(sym) {
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d`);
+  const m = j?.chart?.result?.[0]?.meta;
+  if (!m || m.regularMarketPrice == null) return null;
+  const prev = m.chartPreviousClose ?? m.previousClose ?? null;
+  return { price: m.regularMarketPrice, changePercent: prev ? ((m.regularMarketPrice - prev) / prev) * 100 : null, volume: m.regularMarketVolume ?? null };
+}
+let popCache = null, popAt = 0;
+async function popularRanking() {
+  if (popCache && Date.now() - popAt < 30000) return popCache; // 30초 캐시(폴링 부하 방지)
+  const out = [];
+  for (let i = 0; i < POPULAR.length; i += 8) {
+    const chunk = POPULAR.slice(i, i + 8);
+    const res = await Promise.all(chunk.map(async ([s, name]) => {
+      const m = await yahooMeta(s);
+      return m ? { symbol: s, name, price: m.price, changePercent: m.changePercent, volume: m.volume } : { symbol: s, name, price: null, changePercent: null, volume: null };
+    }));
+    out.push(...res);
+  }
+  const rows = out.filter((x) => x.volume != null).sort((a, b) => b.volume - a.volume);
+  if (rows.length) { popCache = rows; popAt = Date.now(); }
+  return rows;
+}
+
+async function sparkChunked(symbols) {
+  const out = {};
+  for (let i = 0; i < symbols.length; i += 40) {
+    const part = await yahooSpark(symbols.slice(i, i + 40));
+    Object.assign(out, part);
+  }
+  return out;
+}
+
+async function heatList(list) { // [sym,name] → Yahoo spark 배치
+  const sparks = await yahooSpark(list.map((x) => x[0]));
+  return list.map(([s, name]) => ({ symbol: s, name, price: sparks[s]?.price ?? null, changePercent: sparks[s]?.changePercent ?? null, spark: sparks[s]?.spark || [] }));
+}
+
+// ── 이번 주·다음 주 미국 기업 실적 발표 일정 (/earnings) ──
+// Finnhub 실적 캘린더 → 우리 종목 페이지가 있는 종목 + 매출 큰 주요 기업만. 발표 후엔 실제 EPS·서프라이즈 표시.
+let _tkNames = null;
+async function stockNames() {
+  if (_tkNames) return _tkNames;
+  const { readdir, readFile } = await import("node:fs/promises");
+  const out = { ko: {}, en: {} };
+  for (const lang of ["ko", "en"]) {
+    let dir = new URL(`../stock-tpl/${lang}/`, import.meta.url), files = [];
+    try { files = await readdir(dir); } catch { try { dir = `${process.cwd()}/stock-tpl/${lang}/`; files = await readdir(dir); } catch { files = []; } }
+    await Promise.all(files.filter((f) => f.endsWith(".html")).map(async (f) => {
+      try { const s = await readFile(typeof dir === "string" ? dir + f : new URL(f, dir), "utf8"); const n = (s.match(/<h1>([^<]+?)\s*<span/) || [])[1]; if (n) out[lang][f.slice(0, -5).toUpperCase()] = n.trim().replace(/&amp;/g, "&"); } catch { /* skip */ }
+    }));
+  }
+  if (Object.keys(out.ko).length) _tkNames = out;
+  return out;
+}
+
+export { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };
