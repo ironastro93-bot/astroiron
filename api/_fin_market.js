@@ -136,7 +136,7 @@ async function earnBookRun(syms, ms) {
   const end = performance.now() + ms, run = [];
   for (const s of ask) {
     if (performance.now() >= end || Date.now() < _secOff) break;
-    run.push(secEarn(s).then((e) => { _book[s] = { t: Date.now(), e }; }).catch((x) => { if (x && (x.status === 429 || x.status === 403)) _secOff = Date.now() + 600e3; })); // 거절되면 10분 쉼
+    run.push(secEarn(s).then((e) => { _book[s] = { t: Date.now(), e }; }).catch((x) => { if (x && x.status === 404 && !_book[s]) _book[s] = { t: Date.now(), e: [] }; if (x && (x.status === 429 || x.status === 403)) _secOff = Date.now() + 600e3; })); // 거절되면 10분 쉼
     await new Promise((ok) => setTimeout(ok, BOOK_GAP));
   }
   await Promise.all(run);

@@ -19,7 +19,7 @@ async function upcomingEarnList(names) {
     const b = book[t]; if (!b) miss++; if (!b || !b.e.length) return null; // 실적 페이지가 없는 종목(ETF 등) 제외
     const ne = nextEarn({ ev: { earn: b.e }, next: conf[t] || null }); return ne ? { t, day: ne.day, est: ne.est } : null;
   }).filter(Boolean).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.t < b.t ? -1 : 1));
-  const full = list.length > 0 && miss <= tks.length * 0.05;
+  const full = list.length > 0 && !miss; // 하나라도 못 받았으면 다음 방문에서 이어 받게 짧게만 저장
   if (list.length) _upEarn = { t: full ? Date.now() : Date.now() - 6 * 3600e3 + 60e3, d: list }; // 덜 받은 자료는 1분만
   if (full) await shareSet("upearn:" + today, 6 * 3600, list); else list.partial = true;
   return list;
