@@ -158,7 +158,7 @@ async function yahooQuote(sym) {
   const prev = m.chartPreviousClose ?? m.previousClose ?? null;
   const price = m.regularMarketPrice;
   return { price, change: prev != null ? price - prev : null, changePercent: prev ? ((price - prev) / prev) * 100 : null,
-    high: m.regularMarketDayHigh ?? null, low: m.regularMarketDayLow ?? null, open: m.regularMarketOpen ?? null, prevClose: prev, name: m.shortName || m.longName || sym };
+    high: m.regularMarketDayHigh ?? null, low: m.regularMarketDayLow ?? null, open: m.regularMarketOpen ?? null, prevClose: prev, t: m.regularMarketTime ? m.regularMarketTime * 1000 : null, name: m.shortName || m.longName || sym };
 }
 
 async function yahooSearch(q) {

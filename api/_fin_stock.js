@@ -6,7 +6,8 @@ import { SHARE_BAR, escH, fmtWhen, relShell } from "./_fin_html.js";
 import { chartEvents, stockNames } from "./_fin_market.js";
 import { CMP_ALL, compareLinksHtml, etfInfoBlock, josa, sectorPeersHtml } from "./_fin_compare.js";
 import { addDays, etDayOf, isTradeDay } from "./_fin_recap.js";
-import { hl52One } from "./_fin_screens.js";
+import { fundFor, hl52One } from "./_fin_screens.js";
+import { quoteStale, valuation } from "./_metrics.js";
 
 // ── 종목 검색용 페이지 (/stocks/xxx.html, /en/stocks/xxx.html) ──
 // 정적 틀(stock-tpl/)에 실제 데이터(시세·재무·실적·투자의견·뉴스)를 채워 서버에서 완성해 내려준다.
@@ -104,10 +105,10 @@ async function stockData(sym) {
   const safe = (p) => p.catch(() => null);
   const today = new Date(), iso = (d) => d.toISOString().slice(0, 10);
   const fq = async () => { // Finnhub 시세(앱과 같은 출처) → 실패 시 Yahoo
-    if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc }; } catch { /* fallback */ } }
+    if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc, t: x.t ? x.t * 1000 : null }; } catch { /* fallback */ } }
     return yahooQuote(sym);
   };
-  const [yq, met, earn, rec, news, cal, hist, ev, hl, cur] = await Promise.all([
+  const [yq, met, earn, rec, news, cal, hist, ev, hl, cur, fund] = await Promise.all([
     safe(fq()),
     KEY ? safe(fh(`/stock/metric?symbol=${sym}&metric=all`)) : null,
     KEY ? safe(fh(`/stock/earnings?symbol=${sym}`)) : null,
@@ -118,15 +119,20 @@ async function stockData(sym) {
     safe(chartEvents(sym)),
     safe(hl52One(sym)),
     safe(listCurrency(sym)),
+    safe(fundFor(sym)),
   ]);
   let m = (met && met.metric) || {};
   if (cur && cur.cur !== "USD") { // 시가총액은 검산한 달러 값, 52주 범위는 Yahoo 달러 값, EPS는 통화 표시
     const fx = await fxToUsd(cur.cur).catch(() => null);
     m = { ...m, marketCapitalization: adrCapUsd(m.marketCapitalization, fx, cur.so, yq && yq.price), "52WeekHigh": hl ? hl.hi : null, "52WeekLow": hl ? hl.lo : null };
   }
+  // 시가총액·PER·EPS는 공용 정의(api/_metrics.js). 못 받았을 때만 Finnhub 값, 해외 기업의 Finnhub PER은 본국 주가 기준이라 쓰지 않음
+  const v = valuation(fund, yq && yq.price), local = !!(cur && cur.cur !== "USD");
+  if (v) m = { ...m, marketCapitalization: v.etf ? null : v.cap ? v.cap / 1e6 : m.marketCapitalization, peTTM: v.per, epsTTM: v.etf ? null : v.eps ?? m.epsTTM };
+  else if (local) m = { ...m, peTTM: null };
   const seen = new Set();
   const d = {
-    q: yq, m,
+    q: yq, m, etf: !!(v && v.etf), epsCur: v && v.eps != null ? "USD" : (cur && cur.cur) || "USD",
     earn: (Array.isArray(earn) ? earn : []).filter((x) => x && x.actual != null).slice(0, 4),
     earnErr: earn == null, // 실적 API 호출 자체가 실패(일시적) — 빈 배열([])은 원래 데이터 없음
     rec: Array.isArray(rec) && rec[0] ? rec[0] : null,
@@ -153,7 +159,7 @@ function stockDesc(tplDesc, name, sym, d, en) {
   const n = (v) => (typeof v === "number" && isFinite(v) && v > 0 ? v : null), m = d.m || {}, hl = d.hl, ne = nextEarn(d), F = [], r$ = (v) => (v >= 100 ? "$" + Math.round(v).toLocaleString("en-US") : usd2(v));
   if (n(m.peTTM) && m.peTTM < 1000) F.push(en ? `P/E ${m.peTTM.toFixed(1)}` : `PER ${m.peTTM.toFixed(1)}배`);
   const dy = divTtm(d.ev?.div, d.q?.price)?.yld;
-  if (n(dy)) F.push(`${en ? "dividend yield" : "배당수익률"} ${dy.toFixed(2)}%`);
+  if (n(dy)) F.push(`${d.etf ? (en ? "distribution yield" : "분배율") : en ? "dividend yield" : "배당수익률"} ${dy.toFixed(2)}%`);
   if (hl && hl.hi > hl.lo) F.push(`${en ? "52-week range" : "52주 범위"} ${r$(hl.lo)}–${r$(hl.hi)}`);
   if (ne && !ne.est) { const dt = new Date(ne.day + "T12:00:00Z"); F.push(en ? `next earnings ${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(dt)}` : `다음 실적 발표 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`); }
   if (!F.length) return null;
@@ -180,9 +186,9 @@ function stockBlock(sym, name, d, en, koNews) {
   const rows = [
     [L.price, q && usd(q.price)], [L.chg, q && pct(q.changePercent, true)], [L.range, q && q.low != null && q.high != null ? usd(q.low) + " – " + usd(q.high) : null], [L.prev, q && usd(q.prevClose)],
     [L.cap, cap(m.marketCapitalization)], [L.hi, usd(m["52WeekHigh"])], [L.lo, usd(m["52WeekLow"])], [L.per, x2(m.peTTM)], [L.pbr, x2(m.pbQuarterly)],
-    [L.roe, pct(m.roeTTM)], [L.eps, num(m.epsTTM) == null ? null : curMoney(m.epsTTM, d.cur)], [L.dy, pct(divTtm(d.ev?.div, q?.price)?.yld)], [L.beta, num(m.beta) == null ? null : m.beta.toFixed(2)],
+    [L.roe, pct(m.roeTTM)], [L.eps, num(m.epsTTM) == null ? null : curMoney(m.epsTTM, d.epsCur) + (d.cur !== "USD" && d.epsCur === "USD" ? (en ? " per US share" : " (미국 상장 1주)") : "")], [d.etf ? (en ? "Distribution yield (12M)" : "분배율(최근 12개월)") : L.dy, pct(divTtm(d.ev?.div, q?.price)?.yld)], [L.beta, num(m.beta) == null ? null : m.beta.toFixed(2)],
   ].filter((r) => r[1]);
-  const when = fmtWhen(d.at, en, true);
+  const when = fmtWhen(q?.t || d.at, en, true) + (q && q.t && quoteStale(q.t) ? (en ? " · latest quote unavailable" : " · 최신 시세를 받지 못했습니다") : ""); // 페이지를 만든 시각이 아니라 마지막 체결 시각
   // 한눈에 보기: 데이터로 만든 문장 (종목마다 내용이 달라짐)
   const S = [];
   if (q && num(q.price) != null) {
@@ -225,7 +231,7 @@ function stockBlock(sym, name, d, en, koNews) {
       return `<li><a href="${escH(n.url)}" target="_blank" rel="nofollow noopener">${escH(t)}</a> <span class="asof">${escH(n.source || "")} · ${escH(fmtWhen((n.dt || 0) * 1000, en, false))}</span></li>`;
     }).join("") + `</ul></div>`;
   }
-  if (d.cur && d.cur !== "USD") h += `<p class="asof" style="margin:4px 2px 0">${en ? `Market cap is converted to US dollars. EPS figures are in ${d.cur} per local share and may differ from one US-listed (ADR) share.` : `시가총액은 달러로 환산한 값입니다. EPS는 본국 통화(${d.cur})·본국 주식 1주 기준이라 미국 상장(ADR) 1주와 다를 수 있습니다.`}</p>`;
+  if (d.cur && d.cur !== "USD") h += `<p class="asof" style="margin:4px 2px 0">${en ? `Market cap is in US dollars. Quarterly EPS figures are in ${d.cur} per local share and may differ from one US-listed (ADR) share.` : `시가총액은 달러 기준입니다. 분기별 EPS는 본국 통화(${d.cur})·본국 주식 1주 기준이라 미국 상장(ADR) 1주와 다를 수 있습니다.`}</p>`;
   h += `<p class="asof" style="margin:4px 2px 0">${L.note}</p>`;
   return h;
 }
@@ -370,7 +376,7 @@ async function stockPage(t, en) {
   }
   const iN = html.indexOf('<div class="card note">'), i = iN > 0 ? iN : html.indexOf('<div class="card"><h2>'); // 시세·지표 → 직접 쓴 해설 순서
   const peersH = block ? await sectorPeersHtml(sym, en).catch(() => "") : "";
-  const etfB = block ? await etfInfoBlock(sym, en).catch(() => ({ html: "", faq: [] })) : { html: "", faq: [] };
+  const etfB = block ? await etfInfoBlock(sym, en, sd ? divTtm(sd.ev?.div, sd.q?.price)?.yld : null).catch(() => ({ html: "", faq: [] })) : { html: "", faq: [] };
   if (etfB.faq.length) up.faq = [...etfB.faq, ...(up.faq || [])];
   if (block && i > 0) html = html.slice(0, i) + block + etfB.html + up.html + compareLinksHtml(t, en) + peersH + "\n" + html.slice(i);
   if (up.faq.length) { // 데이터로 채운 FAQ를 기존 FAQ 앞에 (화면 + 구조화 데이터)

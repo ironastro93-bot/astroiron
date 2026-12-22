@@ -5,6 +5,8 @@ import { escH, relShell } from "./_fin_html.js";
 import { stockNames } from "./_fin_market.js";
 import { CMP_PAIRS } from "./_fin_compare.js";
 import { SNAP_TOK, SNAP_URL, etDayOf, pooled, snapCmd } from "./_fin_recap.js";
+import { divYields } from "./_fin_calendar.js";
+import { valuation } from "./_metrics.js";
 
 // ── 52주 신고가·신저가 (/52-week-highs): 종목 페이지가 있는 종목의 1년 일봉으로 계산 ──
 let _hlCache = null, _hlTs = 0;
@@ -103,11 +105,11 @@ async function ySummary(sym, modules) {
 }
 const rawN = (o) => (o && typeof o.raw === "number" && isFinite(o.raw) ? o.raw : null);
 async function fundFetch(sym) {
-  const r = await ySummary(sym, "summaryDetail,assetProfile,defaultKeyStatistics,fundProfile,topHoldings,quoteType");
+  const r = await ySummary(sym, "price,summaryDetail,assetProfile,defaultKeyStatistics,fundProfile,topHoldings,quoteType");
   if (!r) return null;
   const sd = r.summaryDetail || {}, ap = r.assetProfile || {}, ks = r.defaultKeyStatistics || {}, fp = r.fundProfile || {}, th = r.topHoldings || {}, fe = fp.feesExpensesInvestment || {};
   const etf = (r.quoteType && r.quoteType.quoteType) === "ETF";
-  return { etf, mc: rawN(sd.marketCap), pe: rawN(sd.trailingPE), dy: rawN(sd.dividendYield) ?? rawN(sd.yield), beta: rawN(sd.beta) ?? rawN(ks.beta3Year),
+  return { etf, mc: rawN(sd.marketCap), pe: rawN(sd.trailingPE), eps: rawN(ks.trailingEps), px: rawN((r.price || {}).regularMarketPrice), dy: rawN(sd.dividendYield) ?? rawN(sd.yield), beta: rawN(sd.beta) ?? rawN(ks.beta3Year),
     sec: ap.sector || null, ind: ap.industry || null, er: rawN(fe.annualReportExpenseRatio) ?? rawN(fe.netExpRatio), ta: rawN(sd.totalAssets),
     cat: fp.categoryName || null, fam: fp.family || null, y3: rawN(ks.threeYearAverageReturn), y5: rawN(ks.fiveYearAverageReturn),
     hold: etf ? (th.holdings || []).slice(0, 10).map((h) => [String(h.symbol || ""), String(h.holdingName || ""), rawN(h.holdingPercent)]) : [], t: Date.now() };
@@ -121,7 +123,7 @@ async function fundMap() {
   _fund = m || _fund || {}; _fundT = Date.now(); return _fund;
 }
 async function fundSave() { if (_fund && SNAP_URL && SNAP_TOK) { try { await snapCmd(["SET", "fund:v1", JSON.stringify(_fund)], 4000); } catch { /* 무시 */ } } }
-const fundStale = (x) => !x || Date.now() - x.t > (x.etf ? 3 : 1) * 86400e3;
+const fundStale = (x) => !x || x.px === undefined || Date.now() - x.t > (x.etf ? 3 : 1) * 86400e3;
 const FUND_WAIT = 2500, FUND_WAIT_NEW = 9000;
 async function fundAll(syms, maxFetch) {
   const m = await fundMap();
@@ -139,6 +141,17 @@ async function fundAll(syms, maxFetch) {
   return m;
 }
 async function fundOne(sym) { const m = await fundAll([sym], 1); return m[sym] || null; }
+// 종목 페이지가 있는 종목은 공용 저장소에서, 그 밖의 종목은 받아서 이 서버에서만 6시간 기억. 늦으면 기다리지 않음
+const _fundEtc = new Map();
+async function fundFor(sym, ms = 3000) {
+  const get = async () => {
+    if ((await stockNames()).ko[sym]) return fundOne(sym);
+    const h = _fundEtc.get(sym); if (h && Date.now() - h.t < 6 * 3600e3) return h;
+    const f = await fundFetch(sym); if (f) { if (_fundEtc.size > 300) _fundEtc.clear(); _fundEtc.set(sym, f); } return f;
+  };
+  let tm; const late = new Promise((ok) => { tm = setTimeout(ok, ms, null); });
+  return Promise.race([get().catch(() => null), late]).finally(() => clearTimeout(tm));
+}
 const SECTOR_KO = { "Technology": "기술", "Communication Services": "커뮤니케이션", "Consumer Cyclical": "경기소비재", "Consumer Defensive": "필수소비재", "Healthcare": "헬스케어", "Financial Services": "금융", "Industrials": "산업재", "Energy": "에너지", "Utilities": "유틸리티", "Real Estate": "부동산", "Basic Materials": "소재" };
 function capFmt(v, en) { // v = 달러
   if (v == null || !(v > 0)) return "–";
@@ -174,12 +187,12 @@ function tblHtml(cols, rows, en, sortKey) { // 서버에서 미리 그린 표 (�
 // ── 종목 찾기 (/screener) ──
 async function screenerPage(en) {
   const names = await stockNames();
-  const [d, fm] = await Promise.all([hl52Data(), fundAll(Object.keys(names.ko), 60)]);
+  const [d, fm, dy] = await Promise.all([hl52Data(), fundAll(Object.keys(names.ko), 60), divYields()]);
   const L = en ? "/en" : "";
-  const rows = d.rows.map((x) => { const f = fm[x.sym] || {}, etf = f.etf || /ETF|Trust|Fund/.test(names.en[x.sym] || "") || x.lev;
+  const rows = d.rows.map((x) => { const f = fm[x.sym] || {}, v = valuation(fm[x.sym], x.price) || {}, etf = f.etf || /ETF|Trust|Fund/.test(names.en[x.sym] || "") || x.lev;
     const sec = etf ? (en ? "ETF" : "ETF") : f.sec ? (en ? f.sec : SECTOR_KO[f.sec] || f.sec) : "–";
     return { s: x.sym, n: en ? x.en : x.ko, u: L + "/stocks/" + x.sym.toLowerCase() + ".html", t: etf ? "etf" : "stock", sec, p: x.price, cp: x.cp != null ? +x.cp.toFixed(2) : null,
-      mc: etf ? (f.ta || null) : f.mc || null, pe: f.pe > 0 ? +f.pe.toFixed(1) : null, dy: f.dy != null ? +(f.dy * 100).toFixed(2) : null, r1: x.r1y != null ? +x.r1y.toFixed(1) : null, off: x.offHi != null ? +x.offHi.toFixed(1) : null }; });
+      mc: etf ? (f.ta || null) : v.cap || null, pe: v.per ? +v.per.toFixed(1) : null, dy: dy[x.sym] ? +dy[x.sym].toFixed(2) : null, r1: x.r1y != null ? +x.r1y.toFixed(1) : null, off: x.offHi != null ? +x.offHi.toFixed(1) : null }; });
   const secs = [...new Set(rows.filter((r) => r.t === "stock" && r.sec !== "–").map((r) => r.sec))].sort();
   const cols = [{ k: "n", h: en ? "Stock" : "종목" }, { k: "sec", h: en ? "Sector" : "섹터", asc: 1 }, { k: "p", h: en ? "Price" : "현재가", f: "usd" }, { k: "cp", h: en ? "Day" : "전일 대비", f: "chg", d: 2 },
     { k: "mc", h: en ? "Market cap*" : "시가총액*", f: "cap" }, { k: "pe", h: "PER", f: "x", asc: 1 }, { k: "dy", h: en ? "Div. yield" : "배당수익률", f: "pct" }, { k: "r1", h: en ? "1Y return" : "1년 수익률", f: "chg" }, { k: "off", h: en ? "vs 52w high" : "52주 고점 대비", f: "chg" }];
@@ -195,7 +208,7 @@ async function screenerPage(en) {
   const preH = '<div class="pre">' + pre.map(([t, p, s, asc]) => "<button type=\"button\" data-p='" + JSON.stringify(p) + "' data-sort=\"" + s + '"' + (asc ? ' data-asc="1"' : "") + ">" + escH(t) + "</button>").join("") + "</div>";
   const nFund = rows.filter((r) => r.mc != null).length;
   let body = TBL_CSS + preH + flt + '<p class="cnt"></p>' + tblHtml(cols, rows, en, "mc");
-  body += '<p class="note">' + (en ? "*For ETFs the market-cap column shows assets under management. Prices may be delayed; P/E is trailing 12 months. Fundamentals refresh daily (" + nFund + " of " + rows.length + " loaded)." : "*ETF는 시가총액 칸에 운용자산(AUM)을 표시합니다. 시세는 지연될 수 있고, PER은 최근 12개월 실적 기준입니다. 재무 데이터는 하루 한 번 갱신됩니다(" + rows.length + "개 중 " + nFund + "개 불러옴).") + "</p>";
+  body += '<p class="note">' + (en ? "*For ETFs the market-cap column shows assets under management. Prices may be delayed; P/E is price divided by trailing 12-month EPS, and yield is dividends actually paid over the last 365 days divided by price. Fundamentals refresh daily (" + nFund + " of " + rows.length + " loaded)." : "*ETF는 시가총액 칸에 운용자산(AUM)을 표시합니다. 시세는 지연될 수 있고, PER은 주가를 최근 12개월 EPS로, 배당수익률은 최근 365일 실제 배당금을 주가로 나눈 값입니다. 재무 데이터는 하루 한 번 갱신됩니다(" + rows.length + "개 중 " + nFund + "개 불러옴).") + "</p>";
   const faq = en ? [["How do I use the screener?", "Pick a preset or combine the filters — type, sector, market cap, P/E, dividend yield and distance from the 52-week high — then click a column header to sort."], ["Where does the data come from?", "Prices and 52-week ranges come from daily price data; market cap, P/E, dividend yield and sector come from Yahoo Finance and refresh daily. See our data sources page for details."], ["Is this a list of recommended stocks?", "No. The screener only filters public data. It is not investment advice."]]
     : [["종목 찾기는 어떻게 쓰나요?", "추천 조건 버튼을 누르거나 유형·섹터·시가총액·PER·배당수익률·52주 고점 대비 조건을 조합한 뒤, 표의 머리글을 눌러 정렬하면 됩니다."], ["데이터는 어디서 오나요?", "현재가와 52주 범위는 일봉 시세로 계산하고, 시가총액·PER·배당수익률·섹터는 Yahoo Finance 데이터를 하루 한 번 갱신합니다. 자세한 내용은 데이터 출처 페이지에 있습니다."], ["추천 종목 목록인가요?", "아닙니다. 공개 데이터를 조건으로 거르는 도구일 뿐이며 투자 권유가 아닙니다."]];
   body += "<h2>" + (en ? "FAQ" : "자주 묻는 질문") + "</h2>" + faq.map(([q, a]) => "<details><summary>" + escH(q) + "</summary><p>" + escH(a) + "</p></details>").join("");
@@ -216,10 +229,10 @@ async function etfPage(en) {
   const [d, names] = await Promise.all([hl52Data(), stockNames()]);
   const L = en ? "/en" : "";
   const cand = d.rows.filter((x) => x.lev || /ETF|Trust|Fund/.test(names.en[x.sym] || "") || /ETF/.test(names.ko[x.sym] || ""));
-  const fm = await fundAll(cand.map((x) => x.sym), 60);
+  const [fm, dy] = await Promise.all([fundAll(cand.map((x) => x.sym), 60), divYields()]);
   const rows = cand.filter((x) => !fm[x.sym] || fm[x.sym].etf).map((x) => { const f = fm[x.sym] || {};
     return { s: en ? x.en : x.ko, n: x.sym, u: L + "/stocks/" + x.sym.toLowerCase() + ".html", cat: f.cat || "–", fam: f.fam || "–", er: f.er != null ? +(f.er * 100).toFixed(2) : null, ta: f.ta || null,
-      dy: f.dy != null ? +(f.dy * 100).toFixed(2) : null, r1: x.r1y != null ? +x.r1y.toFixed(1) : null, y3: f.y3 != null ? +(f.y3 * 100).toFixed(1) : null, off: x.offHi != null ? +x.offHi.toFixed(1) : null, p: x.price }; });
+      dy: dy[x.sym] ? +dy[x.sym].toFixed(2) : null, r1: x.r1y != null ? +x.r1y.toFixed(1) : null, y3: f.y3 != null ? +(f.y3 * 100).toFixed(1) : null, off: x.offHi != null ? +x.offHi.toFixed(1) : null, p: x.price }; });
   const cols = [{ k: "n", h: "ETF" }, { k: "cat", h: en ? "Category" : "유형", asc: 1 }, { k: "er", h: en ? "Expense ratio" : "총보수", f: "pct", asc: 1 }, { k: "ta", h: en ? "Assets" : "운용자산", f: "cap" },
     { k: "dy", h: en ? "Yield" : "분배율", f: "pct" }, { k: "r1", h: en ? "1Y return" : "1년 수익률", f: "chg" }, { k: "y3", h: en ? "3Y avg/yr" : "3년 연평균", f: "chg" }, { k: "off", h: en ? "vs 52w high" : "52주 고점 대비", f: "chg" }];
   const cats = [...new Set(rows.map((r) => r.cat).filter((c) => c !== "–"))].sort();
@@ -229,7 +242,7 @@ async function etfPage(en) {
   const pre = [[en ? "Lowest fees" : "보수 낮은 순", {}, "er", 1], [en ? "Largest" : "규모 큰 순", {}, "ta"], [en ? "Income ETFs" : "고배당 ETF", { dy: ">=:3" }, "dy"], [en ? "Best 1-year" : "1년 수익률 순", {}, "r1"]];
   const preH = '<div class="pre">' + pre.map(([t, p, s, asc]) => "<button type=\"button\" data-p='" + JSON.stringify(p) + "' data-sort=\"" + s + '"' + (asc ? ' data-asc="1"' : "") + ">" + escH(t) + "</button>").join("") + "</div>";
   let body = TBL_CSS + preH + flt + '<p class="cnt"></p>' + tblHtml(cols, rows, en, "ta");
-  body += '<p class="note">' + (en ? "Expense ratio, assets, yield and 3-year average return come from Yahoo Finance fund data (refreshed every few days); 1-year return and distance from high are computed from daily prices. Leveraged and inverse ETFs reset daily and can lose value quickly over long periods." : "총보수·운용자산·분배율·3년 연평균 수익률은 Yahoo Finance 펀드 데이터(며칠마다 갱신), 1년 수익률·고점 대비는 일봉 시세로 계산합니다. 레버리지·인버스 ETF는 매일 배율이 초기화돼 오래 들고 있으면 기초지수와 수익률이 크게 달라질 수 있습니다.") + "</p>";
+  body += '<p class="note">' + (en ? "Expense ratio, assets and 3-year average return come from Yahoo Finance fund data (refreshed every few days). Yield is distributions paid over the last 365 days divided by price. 1-year return and distance from high are computed from daily prices. Leveraged and inverse ETFs reset daily and can lose value quickly over long periods." : "총보수·운용자산·3년 연평균 수익률은 Yahoo Finance 펀드 데이터(며칠마다 갱신), 분배율은 최근 365일 실제 분배금을 주가로 나눈 값, 1년 수익률·고점 대비는 일봉 시세로 계산합니다. 레버리지·인버스 ETF는 매일 배율이 초기화돼 오래 들고 있으면 기초지수와 수익률이 크게 달라질 수 있습니다.") + "</p>";
   const etfPairs = (CMP_PAIRS.find((g) => g[1] === "ETFs") || [, , []])[2];
   body += "<h2>" + (en ? "Popular ETF comparisons" : "많이 찾는 ETF 비교") + '</h2><div class="pre">' + etfPairs.map((s) => '<a class="chip" href="' + L + "/compare/" + s + '">' + s.toUpperCase().replace("-VS-", " vs ") + "</a>").join("") + "</div>";
   const faq = en ? [["What is an expense ratio?", "The annual fee a fund deducts from its assets, as a percentage. A 0.03% expense ratio costs $3 a year on $10,000 invested."], ["What is the difference between yield and dividend yield?", "For ETFs we show the fund's distribution yield over the past 12 months, which can include dividends from holdings and, for covered-call funds, option income."], ["Are leveraged ETFs suitable for long-term holding?", "They target a multiple of the index's daily move, so over longer periods returns can differ widely from that multiple. Check the fund's prospectus."]]
@@ -249,4 +262,4 @@ async function etfPage(en) {
   return { ttl: rows.every((r) => r.er != null) ? 3600 : 300, html };
 }
 
-export { SECTOR_KO, capFmt, etfPage, fundMap, fundOne, hl52One, hl52Page, pctF, screenerPage };
+export { SECTOR_KO, capFmt, etfPage, fundFor, fundMap, fundOne, hl52One, hl52Page, pctF, screenerPage };

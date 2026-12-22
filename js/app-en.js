@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 b3e35342b5)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 a7cc25428a)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -580,8 +580,8 @@ function renderStockResult(){
   }
   else if(state.tab==="financials"){
     if(d.financials===null)t='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+Array(8).fill('<div class="skel" style="height:64px"></div>').join("")+'</div>';
-    else{const m=d.financials;const F=[["PER",fmt(m.per,1)],["PBR",fmt(m.pbr,2)],["ROE",m.roe!=null?fmt(m.roe,1)+"%":"—"],["EPS",epsTxt(m.eps,m.epsCurrency)],["Beta",fmt(m.beta,2)],["Dividend yield",m.dividendYield!=null?fmt(m.dividendYield,2)+"%":"—"],["52-week high",m.high52?"$"+fmt(m.high52):"—"],["52-week low",m.low52?"$"+fmt(m.low52):"—"]];
-      t=`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${F.map(f=>`<div class="met"><div class="k">${f[0]}</div><div class="v">${f[1]}</div></div>`).join("")}</div>${fiftyTwoWeekBar(q.price,m.high52,m.low52)}<p style="font-size:11.5px;color:var(--faint);margin-top:12px">Basic Finnhub metrics. Some values may be unavailable for certain stocks.${m.epsCurrency&&m.epsCurrency!=="USD"?` EPS is in ${esc(m.epsCurrency)} per local share and may differ from one US-listed share.`:""}</p>`;}
+    else{const m=d.financials;const F=[["PER",fmt(m.per,1)],["PBR",fmt(m.pbr,2)],["ROE",m.roe!=null?fmt(m.roe,1)+"%":"—"],["EPS",epsTxt(m.eps,m.epsCurrency)],["Beta",fmt(m.beta,2)],[m.etf?"Distribution yield (12M)":"Dividend yield",m.dividendYield!=null?fmt(m.dividendYield,2)+"%":"—"],["52-week high",m.high52?"$"+fmt(m.high52):"—"],["52-week low",m.low52?"$"+fmt(m.low52):"—"]];
+      t=`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${F.map(f=>`<div class="met"><div class="k">${f[0]}</div><div class="v">${f[1]}</div></div>`).join("")}</div>${fiftyTwoWeekBar(q.price,m.high52,m.low52)}<p style="font-size:11.5px;color:var(--faint);margin-top:12px">Basic Finnhub metrics. Some values may be unavailable for certain stocks.${m.epsCurrency&&m.epsCurrency!=="USD"?` EPS is in ${esc(m.epsCurrency)} per local share and may differ from one US-listed share.`:""}${m.epsUsShare?" EPS is in US dollars per US-listed share.":""}</p>`;}
   }
   else if(state.tab==="news"){
     if(d.news===null)t=Array(4).fill('<div class="skel" style="height:56px;margin-bottom:10px"></div>').join("");

@@ -33,6 +33,7 @@
 | [audit-2026-12-17.md](audit-2026-12-17.md) | 전체 진단(P0~P3) |
 | [upgrade-diagnosis-2026-12.md](upgrade-diagnosis-2026-12.md) | 메인 화면·지도·AI·보안 단계 계획 |
 | [monetization-2026-12.md](monetization-2026-12.md) | 수익화 조사 |
+| [enhancement-spec-2026-12.md](enhancement-spec-2026-12.md) | 앱 개선 사양서 대비 현황, 지표 정의 |
 | [owner-todo.md](owner-todo.md) | 운영자가 직접 할 일, 단계별 안내 |
 
 ---
@@ -158,6 +159,14 @@
 | CQ-9 | 배포 직후 실적·배당·주간·일간 정리 첫 방문이 1.5~3.6초 걸리던 문제 | ✅ | 최신 페이지 자료도 공용 저장소에서 나눠 씀. 일부 종목을 못 받은 자료는 공유하지 않고 짧게만(1~10분) 저장 · 75e478c 배포, 운영 87/87. 배당 1.8~2.0초→0.3초, 주간 1.4~2.1초→0.3초 |
 | CQ-10 | 품질 점검 도구(데이터·AI·사용자 흐름·화면·중복 호출) | ✅ 코드 | `node _tools/qa.mjs data·ai·journey·layout·calls·ai-live`(한 번에 약 1분, `--edge` 가능). 발견·수정 2건: ① 휴대폰 영어 뉴스의 'Original (English)' 버튼이 화면 밖으로 잘림 ② 모든 AI 모델이 실패하면 외부 AI의 오류 원문이 이용자에게 보임. 흐린 글자·잘린 글자 검사는 일부러 넣은 문제를 잡는 것까지 확인 |
 | OPS-5 | 데이터 누락 자동 감시 | ✅ 코드 | `_tools/health.mjs` 18개 항목(종목 수·지도 나라 수·날짜 지연·데이터 API 오류)을 GitHub Actions(`data-health.yml`)가 하루 4번 확인. 1분 간격 3번 재확인 후에도 이상이면 실패 → GitHub 메일. main에 올라간 뒤부터 작동 |
+
+### 금융 데이터 정합성
+| ID | 항목 | 상태 | 근거·비고 |
+|---|---|---|---|
+| DATA-1 | 시가총액·PER·EPS·배당수익률 정의를 한 곳(`api/_metrics.js`)으로 통일: 종목 페이지·앱·비교·종목 찾기·ETF 표·AI 자료 | 🔧 | 12/22. 고치기 전 운영 교차 검사 22건 불일치 → 로컬 117/117. 상세: [enhancement-spec-2026-12.md](enhancement-spec-2026-12.md) |
+| DATA-2 | 데이터 정합성 테스트 `node _tools/data-check.mjs` | 🔧 | 계산식 13개 + 12종목 화면 간 비교 |
+| DATA-3 | 시세 기준 시각을 페이지 생성 시각이 아닌 마지막 체결 시각으로 | 🔧 | 5일 넘은 시세는 따로 표시 |
+| DATA-4 | 분기 EPS의 ADR 환산, 정기 자동 실행 | 📋 | |
 
 ## 3. 권장 실행 순서
 1. 모든 배포 전후로 `node _tools/smoke.mjs --browser --flows`를 돌립니다. 화면·데이터·AI를 고쳤으면 `node _tools/qa.mjs`의 해당 항목도 돌립니다.

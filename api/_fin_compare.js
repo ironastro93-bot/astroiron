@@ -97,7 +97,7 @@ async function comparePage(slug, en) {
     [en ? "Price" : "현재가", (x) => (x.price == null ? "–" : usd2(x.price))], [en ? "Day change" : "전일 대비", (x) => pct(x.cp)],
     [en ? "3-month return" : "3개월 수익률", (x) => pct(x.r3, true, 1)], [en ? "vs. 52-week high" : "52주 최고가 대비", (x) => pct(x.off, true, 1)],
     [en ? "Market cap" : "시가총액", (x) => capS(x.cap)], [en ? "P/E (TTM)" : "PER(TTM)", (x) => xS(x.pe)], [en ? "P/B" : "PBR", (x) => xS(x.pb)],
-    [en ? "ROE (TTM)" : "ROE(TTM)", (x) => pct(x.roe, false, 1)], [en ? "EPS (TTM)" : "EPS(TTM)", (x) => (x.eps == null ? "–" : curMoney(x.eps, x.d.cur))],
+    [en ? "ROE (TTM)" : "ROE(TTM)", (x) => pct(x.roe, false, 1)], [en ? "EPS (TTM)" : "EPS(TTM)", (x) => (x.eps == null ? "–" : curMoney(x.eps, x.d.epsCur))],
     [en ? "Dividend yield" : "배당수익률", (x) => (x.dy ? pct(x.dy, false) : "–")],
     [en ? "Dividends (12M)" : "연 배당금(12개월)", (x) => (x.ttmDiv ? usd2(x.ttmDiv) : "–")], [en ? "Payout frequency" : "배당 주기", (x) => fL(x.freq)], [en ? "Beta" : "베타", (x) => (x.beta == null ? "–" : x.beta.toFixed(2))],
     [en ? "Buy ratings" : "매수 의견 비율", (x) => (x.buyPct == null ? "–" : Math.round(x.buyPct) + "% (" + x.nAn + (en ? ")" : "명)"))],
@@ -165,13 +165,13 @@ async function compareIndexPage(en) {
     body, disc: en ? "Not investment advice." : "투자 권유가 아닙니다." }) };
 }
 // ETF 종목 페이지: 총보수·운용자산·분배율·수익률·상위 보유 종목 + 데이터로 채운 FAQ
-async function etfInfoBlock(sym, en) {
+async function etfInfoBlock(sym, en, yld) { // yld = 최근 12개월 분배금 ÷ 지금 주가(%)
   const [f, names] = await Promise.all([fundOne(sym).catch(() => null), stockNames()]);
   if (!f || !f.etf) return { html: "", faq: [] };
   const L = en ? "/en" : "", pc = (v, dg = 2) => (v == null ? null : (v * 100).toFixed(dg) + "%");
   const rows = [
     [en ? "Issuer" : "운용사", f.fam], [en ? "Category" : "유형", f.cat], [en ? "Expense ratio" : "총보수(연)", pc(f.er)], [en ? "Fund assets" : "운용자산", f.ta ? capFmt(f.ta, en) : null],
-    [en ? "Distribution yield (12M)" : "분배율(최근 12개월)", f.dy != null && f.dy > 0 ? pc(f.dy) : null], [en ? "3-year avg. return" : "3년 연평균 수익률", f.y3 != null ? pctF(f.y3 * 100, true) : null], [en ? "5-year avg. return" : "5년 연평균 수익률", f.y5 != null ? pctF(f.y5 * 100, true) : null],
+    [en ? "Distribution yield (12M)" : "분배율(최근 12개월)", yld > 0 ? yld.toFixed(2) + "%" : null], [en ? "3-year avg. return" : "3년 연평균 수익률", f.y3 != null ? pctF(f.y3 * 100, true) : null], [en ? "5-year avg. return" : "5년 연평균 수익률", f.y5 != null ? pctF(f.y5 * 100, true) : null],
   ].filter(([, v]) => v);
   const hold = (f.hold || []).filter((h) => h[1] || h[0]);
   const link = (h) => (h[0] && names.ko[h[0].toUpperCase()] ? '<a href="' + L + "/stocks/" + h[0].toLowerCase() + '.html">' + escH(en ? names.en[h[0].toUpperCase()] || h[1] : names.ko[h[0].toUpperCase()]) + "</a>" : escH(h[1] || h[0]));
@@ -187,7 +187,7 @@ async function etfInfoBlock(sym, en) {
   const faq = [];
   if (f.er != null) faq.push(en ? ["What is " + sym + "'s expense ratio?", sym + " charges " + pc(f.er) + " a year" + (f.fam ? " (" + f.fam + ")" : "") + ", or about $" + (f.er * 10000).toFixed(f.er * 10000 < 10 ? 1 : 0) + " per $10,000 invested."] : [sym + " 총보수는 얼마인가요?", sym + "의 총보수는 연 " + pc(f.er) + "입니다" + (f.fam ? "(운용사 " + f.fam + ")" : "") + ". 1,000만 원을 1년 맡기면 약 " + Math.round(f.er * 1e7).toLocaleString("ko-KR") + "원입니다."]);
   if (hold.length >= 3) faq.push(en ? ["What are " + sym + "'s top holdings?", hold.slice(0, 5).map((h) => (h[1] || h[0]) + (h[2] != null ? " " + (h[2] * 100).toFixed(1) + "%" : "")).join(", ") + "."] : [sym + " 상위 보유 종목은 무엇인가요?", hold.slice(0, 5).map((h) => (h[0] && names.ko[h[0].toUpperCase()] ? names.ko[h[0].toUpperCase()] : h[1] || h[0]) + (h[2] != null ? " " + (h[2] * 100).toFixed(1) + "%" : "")).join(", ") + " 순입니다."]);
-  if (f.dy != null && f.dy > 0) faq.push(en ? ["What is " + sym + "'s yield?", "Its distribution yield over the past 12 months is about " + pc(f.dy) + "."] : [sym + " 분배율(배당수익률)은?", "최근 12개월 분배율은 약 " + pc(f.dy) + "입니다."]);
+  if (yld > 0) faq.push(en ? ["What is " + sym + "'s yield?", "Its distribution yield over the past 12 months is about " + yld.toFixed(2) + "%."] : [sym + " 분배율(배당수익률)은?", "최근 12개월 분배율은 약 " + yld.toFixed(2) + "%입니다."]);
   return { html, faq };
 }
 // 종목 페이지: 같은 섹터 종목 (시가총액 큰 순) — 저장된 상세 데이터만 사용(추가 요청 없음)
@@ -197,7 +197,8 @@ async function sectorPeersHtml(sym, en) {
   const L = en ? "/en" : "", secN = en ? me.sec : SECTOR_KO[me.sec] || me.sec;
   const peers = Object.keys(m).filter((s) => s !== sym && names.ko[s] && m[s] && !m[s].etf && m[s].sec === me.sec && m[s].mc).sort((a, b) => m[b].mc - m[a].mc).slice(0, 8);
   if (peers.length < 2) return "";
-  const row = (s) => { const f = m[s]; return "<tr><td><a href=\"" + L + "/stocks/" + s.toLowerCase() + ".html\">" + escH(en ? names.en[s] || s : names.ko[s]) + "</a> <span class=\"meta\">" + s + "</span></td><td>" + escH(capFmt(f.mc, en)) + "</td><td>" + (f.pe > 0 ? f.pe.toFixed(1) + (en ? "x" : "배") : "–") + "</td><td>" + (f.dy > 0 ? (f.dy * 100).toFixed(2) + "%" : "–") + "</td></tr>"; };
+  const dy = {}; await Promise.all(peers.map(async (s) => { const h = await divHist(s).catch(() => null); dy[s] = h ? divTtm(h.divs, h.price)?.yld : null; }));
+  const row = (s) => { const f = m[s]; return "<tr><td><a href=\"" + L + "/stocks/" + s.toLowerCase() + ".html\">" + escH(en ? names.en[s] || s : names.ko[s]) + "</a> <span class=\"meta\">" + s + "</span></td><td>" + escH(capFmt(f.mc, en)) + "</td><td>" + (f.pe > 0 ? f.pe.toFixed(1) + (en ? "x" : "배") : "–") + "</td><td>" + (dy[s] > 0 ? dy[s].toFixed(2) + "%" : "–") + "</td></tr>"; };
   return "<div class=\"card\"><h2>" + escH(en ? "Other " + secN + " stocks" : secN + " 섹터의 다른 종목") + "</h2><table class=\"pt\" style=\"width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums\"><tr><th style=\"text-align:left\">" + (en ? "Stock" : "종목") + "</th><th>" + (en ? "Market cap" : "시가총액") + "</th><th>PER</th><th>" + (en ? "Yield" : "배당") + "</th></tr>"
     + row(sym).replace("<tr>", "<tr style=\"font-weight:700;background:var(--soft)\">") + peers.map(row).join("") + "</table><p style=\"margin:10px 0 0\"><a href=\"" + L + "/screener?t=stock&amp;sec=" + encodeURIComponent(secN) + "\" style=\"font-weight:700\">" + escH(en ? "See all " + secN + " stocks in the screener →" : secN + " 섹터 전체를 종목 찾기에서 보기 →") + "</a></p>"
     + "<style>.pt th,.pt td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.pt td:first-child{text-align:left}.pt th{font-size:12.5px;color:var(--sub)}</style></div>";

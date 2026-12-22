@@ -10,7 +10,8 @@ import { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, getCandles, getFilings, heat
 import { dividendsPage, earningsPage } from "./_fin_calendar.js";
 import { compareIndexPage, comparePage } from "./_fin_compare.js";
 import { SNAP_TOK, SNAP_URL, _snapState, addDays, dailyPage, dailySitemap, etDayOf, monthlyPage, pooled, setSnapState, snapCmd, weeklyPage, weeklySitemap } from "./_fin_recap.js";
-import { etfPage, hl52Page, screenerPage } from "./_fin_screens.js";
+import { fundFor, etfPage, hl52Page, screenerPage } from "./_fin_screens.js";
+import { valuation } from "./_metrics.js";
 import { adrCapUsd, earnPage, fxToUsd, listCurrency, nextDiv, nextEarn, stockPage, usdRange } from "./_fin_stock.js";
 import { compareOgPng, recapOgPng, stockOgPng } from "./_fin_og.js";
 
@@ -338,7 +339,9 @@ export default async function handler(req, res) {
         return res.status(200).json({ symbol: sym, price: null });
       }
       case "profile": {
-        if (KEY) { try { const p = await fh(`/stock/profile2?symbol=${sym}`); if (p && p.name) { if (p.currency && p.currency !== "USD" && typeof p.marketCapitalization === "number") { const [fx, yq] = await Promise.all([fxToUsd(p.currency).catch(() => null), yahooQuote(sym).catch(() => null)]); p.marketCapitalizationLocal = p.marketCapitalization; p.marketCapitalization = adrCapUsd(p.marketCapitalization, fx, p.shareOutstanding, yq && yq.price); } return res.status(200).json(p); } } catch { /* fallback */ } }
+        if (KEY) { try { const [p, fund, y0] = await Promise.all([fh(`/stock/profile2?symbol=${sym}`), fundFor(sym), yahooQuote(sym).catch(() => null)]), v = valuation(fund, y0?.price);
+          if (p && p.name && v?.cap) { p.marketCapitalization = v.cap / 1e6; return res.status(200).json(p); }
+          if (p && p.name) { if (p.currency && p.currency !== "USD" && typeof p.marketCapitalization === "number") { const [fx, yq] = await Promise.all([fxToUsd(p.currency).catch(() => null), yahooQuote(sym).catch(() => null)]); p.marketCapitalizationLocal = p.marketCapitalization; p.marketCapitalization = adrCapUsd(p.marketCapitalization, fx, p.shareOutstanding, yq && yq.price); } return res.status(200).json(p); } } catch { /* fallback */ } }
         const y = await yahooQuote(sym);
         return res.status(200).json({ name: y?.name || sym, finnhubIndustry: "", marketCapitalization: null, country: "US" });
       }
@@ -374,10 +377,11 @@ export default async function handler(req, res) {
         return res.status(200).json({ news: (n || []).slice(0, 10).map((x) => ({ title: x.headline, source: x.source, url: x.url, datetime: x.datetime, image: x.image || "" })) });
       }
       case "financials": {
-        const [f, dh, lc] = await Promise.all([fh(`/stock/metric?symbol=${sym}&metric=all`), divHist(sym).catch(() => null), listCurrency(sym).catch(() => null)]); const m = f.metric || {}, y1 = dh && divTtm(dh.divs, dh.price);
-        const cur = lc?.cur || "USD", rg = await usdRange(sym, m, cur, dh?.price); // 52주 가격은 달러, EPS는 본국 통화 그대로 두고 통화를 함께 보냄
-        if (Object.keys(m).length && dh && lc && !lc.err && (cur === "USD" || rg.hi)) edge(res, 3600, 3600); // 배당 이력·통화를 못 받은 답은 저장하지 않음
-        return res.status(200).json({ metrics: { per: m.peTTM, pbr: m.pbQuarterly, roe: m.roeTTM, eps: m.epsTTM, epsCurrency: cur,
+        const [f, dh, lc, fund] = await Promise.all([fh(`/stock/metric?symbol=${sym}&metric=all`), divHist(sym).catch(() => null), listCurrency(sym).catch(() => null), fundFor(sym)]); const m = f.metric || {}, y1 = dh && divTtm(dh.divs, dh.price);
+        const cur = lc?.cur || "USD", rg = await usdRange(sym, m, cur, dh?.price), v = valuation(fund, dh?.price); // PER·EPS는 종목 페이지와 같은 정의(api/_metrics.js). 못 받으면 Finnhub 값(해외 기업의 Finnhub PER은 본국 주가 기준이라 뺌)
+        const eps = v?.etf ? null : v?.eps ?? m.epsTTM, epsCur = v?.eps != null ? "USD" : cur;
+        if (Object.keys(m).length && dh && v && lc && !lc.err && (cur === "USD" || rg.hi)) edge(res, 3600, 3600); // 배당 이력·통화를 못 받은 답은 저장하지 않음
+        return res.status(200).json({ metrics: { per: v ? v.per : cur === "USD" ? m.peTTM : null, pbr: m.pbQuarterly, roe: m.roeTTM, eps, epsCurrency: epsCur, epsUsShare: cur !== "USD" && epsCur === "USD", etf: !!v?.etf,
           revenueGrowth: m.revenueGrowthTTMYoy, margin: m.netProfitMarginTTM, high52: rg.hi, low52: rg.lo,
           beta: m.beta, dividendYield: y1?.yld, dividendPerShare: y1?.ttm, payoutRatio: m.payoutRatioTTM, dividendGrowth: m.dividendGrowthRate5Y } });
       }

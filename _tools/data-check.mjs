@@ -1,0 +1,65 @@
+// ASTRO IRON 데이터 정합성 테스트 — 같은 종목의 값이 화면마다 다르거나 서로 말이 안 되면 실패(exit 1)
+//   node _tools/data-check.mjs                     계산식 시험 + 운영 사이트 교차 검사
+//   node _tools/data-check.mjs --unit              계산식 시험만(인터넷 불필요)
+//   node _tools/data-check.mjs --base http://127.0.0.1:4878 --only KO,TSM
+// 읽기 전용. Finnhub 한도(분당 60회)를 넘지 않게 종목을 두 개씩만 확인. 알림 발송 주소는 부르지 않음
+import { metricIssues, quoteStale, valuation } from "../api/_metrics.js";
+import { divTtm } from "../api/_fin_core.js";
+const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
+const BASE = (arg("--base") || "https://astroiron.com").replace(/\/$/, "");
+// 미국 대형주·은행·적자 기업·해외 기업(통화별)·주식형 ETF·월배당 ETF
+const SYMS = (arg("--only") || "AAPL,KO,WFC,T,NVO,TSM,ASML,SPOT,CCJ,NIO,SCHD,JEPI").split(",");
+let pass = 0; const fails = [];
+const ok = (name, cond, info = "") => { if (cond) pass++; else { fails.push(name + (info ? " — " + info : "")); console.log("  ✗", name, info); } };
+const near = (a, b, tol) => a != null && b != null && Math.abs(a / b - 1) <= tol;
+
+// ── 1. 계산식 ──
+{
+  const f = { etf: false, mc: 200e9, pe: 20, eps: 5, px: 100 };
+  let v = valuation(f, 110);
+  ok("시가총액은 주가를 따라감", near(v.cap, 220e9, 1e-9)); ok("PER = 주가 ÷ EPS", v.per === 22);
+  ok("적자면 PER 없음", valuation({ ...f, eps: -1, pe: null }, 100).per === null);
+  v = valuation(f, 10); ok("액면분할 직후 옛 EPS를 쓰지 않음", v.eps === null && v.per === null && v.cap === 200e9);
+  v = valuation({ ...f, eps: 98.25 }, 100); ok("통화가 다른 EPS를 걸러냄", v.eps === null && v.per === 20);
+  ok("자료 없음은 0이 아니라 null", valuation(null, 100) === null && valuation({ mc: null, pe: null, eps: null, px: 100 }, 100).cap === null);
+  ok("ETF에는 시가총액·EPS 없음", valuation({ etf: true, pe: 18, px: 34, ta: 1e11 }, 34).cap === null);
+  ok("예전 저장 형식(eps·px 없음)도 동작", valuation({ mc: 1e9, pe: 12 }, 50).per === 12);
+  const day = (n) => new Date(Date.now() - n * 86400e3).toISOString().slice(0, 10);
+  const q = [430, 380, 280, 190, 100, 10].map((n) => ({ d: day(n), a: 0.5 }));
+  ok("연 배당금은 365일치만", near(divTtm(q, 100).ttm, 2, 1e-9) && near(divTtm(q, 100).yld, 2, 1e-9)); ok("배당 없으면 null", divTtm([], 100) === null);
+  ok("주말 지난 시세는 정상, 6일 지난 시세는 오래됨", !quoteStale(Date.now() - 3 * 86400e3) && quoteStale(Date.now() - 6 * 86400e3) && quoteStale(null));
+  ok("대만 달러 52주 범위를 찾아냄", metricIssues({ price: 358, hi: 2590, lo: 1415 }).length === 1);
+  ok("정상 값은 통과", metricIssues({ price: 92.78, hi: 100.56, lo: 67.27, per: 27.37, eps: 3.39, epsCurrency: "USD", dps: 2.12, yld: 2.285 }).length === 0);
+}
+console.log(`계산식 ${pass}개 통과, ${fails.length}개 실패`);
+
+// ── 2. 화면 교차 검사 ──
+if (!process.argv.includes("--unit")) {
+  const get = async (u) => { for (let i = 0; i < 2; i++) { try { const r = await fetch(BASE + u, { signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.text(); } catch { /* 한 번 더 */ } await new Promise((s) => setTimeout(s, 1500)); } return null; };
+  const json = async (u) => { try { return JSON.parse(await get(u)); } catch { return null; } };
+  const N = (s) => { const m = String(s ?? "").replace(/,/g, "").match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; };
+  const [scr, etf, div] = await Promise.all([get("/screener"), get("/etf"), get("/dividends")]);
+  const tbl = (h) => { try { return JSON.parse(h.match(/id="tbl-data">([\s\S]*?)<\/script>/)[1]).rows; } catch { return []; } };
+  const R = Object.fromEntries(tbl(scr).map((r) => [r.s, r])), E = Object.fromEntries(tbl(etf).map((r) => [r.n, r]));
+  ok("종목 찾기 표를 읽음", Object.keys(R).length > 200, String(Object.keys(R).length)); ok("ETF 표를 읽음", Object.keys(E).length > 20, String(Object.keys(E).length));
+  const D = {}; for (const m of String(div).matchAll(/stocks\/([a-z0-9-]+)\.html">[^<]*<\/a> <span class="meta">[A-Z.]+<\/span><\/td><td><b>([\d.]+)%/g)) D[m[1].toUpperCase()] = +m[2];
+  const one = async (s) => {
+    const [pg, fin, prof] = await Promise.all([get(`/stocks/${s.toLowerCase()}.html`), json(`/api/finance?type=financials&symbol=${s}`), json(`/api/finance?type=profile&symbol=${s}`)]);
+    const m = fin?.metrics; if (!pg || !m) { ok(`${s} 응답`, false, `페이지 ${!!pg} · 재무 ${!!m}`); return; }
+    const kv = Object.fromEntries([...pg.matchAll(/<dt>([^<]*)<\/dt><dd>([^<]*)/g)].map((x) => [x[1], x[2]])), r = R[s] || {};
+    const price = N(kv["현재가"]), per = N(kv["PER(TTM)"]), yld = N(kv["배당수익률"] || kv["분배율(최근 12개월)"]), c = kv["시가총액"], cap = c ? N(c) * (/조/.test(c) ? 1e12 : /억/.test(c) ? 1e8 : 1e4) : null;
+    const same = (label, a, b, tol) => { if (a == null && b == null) return; ok(`${s} ${label}`, near(a, b, tol), `${a} / ${b}`); };
+    // 갱신 시각 차이(장중 주가 움직임)만큼만 허용
+    same("PER 페이지=앱", per, m.per, 0.03); same("PER 페이지=종목 찾기", per, r.pe, 0.03);
+    same("배당률 페이지=앱", yld, m.dividendYield, 0.03); same("배당률 페이지=종목 찾기", yld, r.dy, 0.03); same("배당률 페이지=배당 일정", yld, D[s], 0.03);
+    if (r.t === "stock") { same("시가총액 페이지=앱", cap, prof?.marketCapitalization ? prof.marketCapitalization * 1e6 : null, 0.03); same("시가총액 페이지=종목 찾기", cap, r.mc, 0.03); ok(`${s} 시가총액 있음`, cap > 0); }
+    if (E[s]) same("분배율 페이지=ETF 표", yld, E[s].dy, 0.03);
+    same("52주 최고 페이지=앱", N(kv["52주 최고"]), m.high52, 0.02);
+    const bad = metricIssues({ price, hi: m.high52, lo: m.low52, per: m.per, eps: m.eps, epsCurrency: m.epsCurrency, dps: m.dividendPerShare, yld: m.dividendYield });
+    ok(`${s} 값끼리 맞음`, !bad.length, bad.join(" · "));
+  };
+  const Q = [...SYMS]; await Promise.all([0, 1].map(async () => { while (Q.length) await one(Q.shift()); }));
+}
+console.log(`\n${BASE}: ${pass}개 통과, ${fails.length}개 실패`);
+if (fails.length) console.log(fails.map((x) => " - " + x).join("\n"));
+process.exit(fails.length ? 1 : 0);

@@ -124,6 +124,8 @@ async function dividendData() {
   if (full) await shareSet("div:" + today, 6 * 3600, out); else out.partial = true;
   return out;
 }
+// 종목별 최근 12개월 배당수익률(없으면 키 없음). 종목 찾기·ETF 표가 배당 일정 페이지와 같은 값을 쓰게 함
+async function divYields() { const o = {}; for (const r of await dividendData().catch(() => [])) o[r.sym] = r.yld; return o; }
 async function dividendsPage(en) {
   const rows = await dividendData(), today = etDayOf(Date.now()), in45 = addDays(today, 45), ago30 = addDays(today, -30);
   const nm = (r) => (en ? r.en : r.ko);
@@ -176,4 +178,4 @@ async function dividendsPage(en) {
     body, disc: en ? "Not investment advice. Upcoming dates are estimates based on past schedules; dividends and yields come from third-party data and may change." : "투자 권유가 아닙니다. 다가오는 날짜는 과거 주기로 추정한 값이며, 배당금·수익률은 외부 데이터 기준으로 바뀔 수 있습니다." }) };
 }
 
-export { dividendsPage, earningsPage };
+export { divYields, dividendsPage, earningsPage };
