@@ -558,7 +558,7 @@
   /* ---------- My stocks: watchlist, portfolio, alerts and tools in one place ---------- */
   var PICKS = [["NVDA", "NVIDIA"], ["AAPL", "Apple"], ["TSLA", "Tesla"], ["MSFT", "Microsoft"], ["GOOGL", "Alphabet"], ["AMZN", "Amazon"], ["META", "Meta"], ["PLTR", "Palantir"], ["COST", "Costco"], ["VOO", "S&P 500 ETF", "S&P 500 ETF"], ["QQQ", "Nasdaq 100 ETF", "나스닥 100 ETF"], ["SCHD", "Dividend ETF", "배당 ETF"]];
   function pickName(x) { return !EN && x[2] ? x[2] : nameOf(x[0], x[1]); }
-  function nameOf(sym, fb) { return (!EN && typeof koName === "function" && koName(sym)) || fb || sym; }
+  function nameOf(sym, fb) { return typeof showName === "function" ? showName(sym, fb) : fb || sym; }
   function myQuote(sym) {
     var c = typeof cGet === "function" && cGet("hq_" + sym);
     if (c) return Promise.resolve(c);
