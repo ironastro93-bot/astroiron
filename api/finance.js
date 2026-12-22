@@ -45,6 +45,10 @@ function withSponsor(b, slot, en) {
   const i = b.indexOf("</header>", b.indexOf('<header class="sh" data-shell>'));
   return i > 0 ? b.slice(0, i + 9) + box + b.slice(i + 9) : b;
 }
+// 같은 요청을 CDN이 잠시 나눠 주게 함(브라우저에는 저장하지 않음). 제대로 받은 답에만 붙임 — 오류·빈 답은 vercel.json의 no-store 그대로
+const edge = (res, sec, stale) => res.setHeader("Cache-Control", `public, max-age=0, s-maxage=${sec}, stale-while-revalidate=${stale}`);
+const most = (rows, k) => rows.length > 0 && rows.filter((x) => x && x[k] != null).length >= rows.length * 0.8;
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
   res.setHeader("Access-Control-Allow-Methods","GET,OPTIONS");
@@ -63,10 +67,11 @@ export default async function handler(req, res) {
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "잘못된 티커" });
         const filings = await getFilings(sym);
         if (!filings) { res.setHeader("Cache-Control", "no-store"); return res.status(503).json({ error: "SEC 공시 서버가 잠시 응답하지 않아요." }); }
+        if (filings.length) edge(res, 1800, 3600);
         return res.status(200).json({ filings });
       case "candle":
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
-        return res.status(200).json({ candles: await getCandles(sym, resolution) });
+        { const candles = await getCandles(sym, resolution); if (candles && candles.length) edge(res, 60, 60); return res.status(200).json({ candles }); }
       case "search_index": { // 상단 검색창 자동완성용 [티커, 한글명, 영문명]
         const n = await stockNames(); res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
         return res.status(200).json({ items: Object.keys(n.ko).sort().map((t) => [t, String(n.ko[t]).replace(/&amp;/g, "&"), String(n.en[t] || t).replace(/&amp;/g, "&")]) });
@@ -263,6 +268,7 @@ export default async function handler(req, res) {
         await Promise.all(esyms.map(async (sm) => {
           try { const j = await fh(`/calendar/earnings?from=${ef}&to=${et}&symbol=${sm}`); (j && j.earningsCalendar || []).forEach((e) => eout.push({ ticker: sm, date: e.date, hour: e.hour || "", epsEst: e.epsEstimate })); } catch { /* skip */ }
         }));
+        if (eout.length) edge(res, 1800, 3600);
         return res.status(200).json({ earnings: eout });
       }
       case "watch_news": {
@@ -276,6 +282,7 @@ export default async function handler(req, res) {
         wall.sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
         const wseen = new Set(); const wout = [];
         for (const it of wall) { const k = (it.url || it.title || "").slice(0, 60); if (!k || wseen.has(k)) continue; wseen.add(k); wout.push(it); }
+        if (wout.length) edge(res, 300, 600);
         return res.status(200).json({ news: wout.slice(0, 50) });
       }
       case "market_news": {
@@ -301,6 +308,7 @@ export default async function handler(req, res) {
           out.push({ ...it, category: newsCategory(it.title), sentiment: newsSentiment(it.title) });
         }
         out.sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
+        if (out.length) edge(res, 60, 120);
         return res.status(200).json({ news: out.slice(0, 60), source: KEY ? "Finnhub" : "Yahoo Finance" });
       }
       case "spacex_stats":
@@ -317,15 +325,16 @@ export default async function handler(req, res) {
               .filter((x) => x.symbol && !x.symbol.includes(".") && !x.symbol.includes(":") && /^[A-Z0-9-]{1,7}$/.test(x.symbol) && (!x.type || OK.includes(x.type)))
               .filter((x) => (seen.has(x.symbol) ? false : (seen.add(x.symbol), true)))
               .slice(0, 10).map((x) => ({ symbol: x.symbol, name: x.description }));
-            if (results.length) return res.status(200).json({ results });
+            if (results.length) { edge(res, 86400, 86400); return res.status(200).json({ results }); }
           } catch { /* Yahoo로 폴백 */ }
         }
         return res.status(200).json({ results: await yahooSearch(query) });
       }
       case "quote": {
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커는 영문·숫자 1~6자로 입력해 주세요." });
-        if (KEY) { try { const q = await fh(`/quote?symbol=${sym}`); if (q.c) return res.status(200).json({ symbol: sym, price: q.c, change: q.d, changePercent: q.dp, high: q.h, low: q.l, open: q.o, prevClose: q.pc }); } catch { /* fallback */ } }
+        if (KEY) { try { const q = await fh(`/quote?symbol=${sym}`); if (q.c) { edge(res, 10, 10); return res.status(200).json({ symbol: sym, price: q.c, change: q.d, changePercent: q.dp, high: q.h, low: q.l, open: q.o, prevClose: q.pc }); } } catch { /* fallback */ } }
         const y = await yahooQuote(sym);
+        if (y && y.price != null) edge(res, 10, 10);
         if (y) return res.status(200).json({ symbol: sym, price: y.price, change: y.change, changePercent: y.changePercent, high: y.high, low: y.low, open: y.open, prevClose: y.prevClose });
         return res.status(200).json({ symbol: sym, price: null });
       }
@@ -334,19 +343,22 @@ export default async function handler(req, res) {
         const y = await yahooQuote(sym);
         return res.status(200).json({ name: y?.name || sym, finnhubIndustry: "", marketCapitalization: null, country: "US" });
       }
-      case "indices": return res.status(200).json({ indices: await heatList(IDX) });
-      case "movers": { const rows = await heatList(MOVERS); rows.sort((a, b) => (b.changePercent ?? -999) - (a.changePercent ?? -999)); return res.status(200).json({ movers: rows }); }
+      case "indices": { const indices = await heatList(IDX); if (most(indices, "price")) edge(res, 10, 20); return res.status(200).json({ indices }); }
+      case "movers": { const rows = await heatList(MOVERS); rows.sort((a, b) => (b.changePercent ?? -999) - (a.changePercent ?? -999)); if (most(rows, "changePercent")) edge(res, 30, 60); return res.status(200).json({ movers: rows }); }
       case "ranking": {
         const rows = await popularRanking(); // 당일 거래량 순
+        if (most(rows, "changePercent")) edge(res, 30, 60);
         return res.status(200).json({ ranking: rows, source: "Yahoo Finance", sortBy: "volume", count: rows.length });
       }
-      case "sectors": { const rows = await heatList(SECTORS); rows.sort((a, b) => (b.changePercent ?? -999) - (a.changePercent ?? -999)); return res.status(200).json({ sectors: rows }); }
+      case "sectors": { const rows = await heatList(SECTORS); rows.sort((a, b) => (b.changePercent ?? -999) - (a.changePercent ?? -999)); if (most(rows, "changePercent")) edge(res, 30, 60); return res.status(200).json({ sectors: rows }); }
       case "crypto": {
         const sparks = await yahooSpark(CRYPTO.map((x) => x[0]));
+        if (CRYPTO.every((x) => sparks[x[0]]?.price != null)) edge(res, 10, 20);
         return res.status(200).json({ crypto: CRYPTO.map(([s, name, tk]) => ({ name, symbol: tk, price: sparks[s]?.price ?? null, changePercent: sparks[s]?.changePercent ?? null, spark: sparks[s]?.spark || [] })) });
       }
       case "fx": {
         const y = await yahooQuote("KRW=X");
+        if (y && y.price != null) edge(res, 60, 120);
         return res.status(200).json({ usdkrw: y?.price ?? null, usdkrwChg: y?.changePercent ?? null });
       }
     }
@@ -359,23 +371,27 @@ export default async function handler(req, res) {
       case "news": {
         const to = new Date().toISOString().slice(0, 10), from = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
         const n = await fh(`/company-news?symbol=${sym}&from=${from}&to=${to}`);
+        if (n && n.length) edge(res, 300, 600);
         return res.status(200).json({ news: (n || []).slice(0, 10).map((x) => ({ title: x.headline, source: x.source, url: x.url, datetime: x.datetime, image: x.image || "" })) });
       }
       case "financials": {
         const [f, dh] = await Promise.all([fh(`/stock/metric?symbol=${sym}&metric=all`), divHist(sym).catch(() => null)]); const m = f.metric || {}, y1 = dh && divTtm(dh.divs, dh.price);
+        if (Object.keys(m).length && dh) edge(res, 3600, 3600); // 배당 이력을 못 받은 답은 저장하지 않음
         return res.status(200).json({ metrics: { per: m.peTTM, pbr: m.pbQuarterly, roe: m.roeTTM, eps: m.epsTTM,
           revenueGrowth: m.revenueGrowthTTMYoy, margin: m.netProfitMarginTTM, high52: m["52WeekHigh"], low52: m["52WeekLow"],
           beta: m.beta, dividendYield: y1?.yld, dividendPerShare: y1?.ttm, payoutRatio: m.payoutRatioTTM, dividendGrowth: m.dividendGrowthRate5Y } });
       }
       case "recommend": {
         const r = await fh(`/stock/recommendation?symbol=${sym}`);
+        if (r && r.length) edge(res, 3600, 3600);
         return res.status(200).json({ recommend: (r || []).slice(0, 4).map((x) => ({ period: x.period, strongBuy: x.strongBuy, buy: x.buy, hold: x.hold, sell: x.sell, strongSell: x.strongSell })) });
       }
       case "earnings": {
         const e = await fh(`/stock/earnings?symbol=${sym}`);
+        if (e && e.length) edge(res, 1800, 3600);
         return res.status(200).json({ earnings: (e || []).slice(0, 6).map((x) => ({ period: x.period, quarter: x.quarter, year: x.year, actual: x.actual, estimate: x.estimate, surprise: x.surprise, surprisePercent: x.surprisePercent })) });
       }
-      case "peers": return res.status(200).json({ peers: (await fh(`/stock/peers?symbol=${sym}`) || []).slice(0, 6) });
+      case "peers": { const p = (await fh(`/stock/peers?symbol=${sym}`)) || []; if (p.length) edge(res, 86400, 86400); return res.status(200).json({ peers: p.slice(0, 6) }); }
       default: return res.status(400).json({ error: "지원하지 않는 데이터 유형입니다." });
     }
   } catch (e) { if (process.env.DEBUG_FIN) console.error(e);

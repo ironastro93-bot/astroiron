@@ -1,5 +1,5 @@
 // 뉴스: 구글 뉴스 피드·세계 지도 밝기·키워드 뉴스·감성 분류 (api/finance.js에서 분리)
-import { KEY, decodeEnt, fetchText, fh, yahooJson } from "./_fin_core.js";
+import { KEY, SNAP_TOK, SNAP_URL, decodeEnt, fetchText, fh, snapCmd, yahooJson } from "./_fin_core.js";
 
 // ── 세계 뉴스: Google News RSS (무료·무키) · 나라별 국내(NATION)+경제(BUSINESS), 최근 24시간 ──
 const GNEWS_ED = {
@@ -29,7 +29,6 @@ function parseGNews(xml, category, limit = 25) {
   }
   return out;
 }
-let _heatCache = null, _heatTs = 0, _heatTtl = 0, _heatFailed = 0;
 const HEAT_HOURS = 12; // 지도 밝기 = 최근 12시간 경제 기사 수 (피드는 나라마다 최대 ~70건이라 전체 개수로는 차이가 안 남)
 // 구글 뉴스가 잠시 막히면(302·빈 응답) 직전에 성공한 피드를 6시간까지 재사용 → 지도·나라별 뉴스가 갑자기 비지 않게
 const _gnLast = new Map();
@@ -41,19 +40,23 @@ async function gnewsFeed(topic, cc) {
   const last = _gnLast.get(url);
   return { xml: last && Date.now() - last.t < 6 * 3600e3 ? last.xml : "", ok: false };
 }
-async function worldHeat() {
-  const now = Date.now();
-  if (_heatCache && now - _heatTs < _heatTtl) return { counts: _heatCache, hours: HEAT_HOURS, cached: true, failed: _heatFailed };
+// 나라별 기사 수를 따로 기억(서버끼리 공유): 8분이 지난 나라만 다시 묻고, 구글이 막은 나라는 마지막 값을 6시간까지 유지
+const HEAT_MK = ["US","KR","JP","CN","GB","DE","FR","IN","CA","AU","BR","TW","HK","SG","IT","ES","MX","TR"], HEAT_FRESH = 8 * 60e3, HEAT_KEEP = 6 * 3600e3;
+let _heat = {}, _heatBusy = null;
+const heatOut = (now, cached) => { const counts = {}; for (const cc of HEAT_MK) if (_heat[cc] && now - _heat[cc].t < HEAT_KEEP) counts[cc] = _heat[cc].n; // 받은 적 없는 나라는 빼서 '뉴스 없음'으로 보이지 않게
+  return { counts, hours: HEAT_HOURS, cached, failed: HEAT_MK.filter((cc) => !(cc in counts)).length, old: HEAT_MK.filter((cc) => cc in counts && now - _heat[cc].t >= HEAT_FRESH).length }; };
+function worldHeat() { return _heatBusy || (_heatBusy = heatRefresh().finally(() => { _heatBusy = null; })); }
+async function heatRefresh() {
+  const now = Date.now(), redis = SNAP_URL && SNAP_TOK, due = () => HEAT_MK.filter((cc) => !_heat[cc] || now - _heat[cc].t >= HEAT_FRESH);
+  if (!due().length) return heatOut(now, true);
+  if (redis) { try { const v = JSON.parse((await snapCmd(["GET", "heat:v2"], 1000)) || "{}"); for (const cc of HEAT_MK) if (v[cc] && v[cc].t <= now && (!_heat[cc] || v[cc].t > _heat[cc].t)) _heat[cc] = v[cc]; } catch { /* 없으면 새로 받음 */ } }
+  const list = due(); let got = 0, k = 0;
+  if (!list.length) return heatOut(now, true);
   const since = Math.floor(now / 1000) - HEAT_HOURS * 3600;
-  const MK = ["US","KR","JP","CN","GB","DE","FR","IN","CA","AU","BR","TW","HK","SG","IT","ES","MX","TR"];
-  const counts = {}; let failed = 0;
-  await Promise.allSettled(MK.map(async (cc) => {
-    const f = await gnewsFeed("BUSINESS", cc);
-    if (!f.ok) failed++;
-    if (f.xml) counts[cc] = parseGNews(f.xml, "경제", 200).filter((x) => x.datetime >= since).length; // 못 받은 나라는 빼서 '뉴스 없음'으로 보이지 않게
-  }));
-  _heatCache = counts; _heatTs = now; _heatFailed = failed; _heatTtl = failed ? 2 * 60 * 1000 : 8 * 60 * 1000;
-  return { counts, hours: HEAT_HOURS, cached: false, failed };
+  await Promise.all(Array.from({ length: 6 }, async () => { while (k < list.length) { const cc = list[k++]; // 한꺼번에 몰아서 묻지 않게 6개씩
+    try { const f = await gnewsFeed("BUSINESS", cc); if (f.ok) { _heat[cc] = { t: now, n: parseGNews(f.xml, "경제", 200).filter((x) => x.datetime >= since).length }; got++; } } catch { /* 마지막 값 유지 */ } } }));
+  if (got && redis) { try { await snapCmd(["SET", "heat:v2", JSON.stringify(_heat), "EX", "21600"], 1000); } catch { /* 저장 실패는 무시 */ } }
+  return heatOut(now, false);
 }
 async function worldNews(country) {
   const cc = String(country || "US").toUpperCase();

@@ -16,7 +16,54 @@ function withTimeout() {
   return { signal: ctrl.signal, done: () => clearTimeout(timer) };
 }
 
+// 공용 저장소(Upstash Redis)
+const SNAP_URL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || ""), SNAP_TOK = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "");
+async function snapCmd(cmd, ms) {
+  const r = await fetch(SNAP_URL, { method: "POST", headers: { Authorization: "Bearer " + SNAP_TOK, "Content-Type": "application/json" }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(ms) });
+  if (!r.ok) throw new Error("snap " + r.status);
+  return (await r.json()).result;
+}
+
+// ── Finnhub 요청: 무료 한도(전체 합쳐 1분 60회)를 아끼려고 자주 안 바뀌는 자료는 서버끼리 나눠 씀 ──
+// fresh = 이 시간 안에는 다시 묻지 않음, keep = Finnhub이 막히면(한도·장애) 이만큼 지난 자료까지 대신 보여 줌, redis = 서버 전체가 함께 씀
+const H = 3600, D = 86400;
+const FH_SHARE = [
+  [/^\/stock\/profile2\?/, { fresh: D, keep: 30 * D, redis: 1 }],
+  [/^\/stock\/metric\?/, { fresh: 6 * H, keep: 7 * D, redis: 1, slim: (j) => ({ metric: j.metric }) }], // series(과거 값 수백 개)는 쓰지 않음
+  [/^\/stock\/recommendation\?/, { fresh: 12 * H, keep: 30 * D, redis: 1 }],
+  [/^\/stock\/earnings\?/, { fresh: 3 * H, keep: 30 * D, redis: 1 }],
+  [/^\/stock\/peers\?/, { fresh: 7 * D, keep: 30 * D, redis: 1 }],
+  [/^\/company-news\?/, { fresh: 600, keep: D, redis: 1, slim: (j) => j.slice(0, 40).map(({ headline, source, url, datetime, image }) => ({ headline, source, url, datetime, image })) }],
+  [/^\/calendar\/earnings\?.*&symbol=/, { fresh: 3 * H, keep: 7 * D, redis: 1 }],
+  [/^\/news\?/, { fresh: 120, keep: 6 * H }],
+  [/^\/search\?/, { fresh: D, keep: 7 * D }],
+];
+const FH_MEM_MAX = 600, _fhMem = new Map(), _fhBusy = new Map();
+const fhEmpty = (v) => !v || (Array.isArray(v) ? !v.length : v.metric ? !Object.keys(v.metric).length : !Object.keys(v).length);
+const fhRemember = (path, x) => { _fhMem.delete(path); _fhMem.set(path, x); if (_fhMem.size > FH_MEM_MAX) _fhMem.delete(_fhMem.keys().next().value); };
 async function fh(path) {
+  const rule = (FH_SHARE.find(([re]) => re.test(path)) || [])[1];
+  if (!rule) return fhLive(path); // 시세 등은 항상 새로
+  if (!_fhBusy.has(path)) _fhBusy.set(path, fhShared(path, rule).finally(() => _fhBusy.delete(path))); // 같은 요청이 겹치면 한 번만
+  return structuredClone(await _fhBusy.get(path)); // 받은 쪽이 값을 고쳐도 저장된 값은 그대로
+}
+async function fhShared(path, rule) {
+  const age = (x) => (Date.now() - x.t) / 1000;
+  let had = _fhMem.get(path);
+  if (had && age(had) < rule.fresh) return had.d;
+  const redis = rule.redis && SNAP_URL && SNAP_TOK;
+  if (redis) { try { const v = await snapCmd(["GET", "fh1:" + path], 800); const x = v ? JSON.parse(v) : null; if (x && x.t && (!had || x.t > had.t)) { had = x; fhRemember(path, x); } } catch { /* 저장소가 느리면 바로 Finnhub으로 */ } }
+  if (had && age(had) < rule.fresh) return had.d;
+  let j;
+  try { j = await fhLive(path); if (rule.slim && !fhEmpty(j)) j = rule.slim(j); }
+  catch (e) { if (had && age(had) < rule.keep) return had.d; throw e; }
+  const x = { t: Date.now(), d: j };
+  if (fhEmpty(j)) { x.t -= Math.max(0, rule.fresh - H) * 1000; if (!had) fhRemember(path, x); return j; } // 빈 답은 이 서버에서만, 길어야 1시간
+  fhRemember(path, x);
+  if (redis) { try { await snapCmd(["SET", "fh1:" + path, JSON.stringify(x), "EX", String(rule.keep)], 1000); } catch { /* 저장 실패는 무시 */ } }
+  return j;
+}
+async function fhLive(path) {
   const t = withTimeout();
   try {
     const sep = path.includes("?") ? "&" : "?";
@@ -128,4 +175,4 @@ function divTtm(divs, price) {
   const ttm = l.reduce((s, x) => s + x.a, 0);
   return { ttm, n, freq: n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1, yld: price > 0 ? (ttm / price) * 100 : null };
 }
-export { divHist, divTtm, KEY, UA, decodeEnt, fetchText, fh, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };
+export { divHist, divTtm, KEY, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };
