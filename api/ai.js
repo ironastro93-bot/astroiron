@@ -183,6 +183,8 @@ async function modelOrder() {
   const order = [process.env.ANTHROPIC_MODEL, goodModel, ...pref, ...STATIC_FALLBACK].filter(Boolean);
   return [...new Set(order)];
 }
+// Claude 5 계열은 '생각'이 기본으로 켜지고 생각 토큰도 max_tokens에 포함됨 → 생각을 줄이고(effort low) 본문 몫을 남김
+const CLAUDE5 = /^claude-(haiku|sonnet|opus|fable|mythos)-5(-\d{1,2})?$/;
 async function anthropicOne(model, prompt, maxTokens) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT);
@@ -190,11 +192,11 @@ async function anthropicOne(model, prompt, maxTokens) {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST", signal: ctrl.signal,
       headers: { "Content-Type": "application/json", "x-api-key": KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
+      body: JSON.stringify({ model, max_tokens: maxTokens + (CLAUDE5.test(model) ? 3000 : 0), ...(CLAUDE5.test(model) ? { output_config: { effort: "low" } } : {}), messages: [{ role: "user", content: prompt }] }),
     });
     const raw = await r.text();
     let data = {}; try { data = JSON.parse(raw); } catch { /* non-JSON */ }
-    if (r.ok) { const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n"); if (text.trim()) return { ok: true, text }; return { ok: false, status: 502, msg: "빈 응답(" + (data.stop_reason || "?") + ")", isModelErr: true }; }
+    if (r.ok) { const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n"); if (text.trim()) return { ok: true, text, cut: data.stop_reason === "max_tokens" }; return { ok: false, status: 502, msg: "빈 응답(" + (data.stop_reason || "?") + ")", isModelErr: true }; }
     const msg = data?.error?.message || raw.slice(0, 200) || `HTTP ${r.status}`;
     const isModelErr = r.status === 404 || (r.status === 400 && /model/i.test(msg));
     console.error("[ai] Anthropic", r.status, "model=" + model, "→", msg.slice(0, 180));
@@ -211,7 +213,7 @@ async function anthropicProvider(prompt, maxTokens) {
   let last = { msg: "AI 오류", status: 502 };
   for (const m of order) {
     const r = await anthropicOne(m, prompt, maxTokens);
-    if (r.ok) { goodModel = m; return { text: r.text, model: m }; }
+    if (r.ok) { goodModel = m; return { text: r.text, model: m, cut: r.cut }; }
     last = r;
     if (!r.isModelErr) break; // 크레딧/키/네트워크 문제면 다른 모델도 무의미
   }
@@ -238,7 +240,7 @@ async function nvidiaCall(model, prompt, maxTokens, timeout = NV_TIMEOUT) {
     // 추론 전용 모델은 토큰을 생각에 다 써서 본문이 비어 오는 경우가 많음 → 빈 응답은 실패로 보고 다음 모델·Anthropic으로 넘김
     const txt = String((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || "").replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").trim();
     if (!txt) throw { code: 502, msg: "빈 응답(추론 전용 모델 등)", model, gone: true };
-    return txt;
+    return { text: txt, cut: d.choices[0].finish_reason === "length" };
   } catch (e) {
     if (e && e.name === "AbortError") throw { code: 504, msg: "NVIDIA 응답 시간 초과", model, gone: false };
     if (e && e.code) throw e;
@@ -279,9 +281,9 @@ async function nvidiaProvider(prompt, maxTokens, fast) {
   for (const model of list) {
     const left = NV_BUDGET - (Date.now() - t0); if (left < 3000) break;
     try {
-      const text = await nvidiaCall(model, prompt, maxTokens, Math.min(left, fast ? NV_TIMEOUT : NV_TIMEOUT_LONG));
+      const { text, cut } = await nvidiaCall(model, prompt, maxTokens, Math.min(left, fast ? NV_TIMEOUT : NV_TIMEOUT_LONG));
       if (fast) goodNvFast = model; else if (goodNvModel !== model) { goodNvModel = model; console.error("[ai] NVIDIA 모델 선택:", model); }
-      return { text, model };
+      return { text, model, cut };
     } catch (e) {
       last = { code: e.code || 502, msg: e.msg || String(e) };
       if (e && e.gone) { deadNvModels.add(model); if (goodNvModel === model) goodNvModel = null; if (goodNvFast === model) goodNvFast = null; console.error("[ai] NVIDIA 모델 사용 불가(스킵):", model, String(e.msg).slice(0, 90)); }
@@ -298,7 +300,7 @@ async function nvidiaProbe() {
   const _seen = new Set();
   const probeList = [...rankNvModels(await listNvidiaModels()), ...NV_MODELS].filter((m) => m && !_seen.has(m) && _seen.add(m)).slice(0, 6);
   for (const m of probeList) {
-    try { const t = await nvidiaCall(m, "Reply with the single word: OK", 5); candidates.push({ model: m, ok: true, sample: String(t).slice(0, 30) }); if (!chosen) chosen = m; }
+    try { const { text: t } = await nvidiaCall(m, "Reply with the single word: OK", 5); candidates.push({ model: m, ok: true, sample: String(t).slice(0, 30) }); if (!chosen) chosen = m; }
     catch (e) { candidates.push({ model: m, ok: false, code: e && e.code, gone: !!(e && e.gone), msg: String((e && e.msg) || e).replace(/account '[^']*'/gi, "account '…'").slice(0, 120) }); }
   }
   if (chosen) goodNvModel = chosen;
@@ -356,7 +358,7 @@ async function oaiProvider(name, prompt, maxTokens) {
       const txt = String((d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || "").replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").trim();
       if (!txt) { st.dead.add(model); throw { code: 502, msg: "빈 응답" }; }
       if (st.good !== model) { st.good = model; console.error("[ai] " + name + " 모델 선택:", model); }
-      return { text: txt, model };
+      return { text: txt, model, cut: d.choices[0].finish_reason === "length" };
     } catch (e) {
       last = { code: (e && e.code) || (e && e.name === "TimeoutError" ? 504 : 502), msg: (e && e.msg) || String((e && e.message) || e) };
       console.error("[ai] " + name, last.code, model, String(last.msg).slice(0, 120));
@@ -392,7 +394,7 @@ async function callModel(prompt, maxTokens, fast) {
     try {
       const r = await PROVIDERS[name].call(prompt, maxTokens, fast);
       lastProvider = name;
-      return { text: r.text, model: r.model, provider: name };
+      return { text: r.text, model: r.model, provider: name, cut: !!r.cut };
     } catch (e) {
       last = { code: e.code || 502, msg: e.msg || String(e) };
       console.error("[ai] provider '" + name + "' 실패 → 폴백 시도", last.code, String(last.msg).slice(0, 140));
@@ -401,6 +403,11 @@ async function callModel(prompt, maxTokens, fast) {
   throw last;
 }
 
+// 토큰 한도로 끊긴 글: 마지막으로 끝난 문장까지만 남김(소수점은 문장 끝으로 보지 않음). 끝난 문장이 없으면 빈 문자열
+function trimCut(text) {
+  const m = String(text || "").match(/^[\s\S]*[.!?。](?=["'”’)\]]*(?:\s|$))["'”’)\]]*/);
+  return m ? m[0].trim() : "";
+}
 function parseJson(text) {
   let s = text.replace(/```json|```/g, "").trim();
   const a = s.indexOf("{"), b = s.lastIndexOf("}");
@@ -622,11 +629,15 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
       prompt += "\n\nLANGUAGE OVERRIDE: The reader is an American retail investor. Ignore every instruction above to write in Korean: write every text value in clear, natural US English. Keep the exact JSON keys and format required above. Prices in USD; do not mention KRW or Korea unless the data does.";
     }
 
+    let wasCut = false;
+    const CUT_MSG = lang === "en" ? "The answer was cut off. Please try again shortly." : "답변이 중간에 끊겼어요. 잠시 뒤 다시 시도해 주세요.";
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const { text, provider, model } = await callModel(prompt, maxTokens, FAST_TASK);
+        const { text, provider, model, cut } = await callModel(prompt, attempt > 1 && wasCut ? maxTokens * 2 : maxTokens, FAST_TASK);
         logCost(task, maxTokens).catch(() => {});
-        if (!wantJson) { const out = { answer: String(text || "").trim(), provider, _meta: { provider, model, modelName: prettyModel(model), generatedAt: Date.now() } }; return res.status(200).json(out); }
+        // 한도에 걸려 끊긴 답: 종목 분석은 한도를 늘려 한 번 더, 그래도 끊기면 반쪽 분석을 보여 주거나 저장하지 않음
+        if (cut && STOCK_TASKS.has(task)) { wasCut = true; throw { msg: CUT_MSG, code: 0 }; }
+        if (!wantJson) { const ans = cut ? trimCut(text) : String(text || "").trim(); if (!ans) { wasCut = true; throw { msg: CUT_MSG, code: 0 }; } const out = { answer: ans, provider, _meta: { provider, model, modelName: prettyModel(model), generatedAt: Date.now() } }; return res.status(200).json(out); }
         const parsed = parseJson(String(text || ""));
         if (!parsed) { if (attempt < 2) continue; return res.status(502).json({ error: "AI 응답을 읽지 못했어요.", aiUnavailable: true }); }
         if (STOCK_TASKS.has(task)) { delete parsed.signal; delete parsed.score; delete parsed.aiScore; }
