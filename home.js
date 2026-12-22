@@ -1053,7 +1053,8 @@
     };
     window._relOn = relOn;
     window._relNext = function () { var now = Date.now(); return REL.filter(function (x) { return x.at > now; }).slice(0, 3); };
-    window._relTitle = relTitle; window._relHm = hm;    setTimeout(function () { loadRel().then(tick); }, 1500);
+    window._relTitle = relTitle; window._relHm = hm;    // 일정은 바로 불러와 첫 화면 문장에 함께 표시, 알림 확인만 잠시 뒤에
+    var relReady = loadRel(); setTimeout(function () { relReady.then(tick); }, 1500);
     setInterval(tick, 60e3);
   })();
 })();
