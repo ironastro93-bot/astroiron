@@ -49,14 +49,13 @@
 <script>/* 글꼴이 도착할 때마다 화면 전체 배치를 다시 계산해 휴대폰이 멈췄음 → 휴대폰은 한글은 기기 글꼴, Inter는 늦으면 다음 방문부터(optional). PC는 그대로 */(function(){var m=matchMedia("(max-width:899px)").matches,l=document.createElement("link");l.rel="stylesheet";l.href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700"+(m?"&display=optional":"&display=swap");document.head.appendChild(l)})()</script>
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap"/></noscript>
 <meta name="google-adsense-account" content="ca-pub-9617531470345660"/>
-<script>/* 홈일 때만 첫 그림을 미리 받는다(그림은 JS가 그리므로 브라우저가 늦게 발견함) */if(/^\/(en\/?)?(index\.html)?$/.test(location.pathname)&&location.hash.length<2){var l=document.createElement("link");l.rel="preload";l.as="image";l.fetchPriority="high";l.imageSrcset="/img/cover/earth-s.webp 640w, /img/cover/earth-m.webp 828w, /img/cover/earth.webp 1200w";l.imageSizes="(max-width:899px) 100vw, 540px";document.head.appendChild(l)}</script>
 <link rel="stylesheet" href="/ds.css">
-<link rel="stylesheet" href="/app.css?v=187a1d76db">
+<link rel="stylesheet" href="/app.css?v=06ab0e121d">
 <!-- Vercel Web Analytics + Speed Insights (정적 HTML용 · npm 설치 불필요, 대시보드에서 기능 켜면 자동 동작) -->
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
-<link rel="preload" href="/js/app-en.js?v=004a9cb567" as="script"/>
+<link rel="preload" href="/js/app-en.js?v=69dbead19a" as="script"/>
 </head>
 <body>
 <div id="sky"><div class="neb"></div><svg id="stars" style="position:absolute;top:0;left:0;width:100%;height:400px" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"></svg><div id="particles"></div></div>
@@ -86,7 +85,7 @@
   <main id="app"><div style="margin-bottom:22px"><h1>Market Pulse</h1><p class="lede">Indexes, rates, dollar, commodities, and crypto in real time. AI will summarize today’s market for you.</p><div class="srow" style="pointer-events:none;opacity:.7"><input placeholder="Search ticker · company name · e.g. TSLA, Apple" disabled aria-hidden="true"/><button class="btn">Analysis</button></div></div><div class="pstrip"><div class="skel" style="height:52px;flex:1 1 110px"></div><div class="skel" style="height:52px;flex:1 1 110px"></div><div class="skel" style="height:52px;flex:1 1 110px"></div><div class="skel" style="height:52px;flex:1 1 110px"></div><div class="skel" style="height:52px;flex:1 1 110px"></div></div><div style="height:17px"></div><div class="skel" style="height:150px;border-radius:16px;margin-bottom:16px"></div><div class="skel" style="height:150px;border-radius:16px"></div></main>
   <footer style="margin-top:40px">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><img src="/favicon.svg" alt="" width="20" height="20" style="border-radius:5px;display:block"/><span style="font-weight:800;font-family:'Inter',sans-serif;font-size:13px">ASTRO IRON</span></div>
-    <p style="font-size:12px;opacity:.72;line-height:1.6;margin:0 0 12px">A free financial information service for viewing US stocks at a glance. Data may be delayed by up to 15 minutes. All information is for reference only and is not investment advice or a recommendation.</p>
+    <p style="font-size:12px;opacity:.72;line-height:1.6;margin:0 0 12px">A free financial information service for viewing US stocks at a glance in Korean. Data may be delayed by up to 15 minutes. All information is for reference only and is not investment advice or a recommendation.</p>
     <div style="display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px">
       <a href="/en/about.html" style="color:var(--bg);opacity:.9;text-decoration:none;font-size:13px">About</a>
       <a href="/en/tour.html" style="color:var(--bg);opacity:.9;text-decoration:none;font-size:13px">Tour</a>
@@ -116,7 +115,7 @@
   </div>
 </div>
 
-<script src="/js/app-en.js?v=004a9cb567"></script>
+<script src="/js/app-en.js?v=69dbead19a"></script>
 <script>
 /* ═══ 계정·Premium 서버 동기화 + Lemon Squeezy(MoR) 결제 — 설정 시 활성, 미설정 시 기존 방식 유지 ═══ */
 /* 운영자: Lemon Squeezy에서 상품 생성 후 'Buy link'Paste it below to add a payment button to the account page. Leave blank to fall back to the Premium overview. */
@@ -258,7 +257,7 @@ window.openAcct=openAcct; window.closeAcct=closeAcct; window.syncPremiumFromServ
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
 </script>
-<script src="/home.js?v=46029ec193"></script>
+<script src="/home.js?v=af46049858"></script>
 <script src="/account.js?v=b42a309104"></script>
 <script src="/consent.js"></script>
 <script src="/track.js?v=192e57b3b6"></script>

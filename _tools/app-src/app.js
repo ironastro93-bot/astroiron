@@ -1330,7 +1330,7 @@ function paintWorldMap(){
     if(ce&&a2)cent[a2]={cx:(c.cx!=null?c.cx:ce.cx),cy:(c.cy!=null?c.cy:ce.cy),x0:ce.x0,y0:ce.y0,x1:ce.x1,y1:ce.y1};
     const lx=cent[a2]&&cent[a2].cx,ly=cent[a2]&&cent[a2].cy;
     if(ok){
-      if(lx!=null)labels+='<text class="wlbl" x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'" text-anchor="middle">'+esc(nm)+'</text>';
+      if(lx!=null)labels+='<text class="wlbl" data-p="'+(PULSE.has(a2)?1e9:Math.round(ce?ce.area:0))+'" x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'" text-anchor="middle">'+esc(nm)+'</text>';
       if(lx!=null&&PULSE.has(a2))pulses+='<circle class="wdot" cx="'+lx.toFixed(1)+'" cy="'+ly.toFixed(1)+'" r="1.7"/><circle class="wpulse" cx="'+lx.toFixed(1)+'" cy="'+ly.toFixed(1)+'" r="6" style="animation-delay:'+(Math.random()*2).toFixed(2)+'s"/>';
       return '<path d="'+c.d+'" class="wc'+(state.newsCountry===a2?' on':'')+'" tabindex="0" role="button" data-c="'+a2+'" data-nm="'+esc(nm)+'" aria-label="'+esc(nm)+' ⟦뉴스¦News⟧" onkeydown="if(event.key===\'Enter\')openCountry(\''+a2+'\')"></path>';
     }
@@ -1345,7 +1345,19 @@ function paintWorldMap(){
   try{loadWorldHeat()}catch(e){}
 }
 let _map={s:1,x:0,y:0};
-function wApply(){const g=document.getElementById("wg");if(g)g.setAttribute("transform","translate("+_map.x.toFixed(1)+","+_map.y.toFixed(1)+") scale("+_map.s.toFixed(3)+")");const lg=document.getElementById("wlabels");if(lg)lg.setAttribute("font-size",(9/_map.s).toFixed(2));const lg2=document.getElementById("wlabels2");if(lg2)lg2.setAttribute("font-size",(7/_map.s).toFixed(2));const svg=document.getElementById("wsvg");if(svg)svg.classList.toggle("wsvg-zoomed",_map.s>=2.2)}
+function wApply(){const g=document.getElementById("wg");if(g)g.setAttribute("transform","translate("+_map.x.toFixed(1)+","+_map.y.toFixed(1)+") scale("+_map.s.toFixed(3)+")");const svg=document.getElementById("wsvg");if(svg)svg.classList.toggle("wsvg-zoomed",_map.s>=2.2);wLabels()}
+// 나라 이름: 화면에서 늘 같은 크기로 보이고, 겹치면 주요국·넓은 나라를 남기고 숨김(확대하면 다시 나타남)
+function wLabels(){
+  const svg=document.getElementById("wsvg");if(!svg)return;const s=_map.s;
+  if(!svg._lw||svg._lwAt!==innerWidth){svg._lw=svg.getBoundingClientRect().width||1000;svg._lwAt=innerWidth}
+  if(svg._lsz===s+"|"+svg._lw)return;svg._lsz=s+"|"+svg._lw;
+  const u=(window._MW||1000)/svg._lw/s,put=[],seen=new Set();
+  [["wlabels",svg._lw<600?10.5:12,true],["wlabels2",svg._lw<600?9.5:10.5,s>=2.2]].forEach(function(g){
+    const el=document.getElementById(g[0]);if(!el)return;const fs=g[1]*u;el.setAttribute("font-size",fs.toFixed(2));if(!g[2])return;
+    if(!el._ls)el._ls=[...el.children].map(function(t){let w=0;for(const c of t.textContent)w+=c.charCodeAt(0)>0x2E7F?1:.62;return {t:t,x:+t.getAttribute("x"),y:+t.getAttribute("y"),w:w,p:+t.getAttribute("data-p")||0}}).sort(function(a,b){return b.p-a.p});
+    el._ls.forEach(function(l){const hw=l.w*fs/2+2*u,r=[l.x-hw,l.y-fs*.95,l.x+hw,l.y+fs*.35],nm=l.t.textContent,hit=seen.has(nm)||put.some(function(q){return r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]});seen.add(nm);l.t.style.display=hit?"none":"";if(!hit)put.push(r)});
+  });
+}
 function wClamp(){_map.s=Math.max(1,Math.min(12,_map.s));const W=window._MW||1000,H=window._MH||500;_map.x=Math.max(W-W*_map.s,Math.min(0,_map.x));_map.y=Math.max(H-H*_map.s,Math.min(0,_map.y))}
 function curCenter(){const W=window._MW||1000,H=window._MH||500;return [(W/2-_map.x)/_map.s,(H/2-_map.y)/_map.s]}
 // 자연스러운 줌: 배율은 로그-스케일, 중심점은 easeInOutCubic 보간 (구글어스식 flyTo)

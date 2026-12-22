@@ -67,7 +67,7 @@
   .wc{fill:#2f6fd6;stroke:#9ad4ff;stroke-width:1.1;cursor:pointer;transition:fill .12s;vector-effect:non-scaling-stroke;filter:url(#wglow)}
   .wc:hover,.wc:focus{fill:#5ab6ff;outline:none}
   .wc.on{fill:#ffb020;stroke:#ffe6a0}
-  .wlbl{fill:#eaf3ff;stroke:#07152c;stroke-width:2.6;paint-order:stroke;font-weight:800;pointer-events:none;font-family:Inter,system-ui,sans-serif}
+  .wlbl{fill:#eaf3ff;stroke:#07152c;stroke-width:.26em;paint-order:stroke;font-weight:800;pointer-events:none;font-family:Inter,system-ui,sans-serif}
   .wlabel.wlabel-on{border-color:#5aa0ff;color:#eaf4ff;background:rgba(20,60,120,.72)}
   .nrov{position:fixed;inset:0;z-index:120;background:rgba(6,12,24,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .18s}
   .nrov.show{opacity:1;pointer-events:auto}
@@ -81,7 +81,7 @@
   .wlabel{position:absolute;left:12px;top:12px;z-index:4;font-size:12px;font-weight:800;color:#eaf4ff;background:rgba(8,22,44,.62);border:1px solid #234a78;padding:4px 11px;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .15s}
   .wlabel.show{opacity:1}
   .whint{position:absolute;left:12px;bottom:10px;z-index:4;font-size:10.5px;color:rgba(200,220,255,.5);pointer-events:none}
-.wlbl2{fill:#a8c6ee;stroke:#07152c;stroke-width:1.8;paint-order:stroke;font-weight:700;pointer-events:none;font-family:Inter,system-ui,sans-serif;opacity:0;transition:opacity .25s}
+.wlbl2{fill:#a8c6ee;stroke:#07152c;stroke-width:.24em;paint-order:stroke;font-weight:700;pointer-events:none;font-family:Inter,system-ui,sans-serif;opacity:0;transition:opacity .25s}
 .wsvg-zoomed .wlbl2{opacity:.92}
 .wpulse{fill:none;stroke:#7cc4ff;stroke-width:1.2;transform-box:fill-box;transform-origin:center;animation:wpr 2.6s ease-out infinite;pointer-events:none;vector-effect:non-scaling-stroke}
 @keyframes wpr{0%{transform:scale(.28);opacity:.9}70%{transform:scale(2.6);opacity:0}100%{opacity:0}}
@@ -1000,3 +1000,28 @@ html[lang=en] .st-l .up{color:#3DDC84}html[lang=en] .st-l .down{color:#FF6B76}
 #mktPill{min-height:28px;min-width:28px;justify-content:center}
 .sec-link{min-height:28px}
 footer a{min-height:26px;min-width:26px}
+
+/* ── 홈 첫 화면: 지수판을 맨 위에(2026-12-22) ── */
+.h-hero{margin-bottom:var(--s5)}
+.h-idx .qcell.idxc .qc{background:none;padding-left:0}
+@media(min-width:900px){
+  .h-hero{display:grid;grid-template-columns:minmax(0,1fr) 316px;column-gap:var(--s5)}
+  .h-hero>.h-src{grid-column:1/-1}
+  .h-hero .hc-plot{height:250px}
+  .h-hero .h-idx{grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:1fr;gap:var(--s2);margin:0;padding:0 0 0 var(--s5);border-top:0;border-left:1px solid var(--line)}
+  .h-hero .h-idx .qcell.idxc{display:grid;grid-template-columns:minmax(0,1fr) 72px auto;grid-template-areas:"n s p" "n s c";align-items:center;column-gap:var(--s3);text-align:left}
+  .h-hero .idxc .idx-n{grid-area:n;font-size:13.5px;color:var(--ink)}
+  .h-hero .idxc .qp{grid-area:p;justify-self:end;margin:0!important}
+  .h-hero .idxc .qc{grid-area:c;justify-self:end;margin:2px 0 0!important;padding-right:0!important;background:none}
+  .h-hero .idxc .idx-sp{display:block;grid-area:s;margin:0;height:34px}
+  .h-hero .idxc .idx-sp svg{height:34px}
+}
+@media(max-width:640px){.st-l{min-height:270px}.st-lb{padding:18px}
+  /* 지도: 대륙 버튼이 지도를 가리지 않게 위쪽 한 줄로 */
+  .worldwrap{display:flex;flex-direction:column}
+  .worldwrap .wpreset{position:relative;left:auto;top:auto;order:-1;max-width:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:10px 10px 6px}
+  .wpreset::-webkit-scrollbar{display:none}
+  .worldwrap .whud{position:relative;top:auto;right:auto;order:1;flex-direction:row;justify-content:flex-end;padding:4px 10px 0}
+  .worldwrap .whint,.worldwrap .wheatlgd{order:2}
+  .worldwrap .wpreset button{flex:0 0 auto;min-height:34px;padding:0 12px;font-size:12.5px}
+}

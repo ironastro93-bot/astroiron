@@ -411,7 +411,7 @@
   }
   function storiesTop() {
     return '<section class="st" aria-labelledby="stH"><div class="st-h"><h2 id="stH">' + T("오늘의 정리", "Today's reads") + '</h2><a href="' + BP + '">' + T("글 전체 보기", "All articles") + ' →</a></div><div class="st-g">' +
-      '<a class="st-l" href="' + (EN ? "/en/daily" : "/daily") + '" data-st="daily"><img src="' + IMG + 'earth.webp" srcset="' + IMG + "earth-s.webp 640w, " + IMG + "earth-m.webp 828w, " + IMG + 'earth.webp 1200w" sizes="(max-width:899px) 100vw, 540px" width="1200" height="800" alt="" fetchpriority="high" decoding="async">' +
+      '<a class="st-l" href="' + (EN ? "/en/daily" : "/daily") + '" data-st="daily"><img src="' + IMG + 'earth.webp" srcset="' + IMG + "earth-s.webp 640w, " + IMG + "earth-m.webp 828w, " + IMG + 'earth.webp 1200w" sizes="(max-width:899px) 100vw, 540px" width="1200" height="800" alt="" loading="lazy" decoding="async">' +
       '<span class="st-lb"><span class="st-k">' + T("시장 정리", "Market recap") + '</span><b id="stT">' + T("오늘의 미국 증시 한눈에", "The US market at a glance") + '</b><span class="st-q" id="stQ"></span><span class="st-d" id="stD">' + T("지수·섹터·종목 등락과 그날의 실적·지표를 한 페이지로 정리했어요.", "Indices, sectors, movers and the day's releases on one page.") + '</span><span class="st-go">' + T("정리 읽기", "Read the recap") + " →</span></span></a>" +
       '<div class="st-r">' + stories().slice(0, 4).map(stCard).join("") + "</div></div></section>";
   }
@@ -438,9 +438,11 @@
     var brief = typeof morningBriefCardHtml === "function" ? morningBriefCardHtml() : "";
     var Q = [SRC_Y, "@delay"];
     // 1180px 이상: 왼쪽 = 시장 데이터, 오른쪽 = 분위기·내 종목·일정·뉴스 (2단). 더 좁으면 data-o 순서대로 한 줄
+    // 지수판(차트 + 4대 지수): 홈의 첫 화면. 글 카드보다 위
+    var hero =
+      '<section class="card h-hero" aria-label="' + T("주요 지수", "Major indexes") + '"><div id="homeHero" class="hc"><div class="hc-head"><div class="skel" style="height:14px;width:120px"></div><div class="skel" style="height:40px;width:220px;margin-top:10px"></div></div><div class="hc-plot"><div class="skel" style="height:100%"></div></div></div>' +
+      '<div id="idxBoard" class="idxgrid h-idx" role="group" aria-label="' + T("지수 선택", "Choose index") + '">' + skelIdx + "</div>" + stamp([T("지수 추종 ETF", "Index ETFs") + " · " + SRC_Y, "@delay"], "dash_idx") + "</section>";
     var main =
-      '<section class="card h-hero" data-o="1"><div id="homeHero" class="hc"><div class="hc-head"><div class="skel" style="height:14px;width:120px"></div><div class="skel" style="height:40px;width:220px;margin-top:10px"></div></div><div class="hc-plot"><div class="skel" style="height:100%"></div></div></div>' +
-      '<div id="idxBoard" class="idxgrid h-idx" role="group" aria-label="' + T("지수 선택", "Choose index") + '">' + skelIdx + "</div>" + stamp([T("지수 추종 ETF", "Index ETFs") + " · " + SRC_Y, "@delay"], "dash_idx") + "</section>" +
       blk({ o: 10, title: T("섹터 히트맵", "Sector heatmap"), extra: '<span class="sec-note">' + T("SPDR 섹터 ETF", "SPDR sector ETFs") + "</span>", id: "dashSectors", src: Q, key: "dash_sectors" }) +
       blk({ o: 3, pair: 1, title: T("급등락 종목", "Top movers"), extra: '<div class="seg" role="tablist"><button type="button" role="tab" class="mv-tab' + ((window._mvTab || "up") === "up" ? " on" : "") + '" data-t="up" onclick="mvTab(\'up\')">' + T("상승", "Gainers") + '</button><button type="button" role="tab" class="mv-tab' + (window._mvTab === "down" ? " on" : "") + '" data-t="down" onclick="mvTab(\'down\')">' + T("하락", "Losers") + "</button></div>", id: "hMovers", cls: "mv-row", body: '<div class="skel" style="height:150px;flex:1"></div>', src: Q, key: "dash_movers" }) +
       blk({ o: 6, pair: 1, title: T("실시간 인기 종목", "Trending now") + ' <span class="live"><span class="live-dot"></span>LIVE</span>', extra: '<span class="sec-note">' + T("거래량 순", "By volume") + "</span>", id: "dashRank", src: Q, key: "dash_rank" }) +
@@ -459,7 +461,7 @@
       '<div class="h-top"><div class="h-greet"><h1>' + T("오늘의 미국 증시", "US markets today") + "</h1>" + (typeof mktSessionBadge === "function" ? mktSessionBadge() : "") + "</div>" +
       '<div class="srow h-search" id="searchWrap"><svg class="h-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="tin" placeholder="' + T("종목·티커 검색 (예: 엔비디아, TSLA)", "Search stocks (e.g. NVDA, Apple)") + '" value="' + e(state.symbol || "") + '" autocomplete="off" aria-label="' + T("종목 검색", "Search stocks") + '"/><button class="btn" onclick="loadStock()">' + T("검색", "Search") + "</button></div></div>" +
       '<div id="pulseStatus" role="button" tabindex="0" onclick="pollHome()" title="' + T("지금 새로고침", "Refresh now") + '" class="h-status"><span class="live-dot" style="background:var(--faint)"></span> ' + T("실시간 연결 준비 중…", "Connecting to live data…") + "</div>" +
-      storiesTop() +
+      hero + storiesTop() +
       '<div class="h-cols"><div class="h-main">' + main + '</div><div class="h-side">' + side + "</div></div>" + storiesMore();
     bindSearch(); paintPulse(); loadDashboard(); startHomePoll();
     try { Promise.resolve(fillHomeWatch()).then(stampAll, stampAll); } catch (x) {}
