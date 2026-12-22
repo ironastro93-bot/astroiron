@@ -345,7 +345,7 @@
       return '<button type="button" class="cl-row" data-ev="' + e(x.t) + '" onclick="' + act + '"><span class="cl-d' + (dd <= 1 ? " soon" : "") + '">' + dt + '</span><span class="cl-t">' + e(x.t) + '</span><span class="cl-w num">' + (x.at ? new Date(x.at).toLocaleDateString("en-US", { timeZone: TZ, month: "numeric", day: "numeric" }) : mdOf(x.d)) + (tm ? " " + tm : "") + "</span></button>";
     }).join("");
   }
-  window._homeCalPaint = paintHomeCal;
+  window._homeCalPaint = function () { paintHomeCal(); paintStory(); };
 
   /* ---------- hooks into the main script's painters ---------- */
   var _pp = window.paintPulse;
@@ -353,7 +353,7 @@
     try { if (_pp) _pp.apply(this, arguments); } catch (x) {}
     var c = window._collected; // 시세 칸(pulseStrip)을 상단 띠로 옮겼으니, 지수 선택 칸은 여기서 직접 갱신
     if (c && c.indices && !document.getElementById("pulseStrip") && document.getElementById("idxBoard")) { try { window.paintIdxBoard(c.indices); } catch (x) {} }
-    paintTape(); stampAll();
+    paintTape(); stampAll(); paintStory();
   };
   var _rr = window.renderRank;
   if (_rr) window.renderRank = function () { var r = _rr.apply(this, arguments); stampAll(); return r; };
@@ -385,20 +385,47 @@
       rows.map(function (r) { return '<a href="' + pre + r[0] + '" style="display:flex;align-items:center;gap:10px;padding:12px 6px;border-top:1px solid var(--line);text-decoration:none;color:var(--ink)"><span style="flex:1;min-width:0"><span style="display:block;font-weight:700;font-size:14px">' + r[1] + '</span><span style="display:block;font-size:12px;color:var(--faint);margin-top:2px">' + r[2] + '</span></span><span aria-hidden="true" style="color:var(--steel);font-weight:700;font-size:18px">›</span></a>'; }).join("") +
       "</div></section>";
   }
-  // 둘러보기 사진 배너 (한국어 홈, 닫으면 30일간 숨김)
-  function tourBanner() {
-    if (EN) return "";
-    try { var off = +localStorage.getItem("tourBnOff") || 0; if (off && Date.now() - off < 30 * 864e5) return ""; } catch (x) {}
-    return '<div class="tbn" id="tourBn"><a class="tbn-a" href="/tour.html" onclick="try{va(\'event\',{name:\'home_tour_banner\'})}catch(x){}">' +
-      '<img src="/img/tour/hero-desk.webp" width="1920" height="1315" alt="" decoding="async">' +
-      '<span class="tbn-t"><span class="tbn-k">ASTRO IRON 둘러보기</span><b>한국의 밤, 뉴욕의 시장을 읽다.</b><span class="tbn-s">처음 오셨다면 1분 만에 기능을 훑어보세요</span></span>' +
-      '<span class="tbn-go">둘러보기 <span aria-hidden="true">→</span></span></a>' +
-      '<button type="button" class="tbn-x" aria-label="둘러보기 배너 닫기" onclick="hideTourBn()">×</button></div>';
+  /* ---------- 첫 화면 정리글 + 표지 이미지 ---------- */
+  var IMG = "/img/cover/", EN_ = EN ? "-en" : "", BP = (EN ? "/en" : "") + "/blog/";
+  function stories() {
+    return [
+      [BP + "fomc-cpi-explained.html", "fomc", T("금리·물가", "Rates"), T("FOMC와 CPI, 왜 시장이 흔들릴까", "Why FOMC and CPI move stocks"), T("발표 전에 알아둘 핵심만", "What to know before the release")],
+      [BP + "etf-qqq-spy-schd.html", "etf", "ETF", T("QQQ·SPY·SCHD, 무엇이 다를까", "QQQ vs SPY vs SCHD"), T("담긴 종목과 성향으로 비교", "Compared by holdings and style")],
+      [BP + "dividend-us-stocks.html", "dividend", T("배당", "Dividends"), T("미국 배당주 고르는 법", "How to pick dividend stocks"), T("배당수익률보다 먼저 볼 것", "What to check beyond the yield")],
+      [BP + "per-pbr-roe-guide.html", "per", T("지표", "Metrics"), T("PER·PBR·ROE 쉽게 읽기", "P/E, P/B and ROE made simple"), T("숫자 세 개로 기업 살펴보기", "Reading a company in three numbers")],
+      [BP + "us-market-hours-kst.html", "seoul", T("장 시간", "Hours"), T("미국장, 한국 시간으로 언제 열리나", "US market hours, start to finish"), T("프리·정규·애프터 한눈에", "Pre-market, regular, after-hours")],
+      [BP + "usd-krw-exchange.html", "fx", T("환율", "Currency"), T("환율이 내 수익률을 바꾸는 방식", "How exchange rates change returns"), T("원화 환산과 환전 팁", "Conversion basics and tips")],
+      [BP + "nvidia-stock-outlook.html", "chip", T("종목", "Stocks"), T("엔비디아 주가를 움직이는 것들", "What moves Nvidia stock"), T("데이터센터·실적·경쟁", "Data center, earnings, competition")],
+      [BP + "seohak-ant-start.html", "phone" + EN_, T("입문", "Start here"), T("미국주식 처음 시작하기", "Getting started with US stocks"), T("계좌·환전·수수료·세금", "Accounts, fees and taxes")],
+      [EN ? "/en/tour.html" : "/tour.html", "desk" + EN_, T("둘러보기", "Tour"), T("한국의 밤, 뉴욕의 시장을 읽다", "Read the US market, after dark"), T("ASTRO IRON 1분 둘러보기", "ASTRO IRON in one minute")]
+    ];
   }
-  window.hideTourBn = function () {
-    try { localStorage.setItem("tourBnOff", String(Date.now())); } catch (x) {}
-    var b = document.getElementById("tourBn"); if (b) b.remove();
-  };
+  function stCard(a) {
+    return '<a class="st-c" href="' + a[0] + '" data-st="' + a[1] + '"><span class="st-im"><img src="' + IMG + a[1] + '-s.webp" width="640" height="427" alt="" loading="lazy" decoding="async"></span>' +
+      '<span class="st-b"><span class="st-k">' + a[2] + '</span><b>' + a[3] + '</b><span class="st-s">' + a[4] + "</span></span></a>";
+  }
+  function storiesTop() {
+    return '<section class="st" aria-labelledby="stH"><div class="st-h"><h2 id="stH">' + T("오늘의 정리", "Today's reads") + '</h2><a href="' + BP + '">' + T("글 전체 보기", "All articles") + ' →</a></div><div class="st-g">' +
+      '<a class="st-l" href="' + (EN ? "/en/daily" : "/daily") + '" data-st="daily"><img src="' + IMG + 'earth.webp" srcset="' + IMG + "earth-s.webp 640w, " + IMG + 'earth.webp 1200w" sizes="(max-width:899px) 100vw, 540px" width="1200" height="800" alt="" fetchpriority="high" decoding="async">' +
+      '<span class="st-lb"><span class="st-k">' + T("시장 정리", "Market recap") + '</span><b id="stT">' + T("오늘의 미국 증시 한눈에", "The US market at a glance") + '</b><span class="st-q" id="stQ"></span><span class="st-d" id="stD">' + T("지수·섹터·종목 등락과 그날의 실적·지표를 한 페이지로 정리했어요.", "Indices, sectors, movers and the day's releases on one page.") + '</span><span class="st-go">' + T("정리 읽기", "Read the recap") + " →</span></span></a>" +
+      '<div class="st-r">' + stories().slice(0, 4).map(stCard).join("") + "</div></div></section>";
+  }
+  function storiesMore() {
+    return '<section class="st st-more" aria-labelledby="stM"><div class="st-h"><h2 id="stM">' + T("더 읽어보기", "Keep reading") + '</h2><a href="' + BP + '">' + T("글 전체 보기", "All articles") + ' →</a></div><div class="st-r">' + stories().slice(4).map(stCard).join("") + "</div></section>";
+  }
+  // 큰 카드의 숫자·문장: 화면에 이미 받은 시세와 공식 일정으로만 만듦(AI 아님)
+  function paintStory() {
+    var q = document.getElementById("stQ"), d = document.getElementById("stD"); if (!q || !d) return;
+    var L = [["SPY", "S&P 500"], ["QQQ", T("나스닥 100", "Nasdaq 100")], ["DIA", T("다우", "Dow")]].map(function (p) { var x = findIdx(p[0]); return x && x.changePercent != null ? [p[1], x.changePercent] : null; }).filter(Boolean);
+    if (L.length) q.innerHTML = L.map(function (x) { return "<span>" + x[0] + ' <em class="' + sgn(x[1]) + '">' + pct(x[1]) + "</em></span>"; }).join("");
+    var out = [], mv = (window._movers || []).filter(function (x) { return x && x.changePercent != null; }).sort(function (a, b) { return Math.abs(b.changePercent) - Math.abs(a.changePercent); })[0];
+    if (mv) out.push(T("주요 종목 중에서는 " + (mv.name || mv.symbol) + "(" + mv.symbol + ")의 움직임이 " + pct(mv.changePercent) + "로 가장 컸어요.", "Among tracked large caps, " + (mv.name || mv.symbol) + " (" + mv.symbol + ") moved the most at " + pct(mv.changePercent) + "."));
+    var ev = null; try { ev = calRows().filter(function (x) { return x.kind === "econ" && x.at > Date.now(); }).sort(function (a, b) { return a.at - b.at; })[0]; } catch (x) {}
+    if (ev) { var w = new Date(ev.at), nm = String(ev.t).replace(/^[^A-Za-z0-9가-힣]+/, "");
+      out.push(T("다음 주요 발표는 ", "Next release: ") + nm + T(", 한국 시간 ", ", ") + w.toLocaleDateString(LOCALE, { timeZone: TZ, month: EN ? "short" : "long", day: "numeric" }) + " " + w.toLocaleTimeString(LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) + T("이에요.", " ET.")); }
+    if (out.length) { var t = out.join(" "); if (d.textContent !== t) d.textContent = t; }
+  }
+  document.addEventListener("click", function (ev) { var a = ev.target.closest && ev.target.closest("[data-st]"); if (a) try { va("event", { name: "home_story", data: { id: a.dataset.st } }); } catch (x) {} });
   window.renderHome = function () {
     state.homeMore = true;
     var recent = getList("recent"), watch = getList("watchlist");
@@ -427,12 +454,12 @@
       '<div class="h-top"><div class="h-greet"><h1>' + T("오늘의 미국 증시", "US markets today") + "</h1>" + (typeof mktSessionBadge === "function" ? mktSessionBadge() : "") + "</div>" +
       '<div class="srow h-search" id="searchWrap"><svg class="h-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="tin" placeholder="' + T("종목·티커 검색 (예: 엔비디아, TSLA)", "Search stocks (e.g. NVDA, Apple)") + '" value="' + e(state.symbol || "") + '" autocomplete="off" aria-label="' + T("종목 검색", "Search stocks") + '"/><button class="btn" onclick="loadStock()">' + T("검색", "Search") + "</button></div></div>" +
       '<div id="pulseStatus" onclick="pollHome()" title="' + T("지금 새로고침", "Refresh now") + '" class="h-status"><span class="live-dot" style="background:var(--faint)"></span> ' + T("실시간 연결 준비 중…", "Connecting to live data…") + "</div>" +
-      tourBanner() +
-      '<div class="h-cols"><div class="h-main">' + main + '</div><div class="h-side">' + side + "</div></div>";
+      storiesTop() +
+      '<div class="h-cols"><div class="h-main">' + main + '</div><div class="h-side">' + side + "</div></div>" + storiesMore();
     bindSearch(); paintPulse(); loadDashboard(); startHomePoll();
     try { Promise.resolve(fillHomeWatch()).then(stampAll, stampAll); } catch (x) {}
     try { loadMorningBrief(); } catch (x) {}
-    loadHomeNews(); paintHomeCal(); stampAll();
+    loadHomeNews(); paintHomeCal(); paintStory(); stampAll();
     var cached = typeof cGet === "function" && cGet("dash_idx");
     if (cached && cached.indices) { window._collected = window._collected || {}; window._collected.indices = window._collected.indices || cached.indices; window.paintIdxBoard(cached.indices); }
     if (!document.getElementById("homeHero").dataset.sym) mountHero();
