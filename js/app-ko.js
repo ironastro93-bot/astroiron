@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 d287f8fe07)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 76ecc51770)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -1484,7 +1484,7 @@ function renderNews(){
   <p class="lede" style="margin-bottom:12px">${watch?"내 관심종목 관련 뉴스만 모아서. 제목·출처·원문 링크만 표시합니다.":world?"선택한 나라의 최근 24시간 경제·국내 뉴스. 제목·출처·원문 링크만 표시합니다.":"미국 증시 헤드라인과 글로벌 뉴스. 제목·출처·원문 링크만 표시하고, 요약·감성 분석은 AI가 생성합니다."}</p>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
     <select class="sel" aria-label="나라 선택" onchange="setNewsCountry(this.value)">${newsCountryOpts()}</select>
-    <div style="display:flex;gap:6px"><button class="chip ${watch?"on":""}" style="white-space:nowrap" onclick="setNewsWatch(${watch?"false":"true"})">관심종목</button><button class="chip" style="white-space:nowrap" onclick="aiNewsSentiment()">감성분석</button><button class="chip ${state.newsKo?"on":""}" style="white-space:nowrap" onclick="toggleNewsKo()">${state.newsKo?"🇰🇷 한국어 ✓":"🇬🇧 원문(영어)"}</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="chip ${watch?"on":""}" style="white-space:nowrap" onclick="setNewsWatch(${watch?"false":"true"})">관심종목</button><button class="chip" style="white-space:nowrap" onclick="aiNewsSentiment()">감성분석</button><button class="chip ${state.newsKo?"on":""}" style="white-space:nowrap" onclick="toggleNewsKo()">${state.newsKo?"🇰🇷 한국어 ✓":"🇬🇧 원문(영어)"}</button></div>
   </div>
   <div class="chiprow">${cats.map(c=>`<button class="chip ${cat===c?"on":""}" onclick="setNewsCat('${c}')">${c}</button>`).join("")}</div>
   ${newsSentBanner()}${body}`;

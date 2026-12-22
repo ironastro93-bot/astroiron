@@ -434,8 +434,14 @@ function parseJson(text) {
   }
 }
 
+// 외부 AI의 오류 원문(영어·모델 이름 등)은 logErr에만 남기고, 이용자에게는 무엇을 하면 되는지만 알림
+const ERR_BUSY = "지금 AI 이용이 몰려 있어요. 잠시 뒤 다시 시도해 주세요.", ERR_SLOW = "AI 답변이 늦어지고 있어요. 잠시 뒤 다시 시도해 주세요.", ERR_DOWN = "지금은 AI 답변을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+const userErr = (e) => (e && e.cut ? e.msg : e && e.code === 429 ? ERR_BUSY : e && e.code === 504 ? ERR_SLOW : ERR_DOWN);
 // 영어판(/en/) 이용자에게 가는 오류 문구. 여기 없는 한국어 오류는 일반 문구로 바꿈
 const EN_ERR = {
+  [ERR_BUSY]: "The AI is busy right now. Please try again shortly.",
+  [ERR_SLOW]: "The AI is taking too long to answer. Please try again shortly.",
+  [ERR_DOWN]: "The AI could not answer right now. Please try again shortly.",
   "요청이 많습니다. 잠시 후 다시 시도해 주세요.": "Too many requests. Please try again shortly.",
   "요청 본문이 너무 큽니다.": "The request is too large.",
   "SEC 공시 원문(sec.gov) 링크만 요약할 수 있어요.": "Only original SEC filings (sec.gov) can be summarized.",
@@ -667,8 +673,8 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
         const { text, provider, model, cut } = await callModel(prompt, attempt > 1 && wasCut ? maxTokens * 2 : maxTokens, FAST_TASK);
         logCost(task, maxTokens).catch(() => {});
         // 한도에 걸려 끊긴 답: 종목 분석은 한도를 늘려 한 번 더, 그래도 끊기면 반쪽 분석을 보여 주거나 저장하지 않음
-        if (cut && STOCK_TASKS.has(task)) { wasCut = true; throw { msg: CUT_MSG, code: 0 }; }
-        if (!wantJson) { const ans = cut ? trimCut(text) : String(text || "").trim(); if (!ans) { wasCut = true; throw { msg: CUT_MSG, code: 0 }; } const out = { answer: ans, provider, _meta: { provider, model, modelName: prettyModel(model), generatedAt: Date.now() } }; return res.status(200).json(out); }
+        if (cut && STOCK_TASKS.has(task)) { wasCut = true; throw { msg: CUT_MSG, code: 0, cut: true }; }
+        if (!wantJson) { const ans = cut ? trimCut(text) : String(text || "").trim(); if (!ans) { wasCut = true; throw { msg: CUT_MSG, code: 0, cut: true }; } const out = { answer: ans, provider, _meta: { provider, model, modelName: prettyModel(model), generatedAt: Date.now() } }; return res.status(200).json(out); }
         const parsed = parseJson(String(text || ""));
         if (!parsed) { if (attempt < 2) continue; return res.status(502).json({ error: "AI 응답을 읽지 못했어요.", aiUnavailable: true }); }
         if (STOCK_TASKS.has(task)) { delete parsed.signal; delete parsed.score; delete parsed.aiScore; }
@@ -685,7 +691,7 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
         return res.status(200).json(parsed);
       } catch (e) {
         logErr(task, (e && (e.msg || e.message)) || e).catch(() => {});
-        if (attempt >= 2 || e.code === 429 || e.code === 504) return res.status(200).json({ error: e.msg || "AI 오류.", aiUnavailable: true });
+        if (attempt >= 2 || e.code === 429 || e.code === 504) return res.status(200).json({ error: userErr(e), aiUnavailable: true });
       }
     }
     return res.status(200).json({ error: "AI 오류.", aiUnavailable: true });
