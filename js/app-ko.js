@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 fc4dfd4f69)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 6ec755d09b)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -1611,7 +1611,7 @@ function syncHash(){_hashGuard=true;try{
 }catch(e){}setTimeout(function(){_hashGuard=false},60);}
 function routeFromHash(){
   const h=decodeURIComponent((location.hash||"").replace(/^#/,"")).trim();
-  if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}const vs=["home","market","watchlist","portfolio","paper","calc","alerts","my","cal","compare","news","map"];if(h==="board"){switchView("my");return}if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
+  if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}if(h==="market"){switchView("home");return}const vs=["home","watchlist","portfolio","paper","calc","alerts","my","cal","compare","news","map"];if(h==="board"){switchView("my");return}if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
   var mp=(location.pathname||"").match(/^\/stock\/([A-Za-z0-9.]{1,6})\/?$/);
   if(mp){loadStock(mp[1].toUpperCase());return}
   switchView("home")}

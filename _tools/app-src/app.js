@@ -1614,7 +1614,7 @@ function syncHash(){_hashGuard=true;try{
 }catch(e){}setTimeout(function(){_hashGuard=false},60);}
 function routeFromHash(){
   const h=decodeURIComponent((location.hash||"").replace(/^#/,"")).trim();
-  if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}const vs=["home","market","watchlist","portfolio","paper","calc","alerts","my","cal","compare","news","map"];if(h==="board"){switchView("my");return}if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
+  if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}if(h==="market"){switchView("home");return}const vs=["home","watchlist","portfolio","paper","calc","alerts","my","cal","compare","news","map"];if(h==="board"){switchView("my");return}if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
   var mp=(location.pathname||""⟦).match(/^\/stock\/([A-Za-z0-9.]¦).match(/^\/en\/stock\/([A-Za-z0-9.]⟧{1,6})\/?$/);
   if(mp){loadStock(mp[1].toUpperCase());return}
   switchView("home")}
