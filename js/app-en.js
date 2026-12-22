@@ -1766,19 +1766,24 @@ window.addBoard=async()=>{
   if(window._boardSending)return;window._boardSending=true;let _a=null;
   try{_a=await aiModerate([{n:nick,t:v}],6000)}finally{window._boardSending=false}
   if(_a&&_a[0]&&_a[0].b){toast(_MOD_MSG[_a[0].c]||"This message contains inappropriate content");return}
+  let postId=null;
   if(boardShared()){
     if(el){el.value="";el.focus()}
-    try{await _fb.db.collection("board").add({uid:_fb.user.uid,name:nick,text:v,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()})}catch(e){toast("Send failed · Please try again")}
+    try{const ref=await _fb.db.collection("board").add({uid:_fb.user.uid,name:nick,text:v,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()});postId=ref&&ref.id}catch(e){toast("Send failed · Please try again")}
   }else{
     const at=new Date().toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
     const list=getList("board");list.push({id:Date.now(),name:nick,text:v,at});setList("board",list);if(el){el.value="";el.focus()}paintBoardMsgs(true);
   }
-  if(/아이언봇|@?ironbot/i.test(v))ironbotReply(v);
+  if(/아이언봇|@?ironbot/i.test(v)&&(postId||!boardShared()))ironbotReply(v,postId);
 };
-async function ironbotReply(q){
+// 공유 토론방: 서버가 글을 직접 읽고 모두에게 보이는 답변을 게시(posted). 게시하지 못한 답변은 이 기기에만 표시
+async function ironbotReply(q,postId){
   try{
     toast("Analyzing…");
-    const r=await aiApi("board_qa",null,q);
+    const r=await aiApi("board_qa",null,q,null,postId?{postId}:null);
+    if(r&&r.posted){try{trackEvent("ironbot_ask",{})}catch(e){}return}
+    if(r&&r.botLimit){toast(r.error);return}
+    if(r&&r.limited)return; // 안내는 aiApi가 이미 표시
     const ans=(r&&!r.aiUnavailable&&r.answer)?String(r.answer).slice(0,900):"Could not generate a reply right now. Please try again shortly and include 'Ironbot' in your question.";
     if(boardShared()){
       (window._botLocal=window._botLocal||[]).push({id:"bot"+Date.now(),uid:"__ironbot_local__",name:"Ironbot",text:ans,bot:true,local:true,t:Date.now()});paintBoardMsgs(true);
