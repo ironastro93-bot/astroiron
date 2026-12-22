@@ -98,7 +98,9 @@ async function httpChecks() {
     record("보안·설정", "보안 헤더", !miss.length, miss.length ? "없음: " + miss.join(", ") : "5종 있음");
     // 홈이 참조하는 버전 붙은 자산이 모두 열리는지
     const refs = [...new Set([...x.body.matchAll(/(?:src|href)="(\/[^"?]+\?v=[a-z0-9]+)"/g)].map((m) => m[1]))];
-    for (const a of refs) { const y = await get(a); record("자산", a, y.r.status === 200, "상태 " + y.r.status); }
+    for (const a of refs) { const y = await get(a), age = +((y.r.headers.get("cache-control") || "").match(/max-age=(\d+)/) || [])[1] || 0;
+      // 배포가 바뀌는 순간 옛 파일을 받은 브라우저가 오래 붙들지 않도록 JS·CSS 저장 기간은 하루 이하
+      const long = /\.(js|css)\?/.test(a) && age > 86400; record("자산", a, y.r.status === 200 && !long, "상태 " + y.r.status + (long ? " · 저장 기간이 너무 김(" + age + "초)" : "")); }
     if (!refs.length) record("자산", "버전 붙은 JS·CSS", false, "홈에서 찾지 못함");
   } catch (e) { record("보안·설정", "보안 헤더", false, e.message); }
   { const x = await get("/robots.txt"); record("보안·설정", "robots.txt에 /out/ 제외", /Disallow: \/out\//.test(x.body), ""); }

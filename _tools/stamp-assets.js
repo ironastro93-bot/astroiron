@@ -1,5 +1,5 @@
 // 앱 본체 JS(/js/app-ko.js, /js/app-en.js)의 버전 표시(?v=해시)를 갱신한다.
-// 이 파일들은 1년 캐시(immutable)로 내려가므로, JS를 고친 뒤에는 반드시 실행: node _tools/stamp-assets.js
+// 이 파일들은 브라우저에 1시간 저장되므로, 고친 내용이 바로 보이려면 JS를 고친 뒤 반드시 실행: node _tools/stamp-assets.js
 // 처음 실행 시(index.html 안에 큰 인라인 스크립트가 있으면) 그 스크립트를 js/ 파일로 옮긴다.
 import fs from "fs";
 import path from "path";
