@@ -1,3 +1,4 @@
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 2c970a74ca)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -1182,7 +1183,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-en.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=88c97b6b1f";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=003eb21f06";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load the portfolio. Please refresh.</div>'})}
 // ═══ 뷰: 계산기 ═══
 window.calcExample=(k)=>{const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v};if(k==="r"){set("r_buy",180);set("r_sell",200);set("r_qty",10);calcReturn()}else if(k==="c"){set("c_p",1000);set("c_r",8);set("c_y",10);calcCompound()}else if(k==="d"){set("d_inv",10000);set("d_y",4);calcDiv()}};

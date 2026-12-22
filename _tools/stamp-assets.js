@@ -3,22 +3,14 @@
 // 처음 실행 시(index.html 안에 큰 인라인 스크립트가 있으면) 그 스크립트를 js/ 파일로 옮긴다.
 import fs from "fs";
 import path from "path";
-import crypto from "crypto";
 import { fileURLToPath } from "url";
-import { buildLang } from "./build-lang.mjs";
+import { buildLang, sum } from "./build-lang.mjs";
 const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAIRS = [["index.html", "js/app-ko.js"], ["en/index.html", "js/app-en.js"]];
 fs.mkdirSync(path.join(R, "js"), { recursive: true });
 // 한·영 공용 원본(_tools/app-src)에서 js/*-ko.js·*-en.js 생성 (가장 먼저)
 buildLang();
-// 0) 나중에 불러오는 조각(js/paper-ko.js 등)의 ?v=해시를 앱 본체 안에서 먼저 갱신 (그다음 본체 해시)
-for (const [app, part] of [["js/app-ko.js", "js/paper-ko.js"], ["js/app-en.js", "js/paper-en.js"], ["js/app-ko.js", "js/portfolio-ko.js"], ["js/app-en.js", "js/portfolio-en.js"]]) {
-  const ap = path.join(R, app), pp = path.join(R, part); if (!fs.existsSync(pp)) continue;
-  const v = crypto.createHash("sha1").update(fs.readFileSync(pp)).digest("hex").slice(0, 10);
-  const s0 = fs.readFileSync(ap, "utf8"), s1 = s0.split(`/${part}?v=`).map((p, i) => (i === 0 ? p : p.replace(/^[0-9a-f]*/, v))).join(`/${part}?v=`);
-  if (s1 !== s0) fs.writeFileSync(ap, s1);
-  console.log(app, "->", part, "v=" + v);
-}
+// 나중에 불러오는 조각(paper·portfolio)의 ?v=는 buildLang이 app 파일을 만들 때 넣음. 해시는 줄바꿈 방식과 무관(sum)
 for (const [html, js] of PAIRS) {
   const hp = path.join(R, html), jp = path.join(R, js);
   let s = fs.readFileSync(hp, "utf8");
@@ -33,7 +25,7 @@ for (const [html, js] of PAIRS) {
     console.log("extracted", html, "->", js, big[1].length);
   }
   // 2) 해시 갱신
-  const v = crypto.createHash("sha1").update(fs.readFileSync(jp)).digest("hex").slice(0, 10);
+  const v = sum(fs.readFileSync(jp));
   const n0 = s;
   s = s.split(`/${js}?v=`).map((part, i) => (i === 0 ? part : part.replace(/^[0-9a-f]*/, v))).join(`/${js}?v=`);
   if (s !== n0 || big) fs.writeFileSync(hp, s);
@@ -44,7 +36,7 @@ const SHARED = ["home.js", "account.js", "track.js", "app.css"];
 for (const html of ["index.html", "en/index.html"]) {
   const hp = path.join(R, html); let s = fs.readFileSync(hp, "utf8"); const n0 = s;
   for (const f of SHARED) {
-    const v = crypto.createHash("sha1").update(fs.readFileSync(path.join(R, f))).digest("hex").slice(0, 10);
+    const v = sum(fs.readFileSync(path.join(R, f)));
     const ef = f.replace(".", "[.]");
     s = s.replace(new RegExp("([\"'])/" + ef + "(?:[?]v=[0-9a-f]*)?(?=[\"'])", "g"), (m0, q) => `${q}/${f}?v=${v}`);
   }
