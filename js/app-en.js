@@ -1546,11 +1546,10 @@ async function checkAlerts(){
 }
 function startAlertPoll(){if(window._alertPoll)return;checkAlerts();window._alertPoll=setInterval(checkAlerts,60000)}
 function stopAlertPoll(){if(window._alertPoll){clearInterval(window._alertPoll);window._alertPoll=null}}
-const LANDING=new Set("aapl abnb adbe amd amzn arm asml avgo ba baba coin cost cpng crm dis googl hood intc ionq jpm ko lly mcd meta msft mu nflx nke nvda nvo orcl pdd pltr pypl qcom qqq rivn rklb sbux schd shop smci sofi spy tsla tsm uber v".split(" "));
 window.shareStock=async(sym)=>{
   const low=(sym||"").toLowerCase();
   // 공유 링크는 크롤러(카톡·X 등)가 종목별 미리보기를 읽도록: 랜딩 있으면 정적 랜딩, 없으면 실주소 경로
-  const url=LANDING.has(low)?(location.origin+"/en/stocks/"+low+".html"):(location.origin+"/en/stock/"+sym);
+  const url=SEO_PAGES.has(low)?(location.origin+"/en/stocks/"+low+".html"):(location.origin+"/en/stock/"+sym);
   let txt=sym+" · View real-time quotes and AI analysis on ASTRO IRON";
   try{const d=state.data;if(d&&d.symbol===sym&&d.quote&&d.quote.price!=null){const nm=(d.profile&&d.profile.name)||sym;const c=d.quote.changePercent||0;txt=nm+" ("+sym+") $"+fmt(d.quote.price)+" "+(c>=0?"▲":"▼")+" "+fmt(Math.abs(c))+"% · ASTRO IRON";}}catch(e){}
   if(navigator.share){try{await navigator.share({title:"ASTRO IRON · "+sym,text:txt,url:url});try{trackEvent("share_stock",{ticker:sym})}catch(_){}return}catch(e){if(e&&e.name==="AbortError")return}}
