@@ -127,6 +127,26 @@ async function stockData(sym) {
   _stockCache.set(sym, { t: Date.now(), d });
   return d;
 }
+// 이름 + 티커 표기: 이름이 곧 티커면 한 번만(UPS), 이름에 괄호가 있으면 합쳐서(알파벳(구글, GOOGL))
+function symLabel(name, sym, en) {
+  if (name.toUpperCase() === sym) return name;
+  const p = name.match(/^(.*\([^()]*)\)$/);
+  return p ? `${p[1]}, ${sym})` : `${name}${en ? " " : ""}(${sym})`;
+}
+// 검색 결과 설명: 틀 문장 대신 종목별 실제 수치. 자주 바뀌는 현재가는 넣지 않음(검색 결과에 옛 가격이 남기 때문)
+function stockDesc(tplDesc, name, sym, d, en) {
+  const m0 = tplDesc.match(en ? /^.*? live price, .*? — free\.\s*(.*)$/ : /^.*? 실시간 주가·차트·재무·배당·투자의견·최근 뉴스와 AI 분석을 한국어로 무료 제공\.\s*(.*)$/);
+  if (!m0) return null; // 직접 쓴 설명은 그대로
+  const n = (v) => (typeof v === "number" && isFinite(v) && v > 0 ? v : null), m = d.m || {}, hl = d.hl, ne = nextEarn(d), F = [];
+  if (n(m.peTTM) && m.peTTM < 1000) F.push(en ? `P/E ${m.peTTM.toFixed(1)}` : `PER ${m.peTTM.toFixed(1)}배`);
+  if (n(m.dividendYieldIndicatedAnnual)) F.push(`${en ? "dividend yield" : "배당수익률"} ${m.dividendYieldIndicatedAnnual.toFixed(2)}%`);
+  if (hl && hl.hi > hl.lo) F.push(`${en ? "52-week range" : "52주 범위"} ${usd2(hl.lo)}–${usd2(hl.hi)}`);
+  if (ne && !ne.est) { const dt = new Date(ne.day + "T12:00:00Z"); F.push(en ? `next earnings ${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(dt)}` : `다음 실적 발표 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`); }
+  if (!F.length) return null;
+  const lb = escH(symLabel(name, sym, en)), tag = m0[1].trim();
+  return en ? `${lb} stock price and chart. ${tag ? tag + " " : ""}${escH(F.join(", ").replace(/^./, (c) => c.toUpperCase()))}. Free live quotes and AI analysis.`
+            : `${lb} 주가와 차트. ${tag ? tag + " " : ""}${escH(F.join(", "))}. 실시간 시세와 AI 분석 무료.`;
+}
 function stockBlock(sym, name, d, en, koNews) {
   const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
   const usd = (v) => (num(v) == null ? null : "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -153,8 +173,9 @@ function stockBlock(sym, name, d, en, koNews) {
   const S = [];
   if (q && num(q.price) != null) {
     const cp = num(q.changePercent);
-    S.push(en ? `${name} (${sym}) last traded at ${usd(q.price)}${cp != null ? `, ${cp >= 0 ? "up" : "down"} ${Math.abs(cp).toFixed(2)}% from the previous close` : ""}.`
-              : `${name}(${sym}) 주가는 ${usd(q.price)}${cp != null ? `로 전일보다 ${Math.abs(cp).toFixed(2)}% ${cp >= 0 ? "올랐습니다" : "내렸습니다"}` : "입니다"}.`);
+    const flat = cp != null && Math.abs(cp) < 0.005, lb = symLabel(name, sym, en);
+    S.push(en ? `${lb} last traded at ${usd(q.price)}${flat ? ", unchanged from the previous close" : cp != null ? `, ${cp >= 0 ? "up" : "down"} ${Math.abs(cp).toFixed(2)}% from the previous close` : ""}.`
+              : `${lb} 주가는 ${usd(q.price)}${flat ? "로 전일 종가와 같습니다" : cp != null ? `로 전일보다 ${Math.abs(cp).toFixed(2)}% ${cp >= 0 ? "올랐습니다" : "내렸습니다"}` : "입니다"}.`);
     const hi = num(m["52WeekHigh"]), lo = num(m["52WeekLow"]);
     if (hi && lo && hi > lo) {
       const off = ((q.price - hi) / hi) * 100, posn = Math.round(((q.price - lo) / (hi - lo)) * 100);
@@ -320,15 +341,19 @@ async function stockPage(t, en) {
   if (!tpl) return null;
   const sym = t.toUpperCase();
   const name = ((tpl.match(/<h1>([^<]+?)\s*<span/) || [])[1] || sym).trim().replace(/&amp;/g, "&"); // 템플릿의 &amp; → & (출력할 때 다시 이스케이프)
-  let block = "", up = { html: "", faq: [] };
+  let block = "", up = { html: "", faq: [] }, sd = null;
   try {
-    const d = await stockData(sym);
+    const d = sd = await stockData(sym);
     const koNews = !en && d.news.length ? await toKo(d.news.map((n) => n.title)) : null;
     block = stockBlock(sym, name, d, en, koNews);
     up = upcomingCard(sym, name, d, en);
   } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
   let html = tpl.replace(/<title>([^<]*)<\/title>/, (m0, t0) => { const len = (x) => x.replace(/&amp;/g, "&").length; if (len(t0) <= 70) return m0; let t1 = t0.replace(/ \| ASTRO IRON$/, ""); if (len(t1) > 70) t1 = t1.replace(" Stock Price, Chart &amp; Outlook ", " Price &amp; Outlook "); return `<title>${t1}</title>`; }).replace("</head>", STOCK_CSS + "</head>")
     .replace(/content="https:\/\/astroiron\.com\/og-v2(-en)?\.png"/, `content="https://astroiron.com/og/stock/${t}${en ? "-en" : ""}.png"`);
+  if (sd) { // 검색·공유 설명을 종목별 실제 수치로
+    const de = stockDesc((html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "", name, sym, sd, en);
+    if (de) html = html.replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g, (m0, a) => a + de + '"');
+  }
   const iN = html.indexOf('<div class="card note">'), i = iN > 0 ? iN : html.indexOf('<div class="card"><h2>'); // 시세·지표 → 직접 쓴 해설 순서
   const peersH = block ? await sectorPeersHtml(sym, en).catch(() => "") : "";
   const etfB = block ? await etfInfoBlock(sym, en).catch(() => ({ html: "", faq: [] })) : { html: "", faq: [] };
@@ -341,6 +366,7 @@ async function stockPage(t, en) {
       try { const o = JSON.parse(js); o.mainEntity = [...up.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })), ...(o.mainEntity || [])]; return `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, "\\u003c")}</script>`; } catch { return m0; }
     });
   }
+  { const dup = `${name}${en ? " " : ""}(${sym})`, lb = symLabel(name, sym, en); if (dup !== lb) for (const [a, b] of new Set([[dup, lb], [escH(dup), escH(lb)]])) html = html.split(a).join(b); } // "UPS(UPS)", "알파벳(구글)(GOOGL)" 정리
   { const sb = SHARE_BAR[en ? "en" : "ko"], fq = html.search(/<div class="card"><h2>(?:자주 묻는 질문|FAQ)<\/h2>/); html = fq > 0 ? html.slice(0, fq) + sb + html.slice(fq) : html.replace('<footer class="sf"', sb + '<footer class="sf"'); }
   return html;
 }
