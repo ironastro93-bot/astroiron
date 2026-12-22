@@ -46,8 +46,7 @@ async function hl52Page(en) {
   const table = (list, mode) => `<table class="wt"><tr><th>${en ? "Stock" : "종목"}</th><th>${en ? "Price" : "현재가"}</th><th>${en ? "Day" : "전일 대비"}</th><th>${mode === "lo" ? (en ? "vs. 52w low" : "52주 최저가 대비") : (en ? "vs. 52w high" : "52주 최고가 대비")}</th></tr>`
     + list.map((x) => `<tr><td>${link(x)}</td><td>${usd2(x.price)}</td><td class="${cls(x.cp)}">${sgn(x.cp, 2)}</td><td>${mode === "lo" ? sgn(x.offLo) + `<div class="meta">${en ? "Low" : "최저"} ${usd2(x.lo)}</div>` : sgn(x.offHi) + `<div class="meta">${en ? "High" : "최고"} ${usd2(x.hi)}</div>`}</td></tr>`).join("") + `</table>`;
   const none = `<p class="note">${en ? "None today." : "오늘은 없습니다."}</p>`;
-  let body = `<style>.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}.wt td,.wt th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}.wt td:first-child,.wt th:first-child{text-align:left}.wt .meta{font-size:11.5px}.up{color:#E5484D;font-weight:700}.dn{color:#3B6FE0;font-weight:700}</style>`;
-  if (en) body = body.replace("#E5484D", "#16A34A").replace("#3B6FE0", "#DC2626");
+  let body = `<style>.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}.wt td,.wt th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}.wt td:first-child,.wt th:first-child{text-align:left}.wt .meta{font-size:11.5px}.up{color:var(--up);font-weight:700}.dn{color:var(--down);font-weight:700}</style>`;
   if (!R.length) body += `<p class="note">${en ? "Market data could not be loaded right now. Please check back shortly." : "지금 시장 데이터를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
   else {
     body += `<div class="card"><p style="margin:0;line-height:1.8">${escH(S.join(" "))}</p></div>`;
@@ -142,7 +141,7 @@ function capFmt(v, en) { // v = 달러
 }
 const pctF = (v, sign, dg = 1) => (v == null || !isFinite(v) ? "–" : (sign && v > 0 ? "+" : "") + v.toFixed(dg) + "%");
 // 표 정렬·필터 (종목 찾기·ETF 페이지 공용). 데이터는 <script type="application/json" id="tbl-data">
-const TBL_CSS = '<style>.flt{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}.flt select,.flt input{height:36px;border:1px solid var(--line-d);border-radius:10px;padding:0 10px;font:600 13.5px var(--font);background:var(--card);color:var(--ink)}.flt input{flex:1 1 160px;min-width:0}.pre{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.pre button{border:1px solid var(--line);background:var(--soft);color:var(--ink);font:700 13px var(--font);padding:7px 12px;border-radius:999px;cursor:pointer}.pre button.on,.pre button:hover{border-color:var(--accent);color:var(--accent)}.cnt{font-size:13px;color:var(--faint);margin:0 0 6px}.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}.st{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13.5px;white-space:nowrap}.st th,.st td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right}.st th{position:sticky;top:0;background:var(--soft);font-size:12.5px;color:var(--sub);cursor:pointer;user-select:none}.st th[data-k]:hover{color:var(--accent)}.st th.on{color:var(--accent)}.st td:first-child,.st th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}.st th:first-child{background:var(--soft);z-index:2}.st td:nth-child(2),.st th:nth-child(2){text-align:left}.st .tk{font-size:11.5px;color:var(--faint);margin-left:4px}.st tr:last-child td{border-bottom:0}.up{color:#E5484D;font-weight:700}.dn{color:#3B6FE0;font-weight:700}</style>';
+const TBL_CSS = '<style>.flt{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}.flt select,.flt input{height:36px;border:1px solid var(--line-d);border-radius:10px;padding:0 10px;font:600 13.5px var(--font);background:var(--card);color:var(--ink)}.flt input{flex:1 1 160px;min-width:0}.pre{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.pre button{border:1px solid var(--line);background:var(--soft);color:var(--ink);font:700 13px var(--font);padding:7px 12px;border-radius:999px;cursor:pointer}.pre button.on,.pre button:hover{border-color:var(--accent);color:var(--accent)}.cnt{font-size:13px;color:var(--faint);margin:0 0 6px}.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}.st{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13.5px;white-space:nowrap}.st th,.st td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right}.st th{position:sticky;top:0;background:var(--soft);font-size:12.5px;color:var(--sub);cursor:pointer;user-select:none}.st th[data-k]:hover{color:var(--accent)}.st th.on{color:var(--accent)}.st td:first-child,.st th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}.st th:first-child{background:var(--soft);z-index:2}.st td:nth-child(2),.st th:nth-child(2){text-align:left}.st .tk{font-size:11.5px;color:var(--faint);margin-left:4px}.st tr:last-child td{border-bottom:0}.up{color:var(--up);font-weight:700}.dn{color:var(--down);font-weight:700}</style>';
 const TBL_JS = String.raw`<script>(function(){var D=JSON.parse(document.getElementById("tbl-data").textContent),C=D.cols,R=D.rows,en=D.en,sk=D.sort,sd=-1,F={};var tb=document.querySelector(".st tbody"),cnt=document.querySelector(".cnt");
 function fmt(c,v){if(v==null)return"–";if(c.f==="cap"){if(en)return v>=1e12?"$"+(v/1e12).toFixed(2)+"T":v>=1e9?"$"+(v/1e9).toFixed(1)+"B":"$"+Math.round(v/1e6)+"M";return v>=1e12?(v/1e12).toFixed(2)+"조 달러":v>=1e8?Math.round(v/1e8).toLocaleString("ko-KR")+"억 달러":Math.round(v/1e6)+"백만 달러"}if(c.f==="usd")return"$"+v.toFixed(2);if(c.f==="x")return v.toFixed(1)+(en?"x":"배");if(c.f==="pct")return v.toFixed(2)+"%";if(c.f==="chg")return(v>0?"+":"")+v.toFixed(c.d==null?1:c.d)+"%";return String(v)}
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
@@ -166,7 +165,6 @@ function tblHtml(cols, rows, en, sortKey) { // 서버에서 미리 그린 표 (�
     + "</tbody></table></div>"
     + '<script type="application/json" id="tbl-data">' + JSON.stringify({ cols: cols.map(({ k, f, d }) => ({ k, f, d })), rows, en, sort: sortKey, filters: { mc: 1, pe: 1, dy: 1, off: 1, er: 1, ta: 1 } }).replace(/</g, "\\u003c") + "</script>" + TBL_JS;
 }
-const pageUpDn = (html, en) => (en ? html.replace(".up{color:#E5484D", ".up{color:#16A34A").replace(".dn{color:#3B6FE0", ".dn{color:#DC2626") : html);
 // ── 종목 찾기 (/screener) ──
 async function screenerPage(en) {
   const [d, names] = await Promise.all([hl52Data(), stockNames()]);
@@ -204,7 +202,7 @@ async function screenerPage(en) {
   const html = relShell({ en, k, title, desc, url, ld, ogImage: base + "/img/og/screener" + (en ? "-en" : "") + ".png", kw: en ? "stock screener,free stock screener,dividend stock screener,low pe stocks,us stock screener" : "주식 스크리너,미국 주식 스크리너,종목 찾기,배당주 찾기,저PER 종목,미국 배당주",
     ogTitle: title.replace(" | ASTRO IRON", ""), name: en ? "Stock screener" : "종목 찾기", h1: en ? "US Stock Screener" : "미국 주식 종목 찾기",
     lead: en ? "Filter " + rows.length + " US stocks and ETFs by sector, size, valuation, dividend yield and momentum." : "미국 주식·ETF " + rows.length + "개를 섹터·규모·PER·배당·주가 위치로 걸러 보세요.",
-    body: pageUpDn(body, en), disc: en ? "Not investment advice. Data may be delayed or incomplete." : "투자 권유가 아닙니다. 데이터는 지연되거나 빠질 수 있습니다." });
+    body, disc: en ? "Not investment advice. Data may be delayed or incomplete." : "투자 권유가 아닙니다. 데이터는 지연되거나 빠질 수 있습니다." });
   return { ttl: nFund >= rows.length * 0.9 ? 1800 : 300, html };
 }
 // ── ETF 비교 (/etf) ──
@@ -241,7 +239,7 @@ async function etfPage(en) {
   const html = relShell({ en, k, title, desc, url, ld, ogImage: base + "/img/og/etf" + (en ? "-en" : "") + ".png", kw: en ? "etf comparison,compare etfs,etf expense ratio,best dividend etf,spy vs voo" : "ETF 비교,미국 ETF 비교,ETF 총보수,고배당 ETF,미국 ETF 추천 순위,SCHD JEPI 비교",
     ogTitle: title.replace(" | ASTRO IRON", ""), name: en ? "ETF comparison" : "ETF 비교", h1: en ? "Compare US ETFs" : "미국 ETF 비교",
     lead: en ? "Fees, size, income and returns for " + rows.length + " popular US-listed ETFs, side by side." : "인기 미국 ETF " + rows.length + "개의 총보수·규모·분배율·수익률을 한 표에서 비교하세요.",
-    body: pageUpDn(body, en), disc: en ? "Not investment advice. Fund data may be delayed; check the issuer's documents before investing." : "투자 권유가 아닙니다. 펀드 데이터는 지연될 수 있으니 투자 전 운용사 자료를 확인하세요." });
+    body, disc: en ? "Not investment advice. Fund data may be delayed; check the issuer's documents before investing." : "투자 권유가 아닙니다. 펀드 데이터는 지연될 수 있으니 투자 전 운용사 자료를 확인하세요." });
   return { ttl: rows.every((r) => r.er != null) ? 3600 : 300, html };
 }
 
