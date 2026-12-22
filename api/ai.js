@@ -30,13 +30,13 @@ const NVIDIA_KEY = process.env.NVIDIA_API_KEY;
 // 2026-12-22 NVIDIA 목록 기준(예전 Llama 6개는 목록에서 모두 사라짐). 목록에 없는 모델은 시도하지 않고 건너뜀
 const NV_DEFAULT_MODELS = [
   "qwen/qwen4-35b-a3b", // 운영에서 응답이 가장 안정적(12/22 실측)
+  "nvidia/nemotron-3-ultra-550b-a55b", // 500토큰 답변 1.6초(12/22 운영 점검)
+  // 아래 둘은 12/22 점검에서 실패(빈 응답 / 25초 초과) → 마지막 수단. gemma-3-12b는 이 계정에서 쓸 수 없어 제외
   "nvidia/nemotron-3.5-lightning-30b-a3b",
   "z-ai/glm-5.3-flash",
-  "google/gemma-3-12b-it",
-  "nvidia/nemotron-3-ultra-550b-a55b",
 ];
 // 번역·글 심사처럼 짧고 빨라야 하는 작업용(작은 모델 먼저)
-const NV_FAST_MODELS = ["qwen/qwen4-35b-a3b", "google/gemma-3-12b-it", "nvidia/nemotron-3.5-lightning-30b-a3b"];
+const NV_FAST_MODELS = ["qwen/qwen4-35b-a3b", "nvidia/nemotron-3-ultra-550b-a55b"];
 let goodNvFast = null;
 const NV_ENV_MODELS = String(process.env.NVIDIA_MODEL || "").split(",").map((s) => s.trim()).filter(Boolean);
 const NV_MODELS = NV_ENV_MODELS.length ? NV_ENV_MODELS : NV_DEFAULT_MODELS;
