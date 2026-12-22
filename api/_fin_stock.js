@@ -137,15 +137,15 @@ function symLabel(name, sym, en) {
 function stockDesc(tplDesc, name, sym, d, en) {
   const m0 = tplDesc.match(en ? /^.*? live price, .*? — free\.\s*(.*)$/ : /^.*? 실시간 주가·차트·재무·배당·투자의견·최근 뉴스와 AI 분석을 한국어로 무료 제공\.\s*(.*)$/);
   if (!m0) return null; // 직접 쓴 설명은 그대로
-  const n = (v) => (typeof v === "number" && isFinite(v) && v > 0 ? v : null), m = d.m || {}, hl = d.hl, ne = nextEarn(d), F = [];
+  const n = (v) => (typeof v === "number" && isFinite(v) && v > 0 ? v : null), m = d.m || {}, hl = d.hl, ne = nextEarn(d), F = [], r$ = (v) => (v >= 100 ? "$" + Math.round(v).toLocaleString("en-US") : usd2(v));
   if (n(m.peTTM) && m.peTTM < 1000) F.push(en ? `P/E ${m.peTTM.toFixed(1)}` : `PER ${m.peTTM.toFixed(1)}배`);
   if (n(m.dividendYieldIndicatedAnnual)) F.push(`${en ? "dividend yield" : "배당수익률"} ${m.dividendYieldIndicatedAnnual.toFixed(2)}%`);
-  if (hl && hl.hi > hl.lo) F.push(`${en ? "52-week range" : "52주 범위"} ${usd2(hl.lo)}–${usd2(hl.hi)}`);
+  if (hl && hl.hi > hl.lo) F.push(`${en ? "52-week range" : "52주 범위"} ${r$(hl.lo)}–${r$(hl.hi)}`);
   if (ne && !ne.est) { const dt = new Date(ne.day + "T12:00:00Z"); F.push(en ? `next earnings ${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(dt)}` : `다음 실적 발표 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`); }
   if (!F.length) return null;
   const lb = escH(symLabel(name, sym, en)), tag = m0[1].trim();
-  return en ? `${lb} stock price and chart. ${tag ? tag + " " : ""}${escH(F.join(", ").replace(/^./, (c) => c.toUpperCase()))}. Free live quotes and AI analysis.`
-            : `${lb} 주가와 차트. ${tag ? tag + " " : ""}${escH(F.join(", "))}. 실시간 시세와 AI 분석 무료.`;
+  return en ? `${lb} stock: ${escH(F.join(", "))}. ${tag ? tag + " " : ""}Live chart and AI analysis.`
+            : `${lb} 주가: ${escH(F.join(", "))}. ${tag ? tag + " " : ""}실시간 차트와 AI 분석 무료.`;
 }
 function stockBlock(sym, name, d, en, koNews) {
   const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
