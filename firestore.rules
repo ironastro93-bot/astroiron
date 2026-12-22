@@ -1,7 +1,7 @@
 rules_version = '2';
 // ASTRO IRON — Firestore 보안 규칙
 // 적용: Firebase 콘솔(astroiron-46437) → Firestore Database → 규칙(Rules) 탭에 붙여넣고 '게시(Publish)'.
-// 목적: 개인 데이터(관심종목·포트폴리오·알림·기기)는 본인만, 토론방은 누구나 읽기·로그인 회원만 쓰기·본인 글만 삭제, 초대 카운트는 1씩 증가만.
+// 목적: 개인 데이터(관심종목·포트폴리오·알림·기기)는 본인만, 토론방은 종료(본인 옛 글 읽기·삭제만), 초대 카운트는 1씩 증가만.
 // 순서: 앱(js/app-ko.js·app-en.js) 토론방 로그인 버전이 배포된 뒤에 게시할 것 (옛 앱은 로그인 없이 글을 써서 새 규칙에서 막힘).
 // 주의: 실시간 금융 데이터·Premium 권한은 Firestore가 아니라 서버(api/* + Upstash)에서 관리되므로 여기 규칙과 무관.
 service cloud.firestore {
@@ -27,31 +27,10 @@ service cloud.firestore {
                     && request.resource.data.updatedAt == request.time;
     }
 
-    // ── 토론방(board): 누구나 읽기. 글쓰기·신고는 로그인 회원만, 삭제는 본인 글만 ──
+    // ── 토론방(board): 2026-12-22 종료. 새 글·신고·공개 읽기 차단, 본인이 쓴 옛 글만 읽고 지울 수 있음 ──
     match /board/{postId} {
-      allow read: if true;
-      // 글쓰기: 작성자(uid)는 로그인한 본인으로만, 정해진 필드만, 신고 수 0·서버 시각으로 시작
-      allow create: if request.auth != null
-                    && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'reports', 'ts'])
-                    && request.resource.data.uid == request.auth.uid
-                    && request.resource.data.text is string
-                    && request.resource.data.text.size() > 0
-                    && request.resource.data.text.size() <= 2000
-                    && request.resource.data.name is string
-                    && request.resource.data.name.size() > 0
-                    && request.resource.data.name.size() <= 40
-                    && request.resource.data.reports == 0
-                    && request.resource.data.ts == request.time
-                    && !request.resource.data.name.lower().matches('.*(아이언 ?봇|iron ?bot).*')
-                    && !(request.resource.data.name.lower().replace(' ', '') in ['운영자', '관리자', 'astroiron', '아스트로아이언']);
-      // 신고: 로그인 회원이 글마다 한 번, 신고 수는 1씩만 증가 (신고 3회 이상이면 앱에서 숨김)
-      allow update: if request.auth != null
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reports', 'reporters'])
-                    && !(request.auth.uid in resource.data.get('reporters', []))
-                    && request.resource.data.reporters == resource.data.get('reporters', []).concat([request.auth.uid])
-                    && request.resource.data.reports == resource.data.get('reports', 0) + 1;
-      // 삭제: 본인 글만 (로그인 전에 쓴 옛 글은 Firebase 콘솔에서만 삭제)
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create, update: if false;
     }
 
     // ── 사용자 의견(feedback): 누구나 작성만 가능, 읽기는 콘솔에서만 ──

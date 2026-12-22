@@ -35,6 +35,8 @@ function gaPage(){try{if(!window.gtag)return;var pth=(location.pathname||"/")+(l
 function trackEvent(action,params){try{if(GA4_ID&&window.gtag)gtag("event",action,params||{})}catch(e){}}
 window.trackEvent=trackEvent;
 function applyThemeIcon(){try{var t=document.documentElement.getAttribute("data-theme")==="dark"?"dark":"light";var b=document.getElementById("themeBtn");if(b){b.textContent=(t==="dark"?"☀":"🌙");b.title=(t==="dark"?"라이트 모드로":"다크 모드로")}}catch(e){}}
+window.setTextSize=function(v){try{var h=document.documentElement;if(v==="lg"||v==="xl"){h.setAttribute("data-size",v);localStorage.setItem("textSize",v)}else{h.removeAttribute("data-size");localStorage.removeItem("textSize")}}catch(e){}};
+try{setTextSize(localStorage.getItem("textSize"))}catch(e){}
 window.setTheme=function(t){try{document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light");localStorage.setItem("theme",t==="dark"?"dark":"light")}catch(e){}applyThemeIcon()};
 window.toggleTheme=function(){var cur=document.documentElement.getAttribute("data-theme")==="dark"?"dark":"light";setTheme(cur==="dark"?"light":"dark");try{trackEvent("theme_toggle",{to:(cur==="dark"?"light":"dark")})}catch(e){}};
 // 쿠키 동의 (동의 전 GA4 미로드)
@@ -349,7 +351,7 @@ function fiftyTwoWeekBar(price,hi,lo){
 }
 function myTabs(active){
   const w=getList("watchlist").length,a=getList("alerts").filter(x=>!x.done).length;
-  const t=[["watchlist","관심종목",w],["portfolio","포트폴리오",0],["alerts","알림",a]];
+  const t=[["my","내 종목",0],["watchlist","관심종목",w],["portfolio","포트폴리오",0],["alerts","알림",a],["paper","모의투자",0]];
   return `<div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap">${t.map(x=>`<button class="chip ${active===x[0]?"on":""}" onclick="switchView('${x[0]}')">${x[1]}${x[2]?` (${x[2]})`:""}</button>`).join("")}</div>`;
 }
 function inWatch(s){return getList("watchlist").some(w=>w.ticker===s)}
@@ -691,30 +693,6 @@ function moderate(text){
 }
 window.moderateText=moderate;
 try{JSON.parse(decodeURIComponent(escape(atob("WyLshKDqsITqsJwiLCLshKDqsJXqsJwiLCLshLHqtIDqs4QiLCLshLnjhLEiLCLshLntlZgiLCLjhYXjhYXtlZgiLCLslrTrr7jrkqTsp4QiLCLslaDrr7jrkqTsp4QiLCLsl5Drr7jrkqTsp4QiLCLri4jslaDrr7giLCLri4jslrTrr7giLCLrs7Tsp7EiLCLjhLHjhYHjhLgiLCLquLDrqqjrnaAiLCLjhYLjhYgiLCLjhYjjhYjruagiXQ==")))).forEach(w=>{if(FILTER.hard.indexOf(w)<0)FILTER.hard.push(w)})}catch(e){}
-function _badNick(n){return !!(_hitList(FILTER.hard,normHard(n))||_hitList(FILTER.spam,normText(n)))}
-// ═══ AI 검수: 규칙 필터가 못 잡는 변형·우회 표현(성희롱·욕설·광고)을 AI가 판정 ═══
-// 판정 결과는 글 id별로 기기에 저장(1=숨김, 0=정상) → 같은 글을 다시 묻지 않음. AI 장애 시엔 통과(fail-open).
-const _MOD_KEY="boardMod1";let _modMap=null,_modBusy=false,_modFailAt=0;
-const _MOD_MSG={sexual:"성적·성희롱 표현은 등록할 수 없어요",abuse:"욕설·비하 표현은 등록할 수 없어요",spam:"광고·외부 채널 유도는 등록할 수 없어요"};
-function _modGet(){if(!_modMap){try{_modMap=JSON.parse(localStorage.getItem(_MOD_KEY)||"{}")||{}}catch(e){_modMap={}}}return _modMap}
-function _modSave(){try{const m=_modGet(),ks=Object.keys(m);if(ks.length>1500)ks.slice(0,ks.length-1000).forEach(k=>delete m[k]);localStorage.setItem(_MOD_KEY,JSON.stringify(m))}catch(e){}}
-async function aiModerate(items,ms){
-  try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),ms||6000);
-    const res=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},signal:ctl.signal,body:JSON.stringify({task:"board_mod",context:{items},lang:"ko"})});
-    clearTimeout(tm);const d=await res.json().catch(()=>null);if(!d||d.aiUnavailable||!Array.isArray(d.r))return null;
-    return items.map((_,i)=>{const x=d.r.find(y=>y&&+y.i===i);return x?{b:x.b===true,c:String(x.c||"")}:null});
-  }catch(e){return null}
-}
-function _modBlocked(id){return _modGet()[id]===1}
-async function scanBoardAI(){
-  if(_modBusy||!boardShared()||Date.now()-_modFailAt<60000)return;const m=_modGet();
-  const todo=_boardList().filter(x=>x.id&&!(x.id in m)&&!(x.bot||x.uid==="__ironbot__")&&!moderate(x.text).block&&!_badNick(x.name)).slice(-60);
-  if(!todo.length)return;_modBusy=true;let changed=false;
-  try{for(let i=0;i<todo.length;i+=20){const ch=todo.slice(i,i+20);const r=await aiModerate(ch.map(x=>({n:x.name,t:x.text})),20000);
-    if(!r){_modFailAt=Date.now();break}ch.forEach((x,j)=>{if(r[j]){m[x.id]=r[j].b?1:0;if(r[j].b)changed=true}});_modSave()}}finally{_modBusy=false}
-  if(changed&&state.view==="board")paintBoardMsgs(false);
-}
-window.validateNick=(nick)=>{const n=String(nick||"").trim();if(!n)return{ok:false,msg:"닉네임을 입력해 주세요"};const len=[...n].length;if(len<2||len>16)return{ok:false,msg:"닉네임은 2~16자로 해주세요"};if(_hitList(FILTER.hard,normHard(n))||_hitList(FILTER.spam,normText(n)))return{ok:false,msg:"닉네임에 사용할 수 없는 표현이 있어요"};if(_reservedNick(n))return{ok:false,msg:"운영자·아이언봇으로 오해될 수 있는 닉네임은 쓸 수 없어요"};return{ok:true,nick:n}};
 function renderDiscuss(ticker){
   const posts=getList("discuss_"+ticker);
   return `<p style="font-size:12px;color:var(--faint);margin-bottom:12px;line-height:1.6">${ticker} 투자 메모 (이 기기에만 저장)</p>
@@ -1601,7 +1579,7 @@ function setDocMeta(){
     } else if(state.view==="news"){ t="미국·세계 증시 뉴스 실시간 | ASTRO IRON"; d="미국 증시 헤드라인과 전세계 뉴스를 한국어로. AI 요약·감성분석 제공."; }
     else if(state.view==="map"){ t="세계 뉴스 지도 · 나라별 오늘의 소식 | ASTRO IRON"; d="세계 지도에서 나라를 눌러 그 나라 오늘의 경제·국내 뉴스를 한국어로 확인하세요."; }
     else if(state.view==="cal"){ t="전세계 경제 캘린더 · FOMC·ECB·BoJ·한국은행 | ASTRO IRON"; d="미국·유럽·일본·한국·중국 중앙은행 금리결정과 주요 지표·관심종목 실적 일정을 한눈에."; }
-    else if(state.view==="board"){ t="미국주식 실시간 토론방 | ASTRO IRON"; d="미국 주식 투자자들의 실시간 토론·정보 공유. 읽기는 누구나, 글쓰기는 Google 로그인."; }
+    else if(state.view==="my"){ t="내 종목 · 관심종목·포트폴리오·알림 | ASTRO IRON"; d="관심종목, 포트폴리오, 가격 알림, 모의투자를 한곳에서. 로그인 없이 바로 쓸 수 있어요."; }
     document.title=t;
     var setM=function(sel,attr,val){var el=document.querySelector(sel);if(el)el.setAttribute(attr,val)};
     setM('meta[name="description"]','content',d);
@@ -1621,7 +1599,7 @@ function syncHash(){_hashGuard=true;try{
 }catch(e){}setTimeout(function(){_hashGuard=false},60);}
 function routeFromHash(){
   const h=decodeURIComponent((location.hash||"").replace(/^#/,"")).trim();
-  if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}const vs=["home","market","watchlist","portfolio","paper","calc","alerts","board","cal","compare","news","map"];if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
+  if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}const vs=["home","market","watchlist","portfolio","paper","calc","alerts","my","cal","compare","news","map"];if(h==="board"){switchView("my");return}if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
   var mp=(location.pathname||"").match(/^\/stock\/([A-Za-z0-9.]{1,6})\/?$/);
   if(mp){loadStock(mp[1].toUpperCase());return}
   switchView("home")}
@@ -1662,137 +1640,6 @@ window.addCompareTicker=(t)=>{t=(t||"").toUpperCase();const list=getList("compar
 function bindCompareSearch(){const inp=document.getElementById("cmpIn");if(!inp)return;inp.addEventListener("input",()=>{window._acMode="compare";clearTimeout(acTimer);const q=inp.value.trim();if(!q){closeAc();return}showLocalAc(q);acTimer=setTimeout(()=>doAutocomplete(q),180)});inp.addEventListener("focus",()=>{window._acMode="compare";const q=inp.value.trim();if(q)showLocalAc(q)});inp.addEventListener("keydown",e=>{if(e.key==="Enter"){if(acSel>=0&&acItems[acSel]){addCompareTicker(acItems[acSel].symbol)}else addCompare()}else if(e.key==="ArrowDown"){acSel=Math.min(acSel+1,acItems.length-1);paintAc()}else if(e.key==="ArrowUp"){acSel=Math.max(acSel-1,0);paintAc()}else if(e.key==="Escape")closeAc()})}
 
 // ═══ 라우터 ═══
-// ═══ 뷰: 토론방 (실시간 채팅 · 닉네임 기억 · 토스풍) ═══
-function boardShared(){return fbEnabled()&&_fb.ready}
-function boardNick(){return localStorage.getItem("boardNick")||""}
-// 아이언봇 사칭 차단: 공유 게시판의 봇 표시는 서버 계정(__ironbot__) 글이나 기준 시각 이전 글만 인정. 그 뒤 사용자 계정으로 올라온 bot 글·예약 닉네임 글은 숨김
-const BOT_CUTOFF=Date.UTC(2026,11,16,19,0);
-function _isBotPost(x){return x.uid==="__ironbot__"||(!!x.bot&&(!!x.local||(x.t||0)<BOT_CUTOFF))}
-function _reservedNick(n){n=String(n||"").trim();return /아이언\s*봇|iron\s*bot/i.test(n)||/^(운영자|관리자|astro\s*iron|아스트로\s*아이언)$/i.test(n)}
-function _boardList(){
-  if(boardShared()){const mine=window._botLocal||[],all=window._boardPosts||[];return mine.length?all.concat(mine).sort((a,b)=>(a.t||0)-(b.t||0)):all}
-  return getList("board").slice().sort((a,b)=>a.id-b.id).map(x=>({id:x.id,uid:"local",name:x.name,text:x.text,bot:!!x.bot,local:true,t:x.t||x.id}));
-}
-function subBoard(){
-  if(!boardShared()||window._boardSub)return;
-  try{window._boardSub=_fb.db.collection("board").orderBy("ts","desc").limit(200).onSnapshot(function(snap){
-    var arr=snap.docs.map(function(d){var x=d.data();return {id:d.id,uid:x.uid,name:x.name,text:x.text,reports:(x.reports||0),bot:!!x.bot,t:(x.ts&&x.ts.toDate)?x.ts.toDate().getTime():Date.now()}});
-    arr.reverse();window._boardPosts=arr;
-    if(state.view==="board")paintBoardMsgs(false);
-  },function(err){window._boardErr=String(err&&err.code||err);try{var box=document.getElementById("chatmsgs");if(box&&state.view==="board")box.innerHTML='<div style="margin:auto;color:var(--down);font-size:12.5px;padding:20px;text-align:center;line-height:1.7">\u26A0 \uC2E4\uC2DC\uAC04 \uC5F0\uACB0 \uC624\uB958: <b>'+esc(window._boardErr)+'</b><br>\u2460 Firestore \uBCF4\uC548\uADDC\uCE59 \uAC8C\uC2DC \uC5EC\uBD80 \u2461 App Check \uC2DC\uD589(Enforce) \uC5EC\uBD80\uB97C \uD655\uC778\uD574 \uC8FC\uC138\uC694.</div>'}catch(e){}});}catch(e){}
-}
-function _avatarColor(name){var h=0;name=String(name||"");for(var i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))>>>0;var cols=["#4EA8FF","#6C4CE0","#3B5BDB","#00B4D8","#7C5CFF","#4F46E5","#2DD4BF","#5B8DEF","#8B5CF6","#22D3EE"];return cols[h%cols.length]}
-function paintBoardMsgs(stick){
-  const box=document.getElementById("chatmsgs");if(!box)return;
-  const hidden=getList("boardHidden");
-  const list=_boardList().filter(x=>!hidden.includes(x.id) && (x.reports||0)<3 && !moderate(x.text).block && !_badNick(x.name) && !_modBlocked(x.id) && (_isBotPost(x)||(!x.bot&&!_reservedNick(x.name))));
-  const shared=boardShared();
-  const mineUid=shared?boardCid():"local";
-  const authUid=(shared&&_fb.user)?_fb.user.uid:null; // 로그인 회원 uid(새 글의 작성자 확인)
-  const nearBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<180;
-  if(!list.length){box.innerHTML='<div class="chatEmpty"><div class="em">💬</div><div>첫 메시지를 남겨보세요</div></div>';return}
-  const pad=n=>("0"+n).slice(-2);
-  var html="",lastDay="",lastUid=null,lastT=0;
-  for(var i=0;i<list.length;i++){
-    var x=list[i], t=x.t||x.id||Date.now(), d=new Date(t);
-    var day=d.getFullYear()+". "+(d.getMonth()+1)+". "+d.getDate()+".";
-    var time=pad(d.getHours())+":"+pad(d.getMinutes());
-    if(day!==lastDay){html+='<div class="chatDay"><span>'+day+'</span></div>';lastDay=day;lastUid=null;}
-    var isBot=_isBotPost(x);
-    var me=!isBot&&(x.uid===mineUid||(!!authUid&&x.uid===authUid));
-    var cont=(x.uid===lastUid)&&((t-lastT)<300000);
-    var nx=list[i+1], nt=nx?(nx.t||nx.id):0, nd=nx?new Date(nt):null;
-    var lastOfGroup=!nx||nx.uid!==x.uid||(nt-t)>=300000||(nd&&nd.getDate()!==d.getDate());
-    var timeHtml=lastOfGroup?('<div class="ctime">'+time+'</div>'):'';
-    if(me){
-      var actM=(!shared||(authUid&&x.uid===authUid))?'<button class="cact" onclick="delBoard(\''+x.id+'\')">삭제</button>':'';
-      html+='<div class="crow me"><div class="cbrow"><div class="cbub me">'+esc(x.text)+'</div>'+timeHtml+actM+'</div></div>';
-    }else{
-      var act=isBot?'':(shared?'<button class="cact" onclick="reportBoard(\''+x.id+'\')">신고</button>':'<button class="cact" onclick="delBoard(\''+x.id+'\')">삭제</button>');
-      var av=cont?'<div class="cav" style="visibility:hidden"></div>':'<div class="cav" style="background:'+(isBot?'linear-gradient(135deg,#2F6BFF,#7C4CE0)':_avatarColor(x.name))+'">'+(isBot?'🤖':esc((x.name||"?").slice(0,1)))+'</div>';
-      html+='<div class="crow">'+av+'<div class="ccol">'+(cont?'':'<div class="cnm">'+(isBot?'아이언봇 <span style="font-size:9px;font-weight:800;color:var(--steel);border:1px solid var(--steel);border-radius:4px;padding:0 3px">AI</span>':esc(x.name||"익명"))+'</div>')+'<div class="cbrow"><div class="cbub'+(isBot?' bot':'')+'">'+esc(x.text)+'</div>'+timeHtml+act+'</div>'+(isBot&&x.local&&shared?'<div style="font-size:10.5px;color:var(--faint);margin:3px 0 0 2px">나에게만 보이는 답변이에요</div>':'')+'</div></div>';
-    }
-    lastUid=x.uid;lastT=t;
-  }
-  box.innerHTML=html;
-  if(stick||nearBottom)box.scrollTop=box.scrollHeight;
-  scanBoardAI();
-}
-function boardAgreed(){try{return localStorage.getItem("boardAgreed")==="1"}catch(e){return false}}
-window.agreeBoard=()=>{try{localStorage.setItem("boardAgreed","1")}catch(e){}render();};
-function renderBoard(){
-  const app=document.getElementById("app");if(!app)return;
-  if(!boardAgreed()){
-    app.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h1 style="margin:0;font-size:20px">토론방</h1></div>'+'<div class="card" style="padding:20px"><div style="font-size:15px;font-weight:800;margin-bottom:10px">토론방 이용 동의</div>'+'<ul style="margin:0 0 14px;padding-left:18px;font-size:13px;line-height:1.8;color:var(--sub)">'+'<li>본 토론방은 이용자 간 자유 게시 공간이며, ASTRO IRON의 공식 의견이 아닙니다.</li>'+'<li>모든 게시물의 내용과 책임은 <b>작성자 본인</b>에게 있으며, ASTRO IRON은 이용자 게시물에 대해 책임지지 않습니다.</li>'+'<li>모욕·명예훼손·허위정보·음란물·성적 유도·투자 권유·광고·타인 개인정보 게시는 금지되며, 위반 시 삭제·이용 제한 및 관련 법령에 따른 책임이 발생할 수 있습니다.</li>'+'<li>본 서비스는 만 14세 이상 이용을 권장하며, 청소년 유해정보 게시를 금지합니다. 신고 누적 시 자동으로 숨김 처리됩니다.</li>'+'</ul>'+'<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn-g" href="/community-policy.html" target="_blank" rel="noreferrer" style="border:1.5px solid var(--line-d);border-radius:10px;padding:9px 14px;color:var(--sub)">운영정책 보기</a><button class="btn" onclick="agreeBoard()">동의하고 시작하기</button></div>'+'<div style="font-size:11px;color:var(--faint);margin-top:10px">동의 시 위 내용에 동의한 것으로 간주됩니다.</div></div>';
-    return;
-  }
-  const shared=boardShared();if(shared)subBoard();
-  const nick=boardNick();
-  const badge=shared?'<span class="live"><span class="live-dot"></span>실시간</span>':'<span style="font-size:11px;color:var(--faint)">이 기기</span>';
-  const nickChip=nick?'<div style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub)"><b style="color:var(--ink)">'+esc(nick)+'</b><button onclick="changeNick()" style="background:none;border:none;color:var(--steel);font-size:11.5px;cursor:pointer;font-weight:700">변경</button></div>':'';
-  const needLogin=shared&&!_fb.user; // 공용 토론방 글쓰기는 로그인 회원만
-  const composer = needLogin
-    ? '<div class="chatbar"><span style="flex:1;min-width:0;font-size:13px;color:var(--sub)">글쓰기는 로그인한 회원만 할 수 있어요</span><button class="btn-sm" onclick="fbLogin()">Google 로그인</button></div>'
-    : nick
-    ? '<div class="chatbar"><input id="boardIn" maxlength="300" placeholder="메시지 입력… (질문에 &#39;아이언봇&#39; 넣으면 AI 답변)" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')addBoard()"/><button class="btn-sm" onclick="addBoard()">전송</button></div>'
-    : '<div class="chatbar"><input id="nickSet" maxlength="16" placeholder="닉네임을 정해주세요 (2~16자)" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')setNick()"/><button class="btn-sm" onclick="setNick()">시작</button></div>';
-  app.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:2px"><h1 style="margin:0;font-size:20px">토론방</h1>'+badge+nickChip+'</div>'+'<p class="lede" style="margin:0 0 12px">미국 주식 투자자들의 실시간 라운지 🚀</p>'
-    +'<div class="chatwrap"><div id="chatmsgs" class="chatmsgs"></div>'+composer+'</div>'
-    +'<div style="font-size:11px;color:var(--faint);margin-top:8px;text-align:center">공식 의견 아님 · 부적절 표현 자동 차단 · <a href="/community-policy.html" target="_blank" rel="noreferrer" style="color:var(--sub)">운영정책</a></div>';
-  paintBoardMsgs(true);
-}
-window.setNick=async()=>{const el=document.getElementById("nickSet");const v=(el&&el.value||"").trim();const r=window.validateNick(v);if(!r.ok){toast(r.msg);return}const a=await aiModerate([{n:r.nick,t:""}],6000);if(a&&a[0]&&a[0].b){toast("닉네임에 사용할 수 없는 표현이 있어요");return}localStorage.setItem("boardNick",r.nick);toast("닉네임: "+r.nick);render();setTimeout(()=>{const i2=document.getElementById("boardIn");if(i2)i2.focus()},60)};
-window.changeNick=async()=>{const cur=boardNick();const v=(window.prompt("새 닉네임 (2~16자)",cur)||"").trim();if(!v)return;const r=window.validateNick(v);if(!r.ok){toast(r.msg);return}const a=await aiModerate([{n:r.nick,t:""}],6000);if(a&&a[0]&&a[0].b){toast("닉네임에 사용할 수 없는 표현이 있어요");return}localStorage.setItem("boardNick",r.nick);toast("닉네임 변경: "+r.nick);render()};
-window.addBoard=async()=>{
-  const el=document.getElementById("boardIn");const v=(el&&el.value||"").trim();if(!v)return;
-  if(boardShared()&&!_fb.user){toast("글쓰기는 로그인 후 할 수 있어요");return}
-  const _m=moderate(v);if(_m.block){toast(_m.msg);return}
-  const nick=boardNick();if(!nick){toast("먼저 닉네임을 정해주세요");return}
-  if(window._boardSending)return;window._boardSending=true;let _a=null;
-  try{_a=await aiModerate([{n:nick,t:v}],6000)}finally{window._boardSending=false}
-  if(_a&&_a[0]&&_a[0].b){toast(_MOD_MSG[_a[0].c]||"부적절한 표현이 포함돼 등록할 수 없어요");return}
-  let postId=null;
-  if(boardShared()){
-    if(el){el.value="";el.focus()}
-    try{const ref=await _fb.db.collection("board").add({uid:_fb.user.uid,name:nick,text:v,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()});postId=ref&&ref.id}catch(e){toast("전송 실패 · 잠시 후 다시 시도해 주세요")}
-  }else{
-    const at=new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
-    const list=getList("board");list.push({id:Date.now(),name:nick,text:v,at});setList("board",list);if(el){el.value="";el.focus()}paintBoardMsgs(true);
-  }
-  if(/아이언봇|@?ironbot/i.test(v)&&(postId||!boardShared()))ironbotReply(v,postId);
-};
-// 공유 토론방: 서버가 글을 직접 읽고 모두에게 보이는 답변을 게시(posted). 게시하지 못한 답변은 이 기기에만 표시
-async function ironbotReply(q,postId){
-  try{
-    toast("분석 중…");
-    const r=await aiApi("board_qa",null,q,null,postId?{postId}:null);
-    if(r&&r.posted){try{trackEvent("ironbot_ask",{})}catch(e){}return}
-    if(r&&r.botLimit){toast(r.error);return}
-    if(r&&r.limited)return; // 안내는 aiApi가 이미 표시
-    const ans=(r&&!r.aiUnavailable&&r.answer)?String(r.answer).slice(0,900):"지금은 답변을 만들지 못했어요. 잠시 후 다시 '아이언봇'을 붙여 질문해 주세요.";
-    if(boardShared()){
-      (window._botLocal=window._botLocal||[]).push({id:"bot"+Date.now(),uid:"__ironbot_local__",name:"아이언봇",text:ans,bot:true,local:true,t:Date.now()});paintBoardMsgs(true);
-    }else{
-      const at=new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
-      const list=getList("board");list.push({id:Date.now(),name:"아이언봇",text:ans,bot:true,at});setList("board",list);paintBoardMsgs(true);
-    }
-    try{trackEvent("ironbot_ask",{})}catch(e){}
-  }catch(e){}
-}
-window.ironbotReply=ironbotReply;
-window.delBoard=async(id)=>{
-  if(boardShared()){if(!confirm("이 메시지를 삭제할까요?"))return;try{await _fb.db.collection("board").doc(String(id)).delete();toast("삭제했어요")}catch(e){toast("삭제 실패")}}
-  else{setList("board",getList("board").filter(x=>String(x.id)!==String(id)));paintBoardMsgs(false)}
-};
-window.hideBoard=(id)=>{const h=getList("boardHidden");if(!h.includes(id))setListLocal("boardHidden",[...h,id]);toast("내 화면에서 숨겼어요");paintBoardMsgs(false)};
-window.reportBoard=async(id)=>{
-  const h=getList("boardHidden");if(!h.includes(id))setListLocal("boardHidden",[...h,id]);
-  toast(boardShared()&&!_fb.user?"내 화면에서 숨겼어요 · 신고 접수는 로그인 후 가능해요":"신고 접수 · 이 메시지를 숨겼어요");paintBoardMsgs(false);
-  if(!boardShared()||!_fb.user)return;
-  const rep=getList("boardReported");if(rep.includes(id))return; // 이 기기 중복 신고 방지
-  setListLocal("boardReported",[...rep,id]);
-  try{await _fb.db.collection("board").doc(String(id)).update({reports:firebase.firestore.FieldValue.increment(1),reporters:firebase.firestore.FieldValue.arrayUnion(_fb.user.uid)})}catch(e){}
-};
 // ═══ 뷰: 캘린더 (월 그리드 · 경제일정 + 개인일정) ═══
 function calUpcoming(){
   var today=new Date();today.setHours(0,0,0,0);var todayStr=today.toISOString().slice(0,10);
@@ -1913,9 +1760,10 @@ window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(
 function render(){
   if(state.view!=="home")stopHomePoll();
   if(state.view!=="news")stopNewsPoll();
-  const views=[["home","홈"],["news","뉴스"],["map","지도"],["cal","캘린더"],["board","토론방"]];
-  document.getElementById("viewnav").innerHTML=views.map(v=>{let c="";if(v[0]==="watchlist"&&getList("watchlist").length)c=` (${getList("watchlist").length})`;if(v[0]==="alerts"){const n=getList("alerts").filter(a=>!a.done).length;if(n)c=` (${n})`}return `<button class="vitem ${state.view===v[0]?"on":""}" role="tab" aria-selected="${state.view===v[0]?"true":"false"}" onclick="switchView('${v[0]}')">${v[1]}${c}</button>`}).join("");
-  try{document.querySelectorAll("#bnav button").forEach(function(b){var on=b.getAttribute("data-view")===state.view;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false")})}catch(e){}
+  const nv=/^(watchlist|portfolio|alerts|paper|compare|calc)$/.test(state.view)?"my":state.view;
+  const views=[["home","홈"],["news","뉴스"],["map","지도"],["cal","캘린더"],["my","내 종목"]];
+  document.getElementById("viewnav").innerHTML=views.map(v=>{let c="";if(v[0]==="watchlist"&&getList("watchlist").length)c=` (${getList("watchlist").length})`;if(v[0]==="alerts"){const n=getList("alerts").filter(a=>!a.done).length;if(n)c=` (${n})`}return `<button class="vitem ${nv===v[0]?"on":""}" role="tab" aria-selected="${nv===v[0]?"true":"false"}" onclick="switchView('${v[0]}')">${v[1]}${c}</button>`}).join("");
+  try{document.querySelectorAll("#bnav button").forEach(function(b){var on=b.getAttribute("data-view")===nv;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false")})}catch(e){}
   {const bd=document.getElementById("bellDot");if(bd){const n=getList("alerts").filter(a=>!a.done).length;if(n){bd.textContent=n>9?"9+":String(n);bd.style.display="block"}else bd.style.display="none"}}
   const q=document.getElementById("quotaBtn");{var _n=Math.max(0,FREE-getUsage());q.textContent=(window.innerWidth<=640?("AI "+_n+"회"):("오늘 AI "+_n+"회"));q.className=isPro()?"pro":""}
   if(state.view==="home")renderHome();
@@ -1925,7 +1773,7 @@ function render(){
   else if(state.view==="portfolio")renderPortfolio();
   else if(state.view==="paper")renderPaper();
   else if(state.view==="calc")renderCalc();
-  else if(state.view==="board"){renderBoard();try{if(!_fb.ready)initFirebase()}catch(e){}}
+  else if(state.view==="my"&&window.renderMy)renderMy();
   else if(state.view==="cal")renderMyCal();
   else if(state.view==="map")renderMap();
   else if(state.view==="compare")renderCompare();
@@ -2052,7 +1900,6 @@ function loadFirebase(){return new Promise((resolve,reject)=>{
   const urls=["https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js","https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js","https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js","https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js","https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"];
   let i=0;const next=()=>{if(i>=urls.length)return resolve();const sc=document.createElement("script");sc.src=urls[i++];sc.onload=next;sc.onerror=()=>reject(new Error("firebase load fail"));document.head.appendChild(sc)};next();
 })}
-function boardCid(){var c=null;try{c=localStorage.getItem("clientId")}catch(e){}if(!c){c="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem("clientId",c)}catch(e){}}return c}
 async function initFirebase(){
   if(!fbEnabled()||_fb.ready)return;
   try{
@@ -2063,10 +1910,10 @@ async function initFirebase(){
     try{
       _fb.auth=firebase.auth();
       try{await _fb.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){}
-      _fb.auth.onAuthStateChanged(function(u){var _pu=_fb.user?_fb.user.uid:null;_fb.user=u||null;if((u?u.uid:null)!==_pu){try{if(state.view==="board")renderBoard()}catch(e){}}if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
+      _fb.auth.onAuthStateChanged(function(u){var _pu=_fb.user?_fb.user.uid:null;_fb.user=u||null;if((u?u.uid:null)!==_pu){try{if(state.view==="my")render()}catch(e){}}if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
     }catch(e){}
     try{await _fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
-    try{if(state.view==="board")render()}catch(e){}
+    try{if(state.view==="my")render()}catch(e){}
   }catch(e){}
 }
 // 카카오톡·네이버·인스타그램 등 앱 안 브라우저(웹뷰)는 Google이 로그인을 막음(disallowed_useragent) → 외부 브라우저로 넘김

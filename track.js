@@ -84,7 +84,6 @@
     wrap("ppSubmit", function () { send("paper_order", {}); });
     // 모의투자는 탭을 열 때 따로 불러오므로, 불러온 뒤에 다시 연결
     window.addEventListener("ax-paper-loaded", function () { wrap("ppSubmit", function () { send("paper_order", {}); }); });
-    wrap("addBoard", function () { send("board_post", {}); });
     try { onRender(); } catch (e) {}
   }
   // chart period pills (home hero + stock chart)
@@ -96,7 +95,7 @@
   // ── feedback ──
   var USES = [
     ["news", T("해외뉴스 번역", "Translated news")], ["ai", T("AI 종목 분석", "AI stock analysis")], ["chart", T("시세·차트", "Quotes & charts")],
-    ["cal", T("경제 캘린더", "Economic calendar")], ["paper", T("모의투자", "Paper trading")], ["board", T("토론방", "Discussion")], ["map", T("세계지도", "World map")]
+    ["cal", T("경제 캘린더", "Economic calendar")], ["paper", T("모의투자", "Paper trading")], ["my", T("내 종목", "My stocks")], ["map", T("세계지도", "World map")]
   ];
   var FACES = ["😞", "🙁", "😐", "🙂", "🤩"];
   var fb = { rating: 0, uses: [] };

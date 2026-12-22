@@ -546,8 +546,78 @@
     return '<div class="ai-v3" onmouseenter="aiDwellStart()" onmouseleave="aiDwellStop()">' + t + "</div>";
   };
 
-  /* ---------- discussion board: messenger look ---------- */
-  /* (the .v3-board class is toggled in the render wrapper below) */
+  /* ---------- My stocks: watchlist, portfolio, alerts and tools in one place ---------- */
+  var PICKS = [["NVDA", "NVIDIA"], ["AAPL", "Apple"], ["TSLA", "Tesla"], ["MSFT", "Microsoft"], ["GOOGL", "Alphabet"], ["AMZN", "Amazon"], ["META", "Meta"], ["PLTR", "Palantir"], ["COST", "Costco"], ["VOO", "S&P 500 ETF", "S&P 500 ETF"], ["QQQ", "Nasdaq 100 ETF", "나스닥 100 ETF"], ["SCHD", "Dividend ETF", "배당 ETF"]];
+  function pickName(x) { return !EN && x[2] ? x[2] : nameOf(x[0], x[1]); }
+  function nameOf(sym, fb) { return (!EN && typeof koName === "function" && koName(sym)) || fb || sym; }
+  function myQuote(sym) {
+    var c = typeof cGet === "function" && cGet("hq_" + sym);
+    if (c) return Promise.resolve(c);
+    return finApi("quote", { symbol: sym }).then(function (q) { try { cSet("hq_" + sym, q); } catch (x) {} return q; }).catch(function () { return null; });
+  }
+  // 시세 제공사 한도(분당 60회)를 아끼려고 한 번에 4개씩만 요청
+  function myQuotes(syms, each) {
+    var i = 0;
+    function next() { if (i >= syms.length) return Promise.resolve(); var s = syms[i++]; return myQuote(s).then(function (q) { each(s, q); return next(); }); }
+    return Promise.all([next(), next(), next(), next()]);
+  }
+  function myTile(view, icon, title, sub) {
+    return '<button type="button" class="my-tile" onclick="switchView(\'' + view + '\')"><span class="my-ic" aria-hidden="true">' + icon + "</span><b>" + title + "</b><span>" + sub + "</span></button>";
+  }
+  window.myPick = function (sym) {
+    var p = PICKS.filter(function (x) { return x[0] === sym; })[0]; if (!p) return;
+    toggleWatch(sym, p[1]);
+    if (typeof toast === "function") toast(pickName(p) + T(" · 관심종목에 추가했어요", " · added to your watchlist"));
+  };
+  window.myRemove = function (sym) {
+    var w = getList("watchlist").filter(function (x) { return x.ticker === sym; })[0]; if (w) toggleWatch(sym, w.name);
+  };
+  window.mySize = function (v) { setTextSize(v); try { trackEvent("text_size", { size: v || "md" }); } catch (x) {} render(); };
+  window.renderMy = function () {
+    var w = getList("watchlist"), p = getList("portfolio"), al = getList("alerts").filter(function (a) { return !a.done; });
+    var show = w.slice(0, 20), has = {}, size = document.documentElement.getAttribute("data-size") || "";
+    w.forEach(function (x) { has[x.ticker] = 1; });
+    var picks = PICKS.filter(function (x) { return !has[x[0]]; }).slice(0, w.length ? 6 : 12);
+    var rows = show.map(function (x) {
+      var s = e(x.ticker);
+      return '<li class="my-row"><button type="button" class="my-go" onclick="loadStock(\'' + s + '\')">' + logo(x.ticker, 38) + '<span class="my-nm"><b>' + e(nameOf(x.ticker, x.name)) + "</b><small>" + s + '</small></span><span class="my-q" data-q="' + s + '">·</span></button>' +
+        '<button type="button" class="my-x" onclick="myRemove(\'' + s + '\')" aria-label="' + e(nameOf(x.ticker, x.name)) + T(" 관심종목에서 빼기", ": remove from watchlist") + '">★</button></li>';
+    }).join("");
+    var sizes = [["", T("보통", "Default")], ["lg", T("크게", "Large")], ["xl", T("아주 크게", "Extra large")]];
+    document.getElementById("app").innerHTML = '<div class="my"><h1>' + T("내 종목", "My stocks") + '</h1><p class="lede">' + T("로그인 없이 바로 쓸 수 있어요. 로그인하면 다른 기기에서도 이어집니다.", "Works right away, no sign-in needed. Sign in to keep it in sync across devices.") + "</p>" +
+      (p.length ? '<button type="button" class="card my-pf" onclick="switchView(\'portfolio\')"><span>' + T("내 포트폴리오 평가금액", "My portfolio value") + '</span><b id="myPfV">' + T("계산 중…", "Calculating…") + '</b><small id="myPfC"></small></button>' : "") +
+      '<section class="card h-sec"><div class="sec-h"><h2>' + T("관심종목", "Watchlist") + (w.length ? " " + w.length : "") + "</h2>" + (w.length ? '<button class="sec-link" onclick="switchView(\'watchlist\')">' + T("정렬·AI 브리핑", "Sort & AI brief") + " →</button>" : "") + "</div>" +
+      (w.length ? '<ul class="my-list">' + rows + "</ul>" + (w.length > show.length ? '<p class="my-note">' + T("나머지는 관심종목 화면에서 볼 수 있어요.", "See the rest on the watchlist screen.") + "</p>" : "") : '<p class="my-note">' + T("아직 담은 종목이 없어요. 아래에서 눌러 바로 담아 보세요.", "Nothing here yet. Tap a stock below to add it.") + "</p>") + "</section>" +
+      (picks.length ? '<section class="card h-sec"><div class="sec-h"><h2>' + T("눌러서 바로 담기", "Tap to add") + '</h2><span class="sec-note">' + T("많이 찾는 종목 · 추천 아님", "Widely followed · not a recommendation") + '</span></div><div class="my-picks">' +
+        picks.map(function (x) { return '<button type="button" onclick="myPick(\'' + x[0] + '\')">' + logo(x[0], 26) + "<span>" + e(pickName(x)) + '</span><i aria-hidden="true">+</i></button>'; }).join("") + "</div></section>" : "") +
+      '<section class="h-sec"><div class="sec-h"><h2>' + T("바로가기", "Tools") + '</h2></div><div class="my-tiles">' +
+      myTile("portfolio", "📊", T("포트폴리오", "Portfolio"), p.length ? T(p.length + "종목 보유", p.length + " holdings") : T("내 수익률 계산", "Track your returns")) +
+      myTile("alerts", "🔔", T("가격 알림", "Price alerts"), al.length ? T(al.length + "개 대기 중", al.length + " active") : T("목표가 도달 시 알림", "Get told at your price")) +
+      myTile("paper", "🎮", T("모의투자", "Paper trading"), T("가상 돈으로 연습", "Practice with virtual cash")) +
+      myTile("compare", "⚖️", T("종목 비교", "Compare"), T("최대 3개 나란히", "Up to 3 side by side")) +
+      myTile("calc", "🧮", T("계산기", "Calculators"), T("수익률·복리·배당", "Returns, compounding, dividends")) +
+      myTile("cal", "📅", T("일정", "Calendar"), T("실적·경제 발표", "Earnings & economic data")) + "</div></section>" +
+      '<section class="card h-sec"><div class="sec-h"><h2>' + T("보기 편하게", "Make it easier to read") + '</h2></div><div class="my-set"><span id="mySzL">' + T("글자 크기", "Text size") + '</span><div class="seg" role="group" aria-labelledby="mySzL">' +
+      sizes.map(function (x) { return '<button type="button" class="' + (size === x[0] ? "on" : "") + '" aria-pressed="' + (size === x[0]) + '" onclick="mySize(\'' + x[0] + "')\">" + x[1] + "</button>"; }).join("") + "</div></div>" +
+      '<div class="my-set"><span>' + T("화면 밝기", "Theme") + '</span><button type="button" class="btn-g" onclick="toggleTheme()">' + T("밝게 / 어둡게", "Light / dark") + "</button></div>" +
+      '<div class="my-set"><span>' + T("홈 화면에 앱 추가", "Add to home screen") + '</span><button type="button" class="btn-g" onclick="pwaInstall()">' + T("추가하기", "Add") + "</button></div></section>" +
+      '<p class="my-note">' + T("시세는 최대 15분 지연될 수 있어요 · 투자 권유가 아닙니다", "Quotes may be delayed up to 15 minutes · Not investment advice") + "</p></div>";
+    var hold = {}; p.forEach(function (h) { hold[h.ticker] = 1; });
+    var syms = show.map(function (x) { return x.ticker; }); Object.keys(hold).forEach(function (s) { if (syms.indexOf(s) < 0) syms.push(s); });
+    var got = {};
+    myQuotes(syms, function (s, q) {
+      if (!q || q.price == null) return; got[s] = q;
+      var el = document.querySelector('.my-q[data-q="' + s + '"]');
+      if (el) el.innerHTML = "<b>" + money(q.price) + '</b><small class="' + sgn(q.changePercent || 0) + '">' + pct(q.changePercent) + "</small>";
+    }).then(function () {
+      show.forEach(function (x) { if (!got[x.ticker]) { var el = document.querySelector('.my-q[data-q="' + x.ticker + '"]'); if (el) el.textContent = "—"; } });
+      var v = document.getElementById("myPfV"), c = document.getElementById("myPfC"); if (!v) return;
+      if (p.some(function (h) { return !got[h.ticker]; })) { v.textContent = T("눌러서 확인", "Tap to view"); c.textContent = T("일부 시세를 불러오지 못했어요", "Some quotes couldn't be loaded"); return; }
+      var now = 0, cost = 0; p.forEach(function (h) { now += got[h.ticker].price * h.qty; cost += h.price * h.qty; });
+      v.textContent = money(now); c.className = sgn(now - cost);
+      c.textContent = T("총 손익 ", "Total ") + (now >= cost ? "+" : "−") + money(Math.abs(now - cost)) + (cost ? " (" + pct((now - cost) / cost * 100) + ")" : "");
+    });
+  };
 
   /* ---------- paper trading: equity chart + logos ---------- */
   var _rp = window.renderPaper;
@@ -576,7 +646,6 @@
   var _render = window.render;
   if (_render) window.render = function () {
     var r = _render.apply(this, arguments);
-    try { var appEl = document.getElementById("app"); if (appEl) appEl.classList.toggle("v3-board", state.view === "board"); } catch (x) {}
     try {
       if (state.view === "stock" && state.tab === "overview" && state.data && state.data.quote) {
         var el = document.getElementById("sdChart"), q = state.data.quote;

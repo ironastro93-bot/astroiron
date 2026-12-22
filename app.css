@@ -182,9 +182,6 @@ footer{margin-top:48px;border-radius:16px;background:var(--charcoal-d);color:var
   .calc-earn{background:color-mix(in srgb,var(--up) 15%,transparent);color:var(--up);font-weight:700}
   .calc-more{font-size:9px;color:var(--faint)}
   @media(max-width:640px){.calc-cell{min-height:54px;padding:3px 2px}.calc-ev{font-size:8px;padding:0 2px}.calc-num{font-size:11px}}
-  .chatwrap{display:flex;flex-direction:column;height:64vh;min-height:360px;max-height:680px}
-  .chatmsgs{flex:1;overflow-y:auto;padding:6px 2px 6px;display:flex;flex-direction:column;gap:2px}
-  .chatmsgs::-webkit-scrollbar{width:0}
   .crow{display:flex;gap:8px;align-items:flex-end;margin-top:2px}
   .crow.me{justify-content:flex-end}
   .cav{width:34px;height:34px;border-radius:12px;flex:0 0 auto;color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;font-family:'Inter',sans-serif}
@@ -198,14 +195,6 @@ footer{margin-top:48px;border-radius:16px;background:var(--charcoal-d);color:var
   .cbub.me{background:var(--accent);color:#fff;border-color:var(--accent);border-bottom-right-radius:5px}
   .ctime{font-size:10px;color:var(--faint);white-space:nowrap;margin-bottom:2px}
   .cact{background:none;border:none;color:var(--faint);font-size:10px;cursor:pointer;padding:0;margin-bottom:2px}
-  .chatDay{align-self:center;margin:14px 0 8px}
-  .chatDay span{font-size:11px;color:var(--faint);background:var(--soft);padding:4px 13px;border-radius:20px}
-  .chatEmpty{margin:auto;text-align:center;color:var(--faint);display:flex;flex-direction:column;gap:6px;align-items:center}
-  .chatEmpty .em{font-size:30px}
-  .chatbar{display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--line);margin-top:6px;align-items:center}
-  .chatbar input{padding:11px 16px;font-size:14px;border-radius:22px;border:1.5px solid var(--line-d);background:var(--soft);color:var(--ink)}
-  .chatbar input#boardIn{flex:1;min-width:0}
-  .chatbar .btn-sm{border-radius:22px;padding:10px 18px}
 
   /* ===== v134 디자인 폴리시 · 자연스러움 + 모바일/데스크톱 편의 ===== */
   *{-webkit-tap-highlight-color:transparent}
@@ -657,22 +646,6 @@ footer{margin-top:48px;border-radius:16px;background:var(--charcoal-d);color:var
   .ai-disc{font-size:11.5px;color:var(--faint);margin-top:var(--s4);line-height:1.6}
   @media(max-width:640px){.ai-cols,.ai-tiles,.ai-scn{grid-template-columns:1fr}.ai-ind-list{grid-template-columns:1fr}.ai-ind-sum{font-size:17px}}
 
-  /* ===================== v3 · discussion board ===================== */
-  .v3-board .chatwrap{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:0;overflow:hidden;height:calc(100vh - 260px);min-height:420px;max-height:760px}
-  .v3-board .chatmsgs{padding:var(--s4) var(--s4) var(--s2);background:var(--bg);background:color-mix(in srgb,var(--soft) 60%,var(--card))}
-  .v3-board .cbub{border-radius:18px;padding:10px 14px;font-size:14.5px;line-height:1.5;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh-1)}
-  .v3-board .crow:not(.me) .cbub{border-bottom-left-radius:6px}
-  .v3-board .cbub.me{background:var(--accent);border-color:var(--accent);color:#fff;border-bottom-right-radius:6px;box-shadow:none}
-  .v3-board .cbub.bot{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
-  .v3-board .cav{border-radius:50%;width:36px;height:36px}
-  .v3-board .cnm{font-weight:700;color:var(--ink);font-size:12px}
-  .v3-board .chatDay span{background:var(--card);border:1px solid var(--line)}
-  .v3-board .chatbar{margin:0;padding:var(--s3);border-top:1px solid var(--line);background:var(--card)}
-  .v3-board .chatbar input{min-height:44px;border-radius:var(--r-pill);border:1px solid var(--line-d);background:var(--soft);padding:0 var(--s4)}
-  .v3-board .chatbar input:focus{border-color:var(--accent)!important;background:var(--card)}
-  .v3-board .chatbar .btn-sm{min-height:44px;border-radius:var(--r-pill);padding:0 var(--s5)}
-  .v3-board h1{font-size:24px!important;font-weight:800;letter-spacing:-.02em}
-  @media(max-width:640px){.v3-board .chatwrap{height:calc(100vh - 250px);min-height:360px}}
 
   /* ===================== v3 · paper trading ===================== */
   #app .ppHero{background:var(--card)!important;border:1px solid var(--line);box-shadow:none!important;border-radius:var(--r-lg);padding:var(--s5)}
@@ -995,3 +968,27 @@ html[lang=en] .st-l .up{color:#3DDC84}html[lang=en] .st-l .down{color:#FF6B76}
 @media(max-width:420px){.st-q{font-size:12.5px;gap:4px 10px}.st-lb{padding:18px}}
 @media(min-width:900px){.st-g{grid-template-columns:1fr 1fr;gap:14px}.st-l{min-height:0}.st-lb{padding:26px}.st-l b{font-size:29px}.st-r{display:grid;grid-template-columns:1fr 1fr;gap:14px;overflow:visible;margin:0;padding:0}.st-c{max-width:none}.st-more{margin-top:var(--s4)}.st-more .st-r{grid-template-columns:repeat(5,1fr)}.st-more .st-b b{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.st-l img,.st-im img{transition:none}.st-l:hover img{transform:scale(1.22)}.st-c:hover img{transform:none}}
+
+/* ===================== 내 종목 ===================== */
+.my{display:flex;flex-direction:column;gap:var(--s4);max-width:760px;margin:0 auto}
+.my h1,.my .lede,.my .h-sec{margin:0}
+.my small{font-weight:600;font-size:12px}.my small.up,.my-q small.up{color:var(--up)}.my small.down{color:var(--down)}
+.my-pf{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;padding:var(--s5);text-align:left;cursor:pointer;color:var(--ink)}
+.my-pf>span{font-size:13px;color:var(--sub)}.my-pf>b{font-size:26px;font-weight:800}
+.my-list{list-style:none;margin:0;padding:0}
+.my-row{display:flex;align-items:center;border-top:1px solid var(--line)}
+.my-go{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s3);min-height:62px;padding:8px 0 8px var(--s5);background:none;border:0;text-align:left;cursor:pointer;color:var(--ink)}
+.my-nm{flex:1;min-width:0}.my-nm b,.my-nm small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.my-nm b{font-size:15px}.my-nm small{color:var(--faint)}
+.my-q{text-align:right}.my-q b,.my-q small{display:block}.my-q b{font-size:15px}
+.my-x{flex:0 0 48px;height:48px;background:none;border:0;color:#E0A100;font-size:19px;cursor:pointer}
+.my-note{margin:0;padding:var(--s3) var(--s5) var(--s4);font-size:13px;color:var(--sub);line-height:1.6}
+.my-picks{display:flex;flex-wrap:wrap;gap:var(--s2);padding:var(--s2) var(--s5) var(--s5)}
+.my-picks button{display:flex;align-items:center;gap:var(--s2);min-height:44px;padding:6px 14px 6px 8px;border-radius:var(--r-pill);border:1px solid var(--line-d);background:var(--card);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer}
+.my-picks i{font-style:normal;color:var(--accent);font-weight:800}
+.my-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}
+@media(min-width:641px){.my-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.my-tile{display:flex;flex-direction:column;gap:3px;padding:var(--s4);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);color:var(--ink);text-align:left;cursor:pointer}
+.my-tile:hover,.my-picks button:hover{border-color:var(--accent)}
+.my-tile b{font-size:15px}.my-tile span:last-child{font-size:12.5px;color:var(--sub);line-height:1.4}.my-ic{font-size:22px}
+.my-set{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--s2);padding:var(--s3) var(--s5);border-top:1px solid var(--line);font-size:14px;font-weight:600}
+.my-set button{min-height:44px}

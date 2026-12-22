@@ -49,12 +49,12 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap"/></noscript>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9617531470345660" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="/ds.css">
-<link rel="stylesheet" href="/app.css?v=11fc346804">
+<link rel="stylesheet" href="/app.css?v=a6af1acaf5">
 <!-- Vercel Web Analytics + Speed Insights (정적 HTML용 · npm 설치 불필요, 대시보드에서 기능 켜면 자동 동작) -->
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
-<link rel="preload" href="/js/app-ko.js?v=e3a1be18f6" as="script"/>
+<link rel="preload" href="/js/app-ko.js?v=e8d99b37c1" as="script"/>
 <link rel="alternate" type="application/rss+xml" title="ASTRO IRON 미국주식 가이드" href="https://astroiron.com/rss.xml"></head>
 <body>
 <div id="sky"><div class="neb"></div><svg id="stars" style="position:absolute;top:0;left:0;width:100%;height:400px" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"></svg><div id="particles"></div></div>
@@ -69,7 +69,7 @@
       <button id="quotaBtn"></button>
     </div>
   </div>
-  <div class="viewnav" id="viewnav" role="tablist" aria-label="주요 메뉴"><button class="vitem on" role="tab" aria-selected="true" onclick="switchView('home')">홈</button><button class="vitem" role="tab" aria-selected="false" onclick="switchView('news')">뉴스</button><button class="vitem" role="tab" aria-selected="false" onclick="switchView('map')">지도</button><button class="vitem" role="tab" aria-selected="false" onclick="switchView('cal')">캘린더</button><button class="vitem" role="tab" aria-selected="false" onclick="switchView('board')">토론방</button></div>
+  <div class="viewnav" id="viewnav" role="tablist" aria-label="주요 메뉴"><button class="vitem on" role="tab" aria-selected="true" onclick="switchView('home')">홈</button><button class="vitem" role="tab" aria-selected="false" onclick="switchView('news')">뉴스</button><button class="vitem" role="tab" aria-selected="false" onclick="switchView('map')">지도</button><button class="vitem" role="tab" aria-selected="false" onclick="switchView('cal')">캘린더</button><button class="vitem" role="tab" aria-selected="false" onclick="switchView('my')">내 종목</button></div>
 </nav>
 
 <div id="bnav" role="tablist" aria-label="하단 메뉴">
@@ -77,7 +77,7 @@
   <button data-view="news" role="tab" aria-label="뉴스" onclick="switchView('news')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8.5h7M7 12h7M7 15.5h5"/></svg>뉴스</button>
   <button data-view="map" role="tab" aria-label="세계 지도" onclick="switchView('map')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 3 2.6 15 0 18M12 3c-2.6 3-2.6 15 0 18"/></svg>지도</button>
   <button data-view="cal" role="tab" aria-label="캘린더" onclick="switchView('cal')"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>캘린더</button>
-  <button data-view="board" role="tab" aria-label="토론방" onclick="switchView('board')"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>토론방</button>
+  <button data-view="my" role="tab" aria-label="내 종목" onclick="switchView('my')"><svg viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.6l6.1-.8z"/></svg>내 종목</button>
 </div>
 
 <div class="wrap">
@@ -114,7 +114,7 @@
     <div style="font-size:12px;font-weight:800;color:var(--steel);letter-spacing:.1em;margin-bottom:6px">ASTRO IRON PREMIUM</div>
     <h3 style="font-size:20px;font-weight:800;margin-bottom:6px">Premium 신규 판매를 멈췄어요</h3>
     <p style="font-size:13.5px;color:var(--sub);line-height:1.6;margin-bottom:14px">AI 분석을 포함한 모든 투자 정보 기능은 유료 여부와 관계없이 <b>모든 이용자에게 같게</b> 제공돼요. ASTRO IRON은 투자 판단에 관한 조언의 대가를 이용자에게서 받지 않습니다.</p>
-    <ul style="font-size:13px;line-height:1.8;margin:0 0 14px 18px;color:var(--ink)"><li>실시간 시세·차트·뉴스·공시·재무 — 무료</li><li>관심종목·포트폴리오·가격 알림·모의투자 — 무료</li><li>AI 데이터 해석·심층 분석·IronBot — 무료(모든 이용자 하루 5회)</li></ul>
+    <ul style="font-size:13px;line-height:1.8;margin:0 0 14px 18px;color:var(--ink)"><li>실시간 시세·차트·뉴스·공시·재무 — 무료</li><li>관심종목·포트폴리오·가격 알림·모의투자 — 무료</li><li>AI 데이터 해석·심층 분석 — 무료(모든 이용자 하루 5회)</li></ul>
     <div style="background:var(--soft);border-radius:12px;padding:14px 16px;margin-bottom:12px;font-size:12.5px;line-height:1.65;color:var(--sub)">이미 받은 이용권·코드는 남은 기간 동안 PRO 배지와 제휴 배너 숨김이 그대로 적용돼요. 이번 변경으로 <b>남은 기간 환불</b>을 원하시면 <a href="mailto:ironastro93@gmail.com" style="color:var(--steel)">ironastro93@gmail.com</a>으로 알려 주세요.</div>
     <div id="buyBox" style="margin-bottom:10px"></div>
     <p style="font-size:11px;color:var(--faint);line-height:1.55;margin-bottom:12px">AI 분석은 참고용 정보이며 투자자문·투자권유가 아닙니다. 이미 받은 이용 코드는 아래에 입력하세요.</p>
@@ -124,7 +124,7 @@
   </div>
 </div>
 
-<script src="/js/app-ko.js?v=e3a1be18f6"></script>
+<script src="/js/app-ko.js?v=e8d99b37c1"></script>
 <script>
 /* ═══ 계정·Premium 서버 동기화 + Lemon Squeezy(MoR) 결제 — 설정 시 활성, 미설정 시 기존 방식 유지 ═══ */
 /* 운영자: Lemon Squeezy에서 상품 생성 후 'Buy link'를 아래에 붙여넣으면 계정 화면에 결제 버튼이 생깁니다. 비우면 Premium 소개로 폴백. */
@@ -266,8 +266,8 @@ window.openAcct=openAcct; window.closeAcct=closeAcct; window.syncPremiumFromServ
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
 </script>
-<script src="/home.js?v=dc957716f5"></script>
+<script src="/home.js?v=d7350c0e3f"></script>
 <script src="/account.js?v=a14203e89a"></script>
-<script src="/track.js?v=8fdbeb9a32"></script>
+<script src="/track.js?v=ae1f1ac3dc"></script>
 </body>
 </html>

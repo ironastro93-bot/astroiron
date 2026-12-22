@@ -231,6 +231,19 @@ async function flowChecks() {
         if (!((await LS("watchlist")) || []).some((x) => x.ticker === "MCD")) return "눌러도 저장되지 않음" + (errs.length ? " — " + errs[0] : "");
         await clickOn("toggleWatch('MCD'"); await sleep(300);
       });
+      await flow(`${lang} 내 종목: 옛 토론방 주소 이동·바로 담기·시세·글자 크기`, async () => {
+        await nav(pre + "/#board"); // 2026-12-22 토론방 종료 → '내 종목'으로 연결
+        if (!(await waitFor(`location.hash==="#my"&&!!document.querySelector(".my-picks button")`))) return "'내 종목' 화면이 안 나옴";
+        if (await ev(`!!document.querySelector('[data-view="board"]')`)) return "토론방 메뉴가 남아 있음";
+        await clickOn("myPick('AAPL'");
+        if (!(await waitFor(`/\\$[0-9]/.test((document.querySelector('.my-q[data-q="AAPL"]')||{}).innerText||"")`))) return "담은 종목의 가격이 안 나옴";
+        await clickOn("mySize('xl'"); await sleep(300);
+        if (!(await ev(`document.documentElement.dataset.size==="xl"&&localStorage.getItem("textSize")==="xl"`))) return "글자 크기가 바뀌지 않음";
+        if (await ev(`document.documentElement.scrollWidth>innerWidth+2`)) return "글자를 키우면 가로로 넘침";
+        const t = await appText(); if (BAD.test(t)) return "화면에 '" + t.match(BAD)[0] + "' 노출";
+        await clickOn("mySize(''"); await clickOn("myRemove('AAPL'"); await sleep(300);
+        if (((await LS("watchlist")) || []).length) return "빼기가 안 됨";
+      });
       await flow(`${lang} 가격 알림 입력 검증·등록·도달 감지(NVDA)`, async () => {
         await nav(pre + "/stock/NVDA");
         if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "개요 탭에 목표가 입력칸이 없음";

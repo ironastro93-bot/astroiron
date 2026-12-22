@@ -35,6 +35,8 @@ function gaPage(){try{if(!window.gtag)return;var pth=(location.pathname||"/en/")
 function trackEvent(action,params){try{if(GA4_ID&&window.gtag)gtag("event",action,params||{})}catch(e){}}
 window.trackEvent=trackEvent;
 function applyThemeIcon(){try{var t=document.documentElement.getAttribute("data-theme")==="dark"?"dark":"light";var b=document.getElementById("themeBtn");if(b){b.textContent=(t==="dark"?"☀":"🌙");b.title=(t==="dark"?"Switch to light mode":"Switch to dark mode")}}catch(e){}}
+window.setTextSize=function(v){try{var h=document.documentElement;if(v==="lg"||v==="xl"){h.setAttribute("data-size",v);localStorage.setItem("textSize",v)}else{h.removeAttribute("data-size");localStorage.removeItem("textSize")}}catch(e){}};
+try{setTextSize(localStorage.getItem("textSize"))}catch(e){}
 window.setTheme=function(t){try{document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light");localStorage.setItem("theme",t==="dark"?"dark":"light")}catch(e){}applyThemeIcon()};
 window.toggleTheme=function(){var cur=document.documentElement.getAttribute("data-theme")==="dark"?"dark":"light";setTheme(cur==="dark"?"light":"dark");try{trackEvent("theme_toggle",{to:(cur==="dark"?"light":"dark")})}catch(e){}};
 // 쿠키 동의 (동의 전 GA4 미로드)
@@ -353,7 +355,7 @@ function fiftyTwoWeekBar(price,hi,lo){
 }
 function myTabs(active){
   const w=getList("watchlist").length,a=getList("alerts").filter(x=>!x.done).length;
-  const t=[["watchlist","Watchlist",w],["portfolio","Portfolio",0],["alerts","Alerts",a]];
+  const t=[["my","My stocks",0],["watchlist","Watchlist",w],["portfolio","Portfolio",0],["alerts","Alerts",a],["paper","Paper trading",0]];
   return `<div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap">${t.map(x=>`<button class="chip ${active===x[0]?"on":""}" onclick="switchView('${x[0]}')">${x[1]}${x[2]?` (${x[2]})`:""}</button>`).join("")}</div>`;
 }
 function inWatch(s){return getList("watchlist").some(w=>w.ticker===s)}
@@ -693,30 +695,6 @@ function moderate(text){
 }
 window.moderateText=moderate;
 try{JSON.parse(decodeURIComponent(escape(atob("WyLshKDqsITqsJwiLCLshKDqsJXqsJwiLCLshLHqtIDqs4QiLCLshLnjhLEiLCLshLntlZgiLCLjhYXjhYXtlZgiLCLslrTrr7jrkqTsp4QiLCLslaDrr7jrkqTsp4QiLCLsl5Drr7jrkqTsp4QiLCLri4jslaDrr7giLCLri4jslrTrr7giLCLrs7Tsp7EiLCLjhLHjhYHjhLgiLCLquLDrqqjrnaAiLCLjhYLjhYgiLCLjhYjjhYjruagiXQ==")))).forEach(w=>{if(FILTER.hard.indexOf(w)<0)FILTER.hard.push(w)})}catch(e){}
-function _badNick(n){return !!(_hitList(FILTER.hard,normHard(n))||_hitList(FILTER.spam,normText(n)))}
-// ═══ AI 검수: 규칙 필터가 못 잡는 변형·우회 표현(성희롱·욕설·광고)을 AI가 판정 ═══
-// 판정 결과는 글 id별로 기기에 저장(1=숨김, 0=정상) → 같은 글을 다시 묻지 않음. AI 장애 시엔 통과(fail-open).
-const _MOD_KEY="boardMod1";let _modMap=null,_modBusy=false,_modFailAt=0;
-const _MOD_MSG={sexual:"Sexual or harassing content can't be posted",abuse:"Abusive or hateful language can't be posted",spam:"Ads or links to outside channels can't be posted"};
-function _modGet(){if(!_modMap){try{_modMap=JSON.parse(localStorage.getItem(_MOD_KEY)||"{}")||{}}catch(e){_modMap={}}}return _modMap}
-function _modSave(){try{const m=_modGet(),ks=Object.keys(m);if(ks.length>1500)ks.slice(0,ks.length-1000).forEach(k=>delete m[k]);localStorage.setItem(_MOD_KEY,JSON.stringify(m))}catch(e){}}
-async function aiModerate(items,ms){
-  try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),ms||6000);
-    const res=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},signal:ctl.signal,body:JSON.stringify({task:"board_mod",context:{items},lang:"en"})});
-    clearTimeout(tm);const d=await res.json().catch(()=>null);if(!d||d.aiUnavailable||!Array.isArray(d.r))return null;
-    return items.map((_,i)=>{const x=d.r.find(y=>y&&+y.i===i);return x?{b:x.b===true,c:String(x.c||"")}:null});
-  }catch(e){return null}
-}
-function _modBlocked(id){return _modGet()[id]===1}
-async function scanBoardAI(){
-  if(_modBusy||!boardShared()||Date.now()-_modFailAt<60000)return;const m=_modGet();
-  const todo=_boardList().filter(x=>x.id&&!(x.id in m)&&!(x.bot||x.uid==="__ironbot__")&&!moderate(x.text).block&&!_badNick(x.name)).slice(-60);
-  if(!todo.length)return;_modBusy=true;let changed=false;
-  try{for(let i=0;i<todo.length;i+=20){const ch=todo.slice(i,i+20);const r=await aiModerate(ch.map(x=>({n:x.name,t:x.text})),20000);
-    if(!r){_modFailAt=Date.now();break}ch.forEach((x,j)=>{if(r[j]){m[x.id]=r[j].b?1:0;if(r[j].b)changed=true}});_modSave()}}finally{_modBusy=false}
-  if(changed&&state.view==="board")paintBoardMsgs(false);
-}
-window.validateNick=(nick)=>{const n=String(nick||"").trim();if(!n)return{ok:false,msg:"Please enter a username"};const len=[...n].length;if(len<2||len>16)return{ok:false,msg:"Username must be 2–16 characters"};if(_hitList(FILTER.hard,normHard(n))||_hitList(FILTER.spam,normText(n)))return{ok:false,msg:"Username contains a phrase that cannot be used"};if(_reservedNick(n))return{ok:false,msg:"That username could be mistaken for staff or Ironbot"};return{ok:true,nick:n}};
 function renderDiscuss(ticker){
   const posts=getList("discuss_"+ticker);
   return `<p style="font-size:12px;color:var(--faint);margin-bottom:12px;line-height:1.6">${ticker} investment memo (saved on this device only)</p>
@@ -1603,7 +1581,7 @@ function setDocMeta(){
     } else if(state.view==="news"){ t="Live US and Global Stock Market News | ASTRO IRON"; d="US market headlines and global news in Korean. AI summaries and sentiment analysis included."; }
     else if(state.view==="map"){ t="Global News Map · Today’s News by Country | ASTRO IRON"; d="Select a country on the world map to read today's business and national headlines from that country."; }
     else if(state.view==="cal"){ t="Global Economic Calendar · FOMC, ECB, BoJ, Bank of Korea | ASTRO IRON"; d="See rate decisions from the US, Europe, Japan, South Korea, and China, along with key indicators and earnings dates for your watchlist."; }
-    else if(state.view==="board"){ t="US Stock Investor Forum | ASTRO IRON"; d="Real-time discussion and information sharing for US-stock investors. Join without signing in."; }
+    else if(state.view==="my"){ t="My stocks · Watchlist, Portfolio, Alerts | ASTRO IRON"; d="Your watchlist, portfolio, price alerts and paper trading in one place. No sign-in needed."; }
     document.title=t;
     var setM=function(sel,attr,val){var el=document.querySelector(sel);if(el)el.setAttribute(attr,val)};
     setM('meta[name="description"]','content',d);
@@ -1623,7 +1601,7 @@ function syncHash(){_hashGuard=true;try{
 }catch(e){}setTimeout(function(){_hashGuard=false},60);}
 function routeFromHash(){
   const h=decodeURIComponent((location.hash||"").replace(/^#/,"")).trim();
-  if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}const vs=["home","market","watchlist","portfolio","paper","calc","alerts","board","cal","compare","news","map"];if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
+  if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}const vs=["home","market","watchlist","portfolio","paper","calc","alerts","my","cal","compare","news","map"];if(h==="board"){switchView("my");return}if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
   var mp=(location.pathname||"").match(/^\/en\/stock\/([A-Za-z0-9.]{1,6})\/?$/);
   if(mp){loadStock(mp[1].toUpperCase());return}
   switchView("home")}
@@ -1664,137 +1642,6 @@ window.addCompareTicker=(t)=>{t=(t||"").toUpperCase();const list=getList("compar
 function bindCompareSearch(){const inp=document.getElementById("cmpIn");if(!inp)return;inp.addEventListener("input",()=>{window._acMode="compare";clearTimeout(acTimer);const q=inp.value.trim();if(!q){closeAc();return}showLocalAc(q);acTimer=setTimeout(()=>doAutocomplete(q),180)});inp.addEventListener("focus",()=>{window._acMode="compare";const q=inp.value.trim();if(q)showLocalAc(q)});inp.addEventListener("keydown",e=>{if(e.key==="Enter"){if(acSel>=0&&acItems[acSel]){addCompareTicker(acItems[acSel].symbol)}else addCompare()}else if(e.key==="ArrowDown"){acSel=Math.min(acSel+1,acItems.length-1);paintAc()}else if(e.key==="ArrowUp"){acSel=Math.max(acSel-1,0);paintAc()}else if(e.key==="Escape")closeAc()})}
 
 // ═══ 라우터 ═══
-// ═══ 뷰: 토론방 (실시간 채팅 · 닉네임 기억 · 토스풍) ═══
-function boardShared(){return fbEnabled()&&_fb.ready}
-function boardNick(){return localStorage.getItem("boardNick")||""}
-// 아이언봇 사칭 차단: 공유 게시판의 봇 표시는 서버 계정(__ironbot__) 글이나 기준 시각 이전 글만 인정. 그 뒤 사용자 계정으로 올라온 bot 글·예약 닉네임 글은 숨김
-const BOT_CUTOFF=Date.UTC(2026,11,16,19,0);
-function _isBotPost(x){return x.uid==="__ironbot__"||(!!x.bot&&(!!x.local||(x.t||0)<BOT_CUTOFF))}
-function _reservedNick(n){n=String(n||"").trim();return /아이언\s*봇|iron\s*bot/i.test(n)||/^(운영자|관리자|astro\s*iron|아스트로\s*아이언)$/i.test(n)}
-function _boardList(){
-  if(boardShared()){const mine=window._botLocal||[],all=window._boardPosts||[];return mine.length?all.concat(mine).sort((a,b)=>(a.t||0)-(b.t||0)):all}
-  return getList("board").slice().sort((a,b)=>a.id-b.id).map(x=>({id:x.id,uid:"local",name:x.name,text:x.text,bot:!!x.bot,local:true,t:x.t||x.id}));
-}
-function subBoard(){
-  if(!boardShared()||window._boardSub)return;
-  try{window._boardSub=_fb.db.collection("board").orderBy("ts","desc").limit(200).onSnapshot(function(snap){
-    var arr=snap.docs.map(function(d){var x=d.data();return {id:d.id,uid:x.uid,name:x.name,text:x.text,reports:(x.reports||0),bot:!!x.bot,t:(x.ts&&x.ts.toDate)?x.ts.toDate().getTime():Date.now()}});
-    arr.reverse();window._boardPosts=arr;
-    if(state.view==="board")paintBoardMsgs(false);
-  },function(err){window._boardErr=String(err&&err.code||err);try{var box=document.getElementById("chatmsgs");if(box&&state.view==="board")box.innerHTML='<div style="margin:auto;color:var(--down);font-size:12.5px;padding:20px;text-align:center;line-height:1.7">⚠ Live connection error: <b>'+esc(window._boardErr)+'</b><br>① Check that the Firestore security rules are published ② Check whether App Check is enforced.</div>'}catch(e){}});}catch(e){}
-}
-function _avatarColor(name){var h=0;name=String(name||"");for(var i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))>>>0;var cols=["#4EA8FF","#6C4CE0","#3B5BDB","#00B4D8","#7C5CFF","#4F46E5","#2DD4BF","#5B8DEF","#8B5CF6","#22D3EE"];return cols[h%cols.length]}
-function paintBoardMsgs(stick){
-  const box=document.getElementById("chatmsgs");if(!box)return;
-  const hidden=getList("boardHidden");
-  const list=_boardList().filter(x=>!hidden.includes(x.id) && (x.reports||0)<3 && !moderate(x.text).block && !_badNick(x.name) && !_modBlocked(x.id) && (_isBotPost(x)||(!x.bot&&!_reservedNick(x.name))));
-  const shared=boardShared();
-  const mineUid=shared?boardCid():"local";
-  const authUid=(shared&&_fb.user)?_fb.user.uid:null; // 로그인 회원 uid(새 글의 작성자 확인)
-  const nearBottom=(box.scrollHeight-box.scrollTop-box.clientHeight)<180;
-  if(!list.length){box.innerHTML='<div class="chatEmpty"><div class="em">💬</div><div>Post the first message</div></div>';return}
-  const pad=n=>("0"+n).slice(-2);
-  var html="",lastDay="",lastUid=null,lastT=0;
-  for(var i=0;i<list.length;i++){
-    var x=list[i], t=x.t||x.id||Date.now(), d=new Date(t);
-    var day=d.getFullYear()+". "+(d.getMonth()+1)+". "+d.getDate()+".";
-    var time=pad(d.getHours())+":"+pad(d.getMinutes());
-    if(day!==lastDay){html+='<div class="chatDay"><span>'+day+'</span></div>';lastDay=day;lastUid=null;}
-    var isBot=_isBotPost(x);
-    var me=!isBot&&(x.uid===mineUid||(!!authUid&&x.uid===authUid));
-    var cont=(x.uid===lastUid)&&((t-lastT)<300000);
-    var nx=list[i+1], nt=nx?(nx.t||nx.id):0, nd=nx?new Date(nt):null;
-    var lastOfGroup=!nx||nx.uid!==x.uid||(nt-t)>=300000||(nd&&nd.getDate()!==d.getDate());
-    var timeHtml=lastOfGroup?('<div class="ctime">'+time+'</div>'):'';
-    if(me){
-      var actM=(!shared||(authUid&&x.uid===authUid))?'<button class="cact" onclick="delBoard(\''+x.id+'\')">Delete</button>':'';
-      html+='<div class="crow me"><div class="cbrow"><div class="cbub me">'+esc(x.text)+'</div>'+timeHtml+actM+'</div></div>';
-    }else{
-      var act=isBot?'':(shared?'<button class="cact" onclick="reportBoard(\''+x.id+'\')">Report</button>':'<button class="cact" onclick="delBoard(\''+x.id+'\')">Delete</button>');
-      var av=cont?'<div class="cav" style="visibility:hidden"></div>':'<div class="cav" style="background:'+(isBot?'linear-gradient(135deg,#2F6BFF,#7C4CE0)':_avatarColor(x.name))+'">'+(isBot?'🤖':esc((x.name||"?").slice(0,1)))+'</div>';
-      html+='<div class="crow">'+av+'<div class="ccol">'+(cont?'':'<div class="cnm">'+(isBot?'Ironbot <span style="font-size:9px;font-weight:800;color:var(--steel);border:1px solid var(--steel);border-radius:4px;padding:0 3px">AI</span>':esc(x.name||"Anonymous"))+'</div>')+'<div class="cbrow"><div class="cbub'+(isBot?' bot':'')+'">'+esc(x.text)+'</div>'+timeHtml+act+'</div>'+(isBot&&x.local&&shared?'<div style="font-size:10.5px;color:var(--faint);margin:3px 0 0 2px">Only you can see this answer</div>':'')+'</div></div>';
-    }
-    lastUid=x.uid;lastT=t;
-  }
-  box.innerHTML=html;
-  if(stick||nearBottom)box.scrollTop=box.scrollHeight;
-  scanBoardAI();
-}
-function boardAgreed(){try{return localStorage.getItem("boardAgreed")==="1"}catch(e){return false}}
-window.agreeBoard=()=>{try{localStorage.setItem("boardAgreed","1")}catch(e){}render();};
-function renderBoard(){
-  const app=document.getElementById("app");if(!app)return;
-  if(!boardAgreed()){
-    app.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h1 style="margin:0;font-size:20px">Discussion</h1></div>'+'<div class="card" style="padding:20px"><div style="font-size:15px;font-weight:800;margin-bottom:10px">Forum Terms</div>'+'<ul style="margin:0 0 14px;padding-left:18px;font-size:13px;line-height:1.8;color:var(--sub)">'+'<li>This forum is a space for users to post freely and does not represent the official views of ASTRO IRON.</li>'+'<li>Authors are responsible for the content of all posts: <b>the author</b>ASTRO IRON is not responsible for user posts.</li>'+'<li>Insults, defamation, false information, explicit content, sexual solicitation, investment solicitation, advertising, and sharing other people’s personal information are prohibited. Violations may result in removal, account restrictions, and liability under applicable law.</li>'+'<li>This service is recommended for users age 14 and older. Posting harmful content for minors is prohibited. Posts with multiple reports are automatically hidden.</li>'+'</ul>'+'<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn-g" href="/en/community-policy.html" target="_blank" rel="noreferrer" style="border:1.5px solid var(--line-d);border-radius:10px;padding:9px 14px;color:var(--sub)">View Community Guidelines</a><button class="btn" onclick="agreeBoard()">Agree and get started</button></div>'+'<div style="font-size:11px;color:var(--faint);margin-top:10px">By agreeing, you accept the terms above.</div></div>';
-    return;
-  }
-  const shared=boardShared();if(shared)subBoard();
-  const nick=boardNick();
-  const badge=shared?'<span class="live"><span class="live-dot"></span>Live</span>':'<span style="font-size:11px;color:var(--faint)">This device</span>';
-  const nickChip=nick?'<div style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub)"><b style="color:var(--ink)">'+esc(nick)+'</b><button onclick="changeNick()" style="background:none;border:none;color:var(--steel);font-size:11.5px;cursor:pointer;font-weight:700">Change</button></div>':'';
-  const needLogin=shared&&!_fb.user; // 공용 토론방 글쓰기는 로그인 회원만
-  const composer = needLogin
-    ? '<div class="chatbar"><span style="flex:1;min-width:0;font-size:13px;color:var(--sub)">Sign in to post messages</span><button class="btn-sm" onclick="fbLogin()">Sign in with Google</button></div>'
-    : nick
-    ? '<div class="chatbar"><input id="boardIn" maxlength="300" placeholder="Enter a message… (Include &#39;Ironbot&#39; in your question for an AI reply)" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')addBoard()"/><button class="btn-sm" onclick="addBoard()">Send</button></div>'
-    : '<div class="chatbar"><input id="nickSet" maxlength="16" placeholder="Choose a nickname (2~16 characters)" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')setNick()"/><button class="btn-sm" onclick="setNick()">Get started</button></div>';
-  app.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:2px"><h1 style="margin:0;font-size:20px">Discussion</h1>'+badge+nickChip+'</div>'+'<p class="lede" style="margin:0 0 12px">Live lounge for US-stock investors 🚀</p>'
-    +'<div class="chatwrap"><div id="chatmsgs" class="chatmsgs"></div>'+composer+'</div>'
-    +'<div style="font-size:11px;color:var(--faint);margin-top:8px;text-align:center">Not official views · Automatic filtering of inappropriate language · <a href="/en/community-policy.html" target="_blank" rel="noreferrer" style="color:var(--sub)">Community Guidelines</a></div>';
-  paintBoardMsgs(true);
-}
-window.setNick=async()=>{const el=document.getElementById("nickSet");const v=(el&&el.value||"").trim();const r=window.validateNick(v);if(!r.ok){toast(r.msg);return}const a=await aiModerate([{n:r.nick,t:""}],6000);if(a&&a[0]&&a[0].b){toast("That nickname isn't allowed");return}localStorage.setItem("boardNick",r.nick);toast("Nickname: "+r.nick);render();setTimeout(()=>{const i2=document.getElementById("boardIn");if(i2)i2.focus()},60)};
-window.changeNick=async()=>{const cur=boardNick();const v=(window.prompt("New nickname (2~16 characters)",cur)||"").trim();if(!v)return;const r=window.validateNick(v);if(!r.ok){toast(r.msg);return}const a=await aiModerate([{n:r.nick,t:""}],6000);if(a&&a[0]&&a[0].b){toast("That nickname isn't allowed");return}localStorage.setItem("boardNick",r.nick);toast("Change nickname: "+r.nick);render()};
-window.addBoard=async()=>{
-  const el=document.getElementById("boardIn");const v=(el&&el.value||"").trim();if(!v)return;
-  if(boardShared()&&!_fb.user){toast("Please sign in to post");return}
-  const _m=moderate(v);if(_m.block){toast(_m.msg);return}
-  const nick=boardNick();if(!nick){toast("Choose a nickname first");return}
-  if(window._boardSending)return;window._boardSending=true;let _a=null;
-  try{_a=await aiModerate([{n:nick,t:v}],6000)}finally{window._boardSending=false}
-  if(_a&&_a[0]&&_a[0].b){toast(_MOD_MSG[_a[0].c]||"This message contains inappropriate content");return}
-  let postId=null;
-  if(boardShared()){
-    if(el){el.value="";el.focus()}
-    try{const ref=await _fb.db.collection("board").add({uid:_fb.user.uid,name:nick,text:v,reports:0,ts:firebase.firestore.FieldValue.serverTimestamp()});postId=ref&&ref.id}catch(e){toast("Send failed · Please try again")}
-  }else{
-    const at=new Date().toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
-    const list=getList("board");list.push({id:Date.now(),name:nick,text:v,at});setList("board",list);if(el){el.value="";el.focus()}paintBoardMsgs(true);
-  }
-  if(/아이언봇|@?ironbot/i.test(v)&&(postId||!boardShared()))ironbotReply(v,postId);
-};
-// 공유 토론방: 서버가 글을 직접 읽고 모두에게 보이는 답변을 게시(posted). 게시하지 못한 답변은 이 기기에만 표시
-async function ironbotReply(q,postId){
-  try{
-    toast("Analyzing…");
-    const r=await aiApi("board_qa",null,q,null,postId?{postId}:null);
-    if(r&&r.posted){try{trackEvent("ironbot_ask",{})}catch(e){}return}
-    if(r&&r.botLimit){toast(r.error);return}
-    if(r&&r.limited)return; // 안내는 aiApi가 이미 표시
-    const ans=(r&&!r.aiUnavailable&&r.answer)?String(r.answer).slice(0,900):"Could not generate a reply right now. Please try again shortly and include 'Ironbot' in your question.";
-    if(boardShared()){
-      (window._botLocal=window._botLocal||[]).push({id:"bot"+Date.now(),uid:"__ironbot_local__",name:"Ironbot",text:ans,bot:true,local:true,t:Date.now()});paintBoardMsgs(true);
-    }else{
-      const at=new Date().toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
-      const list=getList("board");list.push({id:Date.now(),name:"Ironbot",text:ans,bot:true,at});setList("board",list);paintBoardMsgs(true);
-    }
-    try{trackEvent("ironbot_ask",{})}catch(e){}
-  }catch(e){}
-}
-window.ironbotReply=ironbotReply;
-window.delBoard=async(id)=>{
-  if(boardShared()){if(!confirm("Delete this message?"))return;try{await _fb.db.collection("board").doc(String(id)).delete();toast("Deleted")}catch(e){toast("Delete failed")}}
-  else{setList("board",getList("board").filter(x=>String(x.id)!==String(id)));paintBoardMsgs(false)}
-};
-window.hideBoard=(id)=>{const h=getList("boardHidden");if(!h.includes(id))setListLocal("boardHidden",[...h,id]);toast("Hidden from your view");paintBoardMsgs(false)};
-window.reportBoard=async(id)=>{
-  const h=getList("boardHidden");if(!h.includes(id))setListLocal("boardHidden",[...h,id]);
-  toast(boardShared()&&!_fb.user?"Hidden on this device · Sign in to submit a report":"Report submitted · This message is hidden");paintBoardMsgs(false);
-  if(!boardShared()||!_fb.user)return;
-  const rep=getList("boardReported");if(rep.includes(id))return; // Prevent duplicate reports on this device
-  setListLocal("boardReported",[...rep,id]);
-  try{await _fb.db.collection("board").doc(String(id)).update({reports:firebase.firestore.FieldValue.increment(1),reporters:firebase.firestore.FieldValue.arrayUnion(_fb.user.uid)})}catch(e){}
-};
 // ═══ 뷰: 캘린더 (월 그리드 · 경제일정 + 개인일정) ═══
 function calUpcoming(){
   var today=new Date();today.setHours(0,0,0,0);var todayStr=today.toISOString().slice(0,10);
@@ -1915,9 +1762,10 @@ window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(
 function render(){
   if(state.view!=="home")stopHomePoll();
   if(state.view!=="news")stopNewsPoll();
-  const views=[["home","Home"],["news","News"],["map","Map"],["cal","Calendar"],["board","Discussion"]];
-  document.getElementById("viewnav").innerHTML=views.map(v=>{let c="";if(v[0]==="watchlist"&&getList("watchlist").length)c=` (${getList("watchlist").length})`;if(v[0]==="alerts"){const n=getList("alerts").filter(a=>!a.done).length;if(n)c=` (${n})`}return `<button class="vitem ${state.view===v[0]?"on":""}" role="tab" aria-selected="${state.view===v[0]?"true":"false"}" onclick="switchView('${v[0]}')">${v[1]}${c}</button>`}).join("");
-  try{document.querySelectorAll("#bnav button").forEach(function(b){var on=b.getAttribute("data-view")===state.view;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false")})}catch(e){}
+  const nv=/^(watchlist|portfolio|alerts|paper|compare|calc)$/.test(state.view)?"my":state.view;
+  const views=[["home","Home"],["news","News"],["map","Map"],["cal","Calendar"],["my","My stocks"]];
+  document.getElementById("viewnav").innerHTML=views.map(v=>{let c="";if(v[0]==="watchlist"&&getList("watchlist").length)c=` (${getList("watchlist").length})`;if(v[0]==="alerts"){const n=getList("alerts").filter(a=>!a.done).length;if(n)c=` (${n})`}return `<button class="vitem ${nv===v[0]?"on":""}" role="tab" aria-selected="${nv===v[0]?"true":"false"}" onclick="switchView('${v[0]}')">${v[1]}${c}</button>`}).join("");
+  try{document.querySelectorAll("#bnav button").forEach(function(b){var on=b.getAttribute("data-view")===nv;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false")})}catch(e){}
   {const bd=document.getElementById("bellDot");if(bd){const n=getList("alerts").filter(a=>!a.done).length;if(n){bd.textContent=n>9?"9+":String(n);bd.style.display="block"}else bd.style.display="none"}}
   const q=document.getElementById("quotaBtn");{var _n=Math.max(0,FREE-getUsage());q.textContent=(window.innerWidth<=640?("AI "+_n):("AI "+_n+" left today"));q.className=isPro()?"pro":""}
   if(state.view==="home")renderHome();
@@ -1927,7 +1775,7 @@ function render(){
   else if(state.view==="portfolio")renderPortfolio();
   else if(state.view==="paper")renderPaper();
   else if(state.view==="calc")renderCalc();
-  else if(state.view==="board"){renderBoard();try{if(!_fb.ready)initFirebase()}catch(e){}}
+  else if(state.view==="my"&&window.renderMy)renderMy();
   else if(state.view==="cal")renderMyCal();
   else if(state.view==="map")renderMap();
   else if(state.view==="compare")renderCompare();
@@ -2054,7 +1902,6 @@ function loadFirebase(){return new Promise((resolve,reject)=>{
   const urls=["https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js","https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js","https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js","https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js","https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"];
   let i=0;const next=()=>{if(i>=urls.length)return resolve();const sc=document.createElement("script");sc.src=urls[i++];sc.onload=next;sc.onerror=()=>reject(new Error("firebase load fail"));document.head.appendChild(sc)};next();
 })}
-function boardCid(){var c=null;try{c=localStorage.getItem("clientId")}catch(e){}if(!c){c="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem("clientId",c)}catch(e){}}return c}
 async function initFirebase(){
   if(!fbEnabled()||_fb.ready)return;
   try{
@@ -2065,10 +1912,10 @@ async function initFirebase(){
     try{
       _fb.auth=firebase.auth();
       try{await _fb.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){}
-      _fb.auth.onAuthStateChanged(function(u){var _pu=_fb.user?_fb.user.uid:null;_fb.user=u||null;if((u?u.uid:null)!==_pu){try{if(state.view==="board")renderBoard()}catch(e){}}if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
+      _fb.auth.onAuthStateChanged(function(u){var _pu=_fb.user?_fb.user.uid:null;_fb.user=u||null;if((u?u.uid:null)!==_pu){try{if(state.view==="my")render()}catch(e){}}if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
     }catch(e){}
     try{await _fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
-    try{if(state.view==="board")render()}catch(e){}
+    try{if(state.view==="my")render()}catch(e){}
   }catch(e){}
 }
 // 카카오톡·네이버·인스타그램 등 앱 안 브라우저(웹뷰)는 Google이 로그인을 막음(disallowed_useragent) → 외부 브라우저로 넘김
