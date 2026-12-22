@@ -396,8 +396,8 @@
       [BP + "us-market-hours-kst.html", "seoul", T("장 시간", "Hours"), T("미국장, 한국 시간으로 언제 열리나", "US market hours, start to finish"), T("프리·정규·애프터 한눈에", "Pre-market, regular, after-hours")],
       [BP + "usd-krw-exchange.html", "fx", T("환율", "Currency"), T("환율이 내 수익률을 바꾸는 방식", "How exchange rates change returns"), T("원화 환산과 환전 팁", "Conversion basics and tips")],
       [BP + "nvidia-stock-outlook.html", "chip", T("종목", "Stocks"), T("엔비디아 주가를 움직이는 것들", "What moves Nvidia stock"), T("데이터센터·실적·경쟁", "Data center, earnings, competition")],
-      [BP + "seohak-ant-start.html", "phone" + EN_, T("입문", "Start here"), T("미국주식 처음 시작하기", "Getting started with US stocks"), T("계좌·환전·수수료·세금", "Accounts, fees and taxes")],
-      [EN ? "/en/tour.html" : "/tour.html", "desk" + EN_, T("둘러보기", "Tour"), T("한국의 밤, 뉴욕의 시장을 읽다", "Read the US market, after dark"), T("ASTRO IRON 1분 둘러보기", "ASTRO IRON in one minute")]
+      [BP + "seohak-ant-start.html", "phone2" + EN_, T("입문", "Start here"), T("미국주식 처음 시작하기", "Getting started with US stocks"), T("계좌·환전·수수료·세금", "Accounts, fees and taxes")],
+      [EN ? "/en/tour.html" : "/tour.html", "desk2" + EN_, T("둘러보기", "Tour"), T("한국의 밤, 뉴욕의 시장을 읽다", "Read the US market, after dark"), T("ASTRO IRON 1분 둘러보기", "ASTRO IRON in one minute")]
     ];
   }
   function stCard(a) {
