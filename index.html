@@ -154,7 +154,7 @@ function _lsCheckoutUrl(base){
 // ── 무통장입금(계좌이체) 결제 안내 ──────────────────────────────
 // 운영자: 아래에 본인 계좌를 넣으면 Premium 창에 계좌가 표시됩니다. 비우면 이메일 안내만 표시.
 //   예) {bank:"국민은행", number:"123456-78-901234", holder:"홍길동", kakao:""}
-const BANK_INFO = { bank:"케이뱅크", number:"100-241-289605", holder:"김보균", kakao:"" };
+const BANK_INFO = { bank:"", number:"", holder:"", kakao:"" }; // 판매 중지로 비움. 재개 때도 실제 계좌를 공개 저장소에 넣지 말 것
 const CONTACT_EMAIL = "ironastro93@gmail.com";
 function copyText(t,msg){
   try{ navigator.clipboard.writeText(t).then(function(){try{toast(msg||"복사됐어요")}catch(e){}}); }
