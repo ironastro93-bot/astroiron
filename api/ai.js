@@ -28,14 +28,17 @@ const NVIDIA_KEY = process.env.NVIDIA_API_KEY;
 // EOL 대비: 후보 모델을 순서대로 시도하고, 살아있는 첫 모델을 캐시(goodNvModel)한다.
 // NVIDIA_MODEL 환경변수에 콤마로 여러 개 지정 가능(예: "meta/llama-4-scout-17b-16e-instruct,meta/llama-3.1-8b-instruct").
 // 고정 후보: 이 순서로 시도해 같은 모델이 일관되게 답하게 함. 라이브 카탈로그 탐색 결과는 이 목록 뒤(모두 사라졌을 때 대비)
+// 2026-12-22 NVIDIA 목록 기준(예전 Llama 6개는 목록에서 모두 사라짐). 목록에 없는 모델은 시도하지 않고 건너뜀
 const NV_DEFAULT_MODELS = [
-  "meta/llama-4-maverick-17b-128e-instruct",
-  "meta/llama-4-scout-17b-16e-instruct",
-  "meta/llama-3.3-70b-instruct",
-  "nvidia/llama-3.3-nemotron-super-49b-v1",
-  "meta/llama-3.1-70b-instruct",
-  "meta/llama-3.1-8b-instruct",
+  "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "qwen/qwen4-35b-a3b",
+  "z-ai/glm-5.3-flash",
+  "google/gemma-3-12b-it",
+  "nvidia/nemotron-3-ultra-550b-a55b",
 ];
+// 번역·글 심사처럼 짧고 빨라야 하는 작업용(작은 모델 먼저)
+const NV_FAST_MODELS = ["google/gemma-3-12b-it", "nvidia/nemotron-3.5-lightning-30b-a3b", "google/gemma-3-4b-it"];
+let goodNvFast = null;
 const NV_ENV_MODELS = String(process.env.NVIDIA_MODEL || "").split(",").map((s) => s.trim()).filter(Boolean);
 const NV_MODELS = NV_ENV_MODELS.length ? NV_ENV_MODELS : NV_DEFAULT_MODELS;
 let goodNvModel = null;                 // 검증된 살아있는 모델(캐시)
@@ -246,11 +249,11 @@ let nvDiscovered = null;
 async function listNvidiaModels() {
   if (nvDiscovered) return nvDiscovered;
   try {
-    const r = await fetch("https://integrate.api.nvidia.com/v1/models", { headers: { "Authorization": "Bearer " + NVIDIA_KEY } });
-    if (!r.ok) { nvDiscovered = []; return nvDiscovered; }
+    const r = await fetch("https://integrate.api.nvidia.com/v1/models", { headers: { "Authorization": "Bearer " + NVIDIA_KEY }, signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return []; // 실패는 기억하지 않고 다음 요청에서 다시 확인
     const j = await r.json();
     nvDiscovered = ((j && (j.data || j.models)) || []).map((m) => m && (m.id || m.name)).filter(Boolean);
-  } catch (e) { nvDiscovered = []; }
+  } catch (e) { return []; }
   return nvDiscovered;
 }
 function rankNvModels(ids) {
@@ -263,22 +266,22 @@ function rankNvModels(ids) {
   return [...small, ...rest];
 }
 // Provider: NVIDIA NIM — 라이브 카탈로그 탐색 + 후보 순차 시도(EOL/없음이면 다음), 성공 모델 캐시
-async function nvidiaProvider(prompt, maxTokens) {
-  let disc = [];
-  try { disc = rankNvModels(await listNvidiaModels()); } catch (e) {}
+async function nvidiaProvider(prompt, maxTokens, fast) {
+  let disc = [], live = null;
+  try { const all = await listNvidiaModels(); if (all.length) live = new Set(all); disc = rankNvModels(all); } catch (e) {}
   const seen = new Set();
-  const uniq = [goodNvModel, ...NV_ENV_MODELS, ...NV_DEFAULT_MODELS, ...disc].filter((m) => m && !seen.has(m) && seen.add(m));
-  const alive = uniq.filter((m) => !deadNvModels.has(m));
+  const uniq = [fast ? goodNvFast : goodNvModel, ...NV_ENV_MODELS, ...(fast ? NV_FAST_MODELS : []), ...NV_DEFAULT_MODELS, ...disc].filter((m) => m && !seen.has(m) && seen.add(m));
+  const alive = uniq.filter((m) => !deadNvModels.has(m) && (!live || live.has(m)));
   const list = (alive.length ? alive : uniq).slice(0, 6); // 시도 상한(콜드스타트 지연 방지)
   let last = { code: 502, msg: "NVIDIA 사용 가능한 모델 없음" };
   for (const model of list) {
     try {
       const text = await nvidiaCall(model, prompt, maxTokens);
-      if (goodNvModel !== model) { goodNvModel = model; console.error("[ai] NVIDIA 모델 선택:", model); }
+      if (fast) goodNvFast = model; else if (goodNvModel !== model) { goodNvModel = model; console.error("[ai] NVIDIA 모델 선택:", model); }
       return { text, model };
     } catch (e) {
       last = { code: e.code || 502, msg: e.msg || String(e) };
-      if (e && e.gone) { deadNvModels.add(model); if (goodNvModel === model) goodNvModel = null; console.error("[ai] NVIDIA 모델 사용 불가(스킵):", model, String(e.msg).slice(0, 90)); }
+      if (e && e.gone) { deadNvModels.add(model); if (goodNvModel === model) goodNvModel = null; if (goodNvFast === model) goodNvFast = null; console.error("[ai] NVIDIA 모델 사용 불가(스킵):", model, String(e.msg).slice(0, 90)); }
       else { console.error("[ai] NVIDIA", e.code, model, String(e.msg).slice(0, 120)); if (e.code === 429) break; }
     }
   }
@@ -384,7 +387,7 @@ async function callModel(prompt, maxTokens, fast) {
   let last = { code: 502, msg: "AI 오류" };
   for (const name of order) {
     try {
-      const r = await PROVIDERS[name].call(prompt, maxTokens);
+      const r = await PROVIDERS[name].call(prompt, maxTokens, fast);
       lastProvider = name;
       return { text: r.text, model: r.model, provider: name };
     } catch (e) {
