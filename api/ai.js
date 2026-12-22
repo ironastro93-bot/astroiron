@@ -30,14 +30,14 @@ const NVIDIA_KEY = process.env.NVIDIA_API_KEY;
 // 고정 후보: 이 순서로 시도해 같은 모델이 일관되게 답하게 함. 라이브 카탈로그 탐색 결과는 이 목록 뒤(모두 사라졌을 때 대비)
 // 2026-12-22 NVIDIA 목록 기준(예전 Llama 6개는 목록에서 모두 사라짐). 목록에 없는 모델은 시도하지 않고 건너뜀
 const NV_DEFAULT_MODELS = [
+  "qwen/qwen4-35b-a3b", // 운영에서 응답이 가장 안정적(12/22 실측)
   "nvidia/nemotron-3.5-lightning-30b-a3b",
-  "qwen/qwen4-35b-a3b",
   "z-ai/glm-5.3-flash",
   "google/gemma-3-12b-it",
   "nvidia/nemotron-3-ultra-550b-a55b",
 ];
 // 번역·글 심사처럼 짧고 빨라야 하는 작업용(작은 모델 먼저)
-const NV_FAST_MODELS = ["google/gemma-3-12b-it", "nvidia/nemotron-3.5-lightning-30b-a3b", "google/gemma-3-4b-it"];
+const NV_FAST_MODELS = ["qwen/qwen4-35b-a3b", "google/gemma-3-12b-it", "nvidia/nemotron-3.5-lightning-30b-a3b"];
 let goodNvFast = null;
 const NV_ENV_MODELS = String(process.env.NVIDIA_MODEL || "").split(",").map((s) => s.trim()).filter(Boolean);
 const NV_MODELS = NV_ENV_MODELS.length ? NV_ENV_MODELS : NV_DEFAULT_MODELS;
@@ -52,7 +52,9 @@ let goodModel = null;
 let discovered = null;
 let lastProvider = null;
 const TIMEOUT = 45000;
-const NV_TIMEOUT = 8000; // NVIDIA는 빨리 폴백하도록 짧게
+const NV_TIMEOUT = 8000;       // 짧은 작업: 빨리 다음 모델로
+const NV_TIMEOUT_LONG = 25000; // 종목 분석 등 긴 답변: 8초에 끊으면 다 쓴 답을 버리고 처음부터 다시 하게 됨
+const NV_BUDGET = 45000;       // 모델을 바꿔 가며 시도하는 전체 시간 상한
 
 // ── 남용 방지: IP당 분당 요청 제한 ──
 const _rl = new Map();
@@ -217,9 +219,9 @@ async function anthropicProvider(prompt, maxTokens) {
   throw { code: last.status === 429 ? 429 : 502, msg: last.msg };
 }
 // 단일 모델 호출 → 성공 시 text, 실패 시 throw {code,msg,model,gone}
-async function nvidiaCall(model, prompt, maxTokens) {
+async function nvidiaCall(model, prompt, maxTokens, timeout = NV_TIMEOUT) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), NV_TIMEOUT);
+  const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
     const r = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
       method: "POST", signal: ctrl.signal,
@@ -274,9 +276,11 @@ async function nvidiaProvider(prompt, maxTokens, fast) {
   const alive = uniq.filter((m) => !deadNvModels.has(m) && (!live || live.has(m)));
   const list = (alive.length ? alive : uniq).slice(0, 6); // 시도 상한(콜드스타트 지연 방지)
   let last = { code: 502, msg: "NVIDIA 사용 가능한 모델 없음" };
+  const t0 = Date.now();
   for (const model of list) {
+    const left = NV_BUDGET - (Date.now() - t0); if (left < 3000) break;
     try {
-      const text = await nvidiaCall(model, prompt, maxTokens);
+      const text = await nvidiaCall(model, prompt, maxTokens, Math.min(left, fast ? NV_TIMEOUT : NV_TIMEOUT_LONG));
       if (fast) goodNvFast = model; else if (goodNvModel !== model) { goodNvModel = model; console.error("[ai] NVIDIA 모델 선택:", model); }
       return { text, model };
     } catch (e) {
@@ -684,7 +688,7 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
         return res.status(200).json(parsed);
       } catch (e) {
         logErr(task, (e && (e.msg || e.message)) || e).catch(() => {});
-        if (attempt >= 2 || e.code === 429) return res.status(200).json({ error: e.msg || "AI 오류.", aiUnavailable: true });
+        if (attempt >= 2 || e.code === 429 || e.code === 504) return res.status(200).json({ error: e.msg || "AI 오류.", aiUnavailable: true });
       }
     }
     return res.status(200).json({ error: "AI 오류.", aiUnavailable: true });
