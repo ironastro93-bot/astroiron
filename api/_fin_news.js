@@ -41,10 +41,10 @@ async function gnewsFeed(topic, cc) {
   return { xml: last && Date.now() - last.t < 6 * 3600e3 ? last.xml : "", ok: false };
 }
 // 나라별 기사 수를 따로 기억(서버끼리 공유): 8분이 지난 나라만 다시 묻고, 구글이 막은 나라는 마지막 값을 6시간까지 유지
-const HEAT_MK = ["US","KR","JP","CN","GB","DE","FR","IN","CA","AU","BR","TW","HK","SG","IT","ES","MX","TR"], HEAT_FRESH = 8 * 60e3, HEAT_KEEP = 6 * 3600e3;
+const HEAT_MK = Object.keys(GNEWS_ED), HEAT_FRESH = 8 * 60e3, HEAT_KEEP = 6 * 3600e3;
 let _heat = {}, _heatBusy = null;
-const heatOut = (now, cached) => { const counts = {}; for (const cc of HEAT_MK) if (_heat[cc] && now - _heat[cc].t < HEAT_KEEP) counts[cc] = _heat[cc].n; // 받은 적 없는 나라는 빼서 '뉴스 없음'으로 보이지 않게
-  return { counts, hours: HEAT_HOURS, cached, failed: HEAT_MK.filter((cc) => !(cc in counts)).length, old: HEAT_MK.filter((cc) => cc in counts && now - _heat[cc].t >= HEAT_FRESH).length }; };
+const heatOut = (now, cached) => { const counts = {}, at = {}; for (const cc of HEAT_MK) if (_heat[cc] && now - _heat[cc].t < HEAT_KEEP) { counts[cc] = _heat[cc].n; at[cc] = _heat[cc].t; } // 받은 적 없는 나라는 빼서 '뉴스 없음'으로 보이지 않게
+  return { counts, at, hours: HEAT_HOURS, cached, failed: HEAT_MK.filter((cc) => !(cc in counts)).length, old: HEAT_MK.filter((cc) => cc in counts && now - _heat[cc].t >= HEAT_FRESH).length }; };
 function worldHeat() { return _heatBusy || (_heatBusy = heatRefresh().finally(() => { _heatBusy = null; })); }
 async function heatRefresh() {
   const now = Date.now(), redis = SNAP_URL && SNAP_TOK, due = () => HEAT_MK.filter((cc) => !_heat[cc] || now - _heat[cc].t >= HEAT_FRESH);
@@ -53,7 +53,7 @@ async function heatRefresh() {
   const list = due(); let got = 0, k = 0;
   if (!list.length) return heatOut(now, true);
   const since = Math.floor(now / 1000) - HEAT_HOURS * 3600;
-  await Promise.all(Array.from({ length: 6 }, async () => { while (k < list.length) { const cc = list[k++]; // 한꺼번에 몰아서 묻지 않게 6개씩
+  await Promise.all(Array.from({ length: 8 }, async () => { while (k < list.length) { const cc = list[k++]; // 한꺼번에 몰아서 묻지 않게 8개씩
     try { const f = await gnewsFeed("BUSINESS", cc); if (f.ok) { _heat[cc] = { t: now, n: parseGNews(f.xml, "경제", 200).filter((x) => x.datetime >= since).length }; got++; } } catch { /* 마지막 값 유지 */ } } }));
   if (got && redis) { try { await snapCmd(["SET", "heat:v2", JSON.stringify(_heat), "EX", "21600"], 1000); } catch { /* 저장 실패는 무시 */ } }
   return heatOut(now, false);

@@ -132,7 +132,7 @@ async function journey() {
       if (!/KO/.test(await b.ev("document.querySelector('.sd-sym').textContent"))) return "다른 종목이 열림";
       if (!(await b.ev(`(()=>{const e=[...document.querySelectorAll(".sd-head [onclick]")].find(x=>/watch/i.test(x.getAttribute("onclick")));if(e)e.click();return !!e})()`))) return "관심 버튼이 없음";
       await sleep(300); if (!(await LS("watchlist")).some((x) => x.ticker === "KO")) return "관심종목에 저장 안 됨";
-      await b.go(pre + "/#watchlist", "/\\bKO\\b/.test((document.getElementById('app')||{}).innerText||'')"); if (!(await b.ev("/\\bKO\\b/.test(document.getElementById('app').innerText)"))) return ((await LS("watchlist")).some((x) => x.ticker === "KO") ? "저장은 남아 있으나 12초 안에 화면에 안 나옴: " : "저장된 관심종목이 사라짐: ") + (await b.ev("location.hash+' '+state.view+' '+document.getElementById('app').innerText.replace(/\\s+/g,' ').slice(0,160)"));
+      await b.go(pre + "/#watchlist", "/\\bKO(\\b|(?=The Coca))/.test((document.getElementById('app')||{}).innerText||'')"); if (!(await b.ev("/\\bKO(\\b|(?=The Coca))/.test(document.getElementById('app').innerText)"))) return ((await LS("watchlist")).some((x) => x.ticker === "KO") ? "저장은 남아 있으나 12초 안에 화면에 안 나옴: " : "저장된 관심종목이 사라짐: ") + (await b.ev("location.hash+' '+state.view+' '+document.getElementById('app').innerText.replace(/\\s+/g,' ').slice(0,160)"));
     });
     await step(`${L} 포트폴리오 새로고침 유지 · 백업 코드로 복원`, async () => {
       await b.ev(`localStorage.setItem("portfolio",JSON.stringify([{ticker:"AAPL",qty:10,price:180}]))`);
@@ -144,8 +144,10 @@ async function journey() {
       const p = await LS("portfolio"), w = await LS("watchlist"); if (!p.some((x) => x.ticker === "AAPL" && +x.qty === 10 && +x.price === 180) || !w.some((x) => x.ticker === "KO")) return "백업 내용과 다르게 복원됨: " + JSON.stringify([p, w]).slice(0, 120);
     });
     await step(`${L} 뉴스 지도에서 일본 선택 → 일본 뉴스`, async () => {
-      if (!(await b.go(pre + "/#map", "!!document.querySelector('.wc[data-c=JP]')"))) return "지도에 일본이 안 그려짐";
-      await b.ev(`document.querySelector(".wc[data-c=JP]").dispatchEvent(new MouseEvent("click",{bubbles:true}))`);
+      if (!(await b.go(pre + "/#map", "!!document.querySelector('#wsvg .wn[data-c=JP]')"))) return "지도에 일본이 안 그려짐";
+      await b.ev(`document.querySelector("#wsvg .wn[data-c=JP]").dispatchEvent(new MouseEvent("click",{bubbles:true}))`);
+      if (!(await b.until(`state.mapCountry==="JP"&&document.querySelectorAll("#wnews a[href^=http]").length>2`, 15000))) return "지도 옆 일본 뉴스가 안 나옴";
+      await b.ev(`document.querySelector("#wnews .morebtn").click()`);
       if (!(await b.until(`state.view==="news"&&state.newsCountry==="JP"&&document.querySelectorAll("#app a[href^=http]").length>2`, 15000))) return "일본 뉴스 목록이 안 나옴";
     });
     await step(`${L} 경제 캘린더 일정 표시 · 자세히 열기`, async () => {

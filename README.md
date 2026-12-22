@@ -10,7 +10,7 @@
 | `stocks/` | 종목별 페이지 (`/stocks/aapl.html` …) | 예 |
 | `blog/` | 블로그 글 | 예 |
 | `api/` | Vercel 서버 함수 (`/api/ai`, `/api/finance` …) | 예 |
-| `sw.js`, `manifest.webmanifest`, 아이콘, `og.png`, `worldmap.js` | 앱(PWA)·공유 이미지·지도 | 예 |
+| `sw.js`, `manifest.webmanifest`, 아이콘, `og.png`, `world-geo.json`, `worldmap.js`(이전 지도) | 앱(PWA)·공유 이미지·지도 | 예 |
 | `robots.txt`, `sitemap.xml`, `ads.txt`, `google…html` | 검색엔진·광고 인증 | 예 |
 | `vercel.json` | 주소 연결(rewrites)·이동(redirects)·보안 헤더 | 설정 |
 | `firestore.rules` | Firebase 보안 규칙 (Firebase 콘솔에 따로 적용) | 아니오 |

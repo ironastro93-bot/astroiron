@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 76ecc51770)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 f48cbc0860)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -1285,135 +1285,196 @@ function paintReaderBody(r){const el=document.getElementById("nrBody");if(!el)re
 }
 window.closeNewsReader=function(){const ov=document.getElementById("newsReader");if(ov)ov.classList.remove("show");try{document.body.style.overflow=""}catch(e){}};
 const NEWS_COUNTRIES=[["","🌐 미국 증시 (전체)"],["US","🇺🇸 미국"],["KR","🇰🇷 한국"],["JP","🇯🇵 일본"],["CN","🇨🇳 중국"],["GB","🇬🇧 영국"],["DE","🇩🇪 독일"],["FR","🇫🇷 프랑스"],["IN","🇮🇳 인도"],["TW","🇹🇼 대만"],["CA","🇨🇦 캐나다"],["AU","🇦🇺 호주"],["BR","🇧🇷 브라질"],["MX","🇲🇽 멕시코"],["IT","🇮🇹 이탈리아"],["ES","🇪🇸 스페인"],["NL","🇳🇱 네덜란드"],["SE","🇸🇪 스웨덴"],["CH","🇨🇭 스위스"],["PL","🇵🇱 폴란드"],["RU","🇷🇺 러시아"],["TR","🇹🇷 튀르키예"],["SA","🇸🇦 사우디"],["AE","🇦🇪 UAE"],["ZA","🇿🇦 남아공"],["HK","🇭🇰 홍콩"],["SG","🇸🇬 싱가포르"],["VN","🇻🇳 베트남"],["ID","🇮🇩 인도네시아"],["TH","🇹🇭 태국"],["MY","🇲🇾 말레이시아"],["PH","🇵🇭 필리핀"]];
-// 세계 지도용 좌표(위도,경도) + 국기 — 등거리 투영 x%=(lon+180)/360, y%=(90-lat)/180
-const WORLD_GEO=[
- ["US","미국","🇺🇸",38,-97],["CA","캐나다","🇨🇦",56,-106],["MX","멕시코","🇲🇽",23,-102],["BR","브라질","🇧🇷",-10,-52],
- ["GB","영국","🇬🇧",54,-2],["FR","프랑스","🇫🇷",47,2],["ES","스페인","🇪🇸",40,-4],["DE","독일","🇩🇪",51,10],
- ["NL","네덜란드","🇳🇱",52,5.5],["CH","스위스","🇨🇭",46.8,8.2],["IT","이탈리아","🇮🇹",42,13],["SE","스웨덴","🇸🇪",62,15],
- ["PL","폴란드","🇵🇱",52,19],["TR","튀르키예","🇹🇷",39,35],["RU","러시아","🇷🇺",61,90],["SA","사우디","🇸🇦",24,45],
- ["AE","UAE","🇦🇪",24,54],["ZA","남아공","🇿🇦",-29,24],["IN","인도","🇮🇳",22,79],["CN","중국","🇨🇳",35,105],
- ["HK","홍콩","🇭🇰",22.3,114],["TW","대만","🇹🇼",23.7,121],["KR","한국","🇰🇷",36.5,128],["JP","일본","🇯🇵",36,138],
- ["SG","싱가포르","🇸🇬",1.3,103.8],["MY","말레이시아","🇲🇾",4,102],["TH","태국","🇹🇭",15,101],["VN","베트남","🇻🇳",16,108],
- ["PH","필리핀","🇵🇭",13,122],["ID","인도네시아","🇮🇩",-2,118],["AU","호주","🇦🇺",-25,134]
-];
+// ═══ 세계 뉴스 지도 ═══ 지리: world-geo.json(Natural Earth, 퍼블릭 도메인 · Equal Earth 투영 · _tools/build-worldmap.mjs로 생성)
+// 뉴스를 모으는 나라(ISO 3166-1 코드). 서버 GNEWS_ED와 같은 목록 — 여기 없는 나라는 지도에 회색으로만 그린다
+const WORLD_GEO=[["US","미국"],["CA","캐나다"],["MX","멕시코"],["BR","브라질"],["GB","영국"],["FR","프랑스"],["ES","스페인"],["DE","독일"],["NL","네덜란드"],["CH","스위스"],["IT","이탈리아"],["SE","스웨덴"],["PL","폴란드"],["TR","튀르키예"],["RU","러시아"],["SA","사우디아라비아"],["AE","아랍에미리트"],["ZA","남아프리카공화국"],["IN","인도"],["CN","중국"],["HK","홍콩"],["TW","대만"],["KR","한국"],["JP","일본"],["SG","싱가포르"],["MY","말레이시아"],["TH","태국"],["VN","베트남"],["PH","필리핀"],["ID","인도네시아"],["AU","호주"]];
+const WSUP=new Map(WORLD_GEO),WSTEP=[1,10,20,30,45]; // 색 단계의 시작값(기사 수). 고정이라 같은 색은 언제나 같은 뜻
+const WREG={all:["전체",[]],na:["북미",["US","CA","MX"]],eu:["유럽",["GB","FR","DE","ES","IT","NL","CH","SE","PL"]],as:["아시아",["CN","JP","KR","IN","HK","TW","SG","TH","VN","PH","ID","MY"]],me:["중동",["TR","SA","AE"]],oc:["호주",["AU"]]};
+const WSHORT={SA:"사우디",ZA:"남아공",AE:"UAE",GB:"영국"},WTOP=["KR","US","JP","CN","GB","DE","IN"]; // 지도 위 짧은 이름 · 이름이 겹칠 때 먼저 보일 나라
+let _wNames=null;
+function wName(c){if(WSUP.has(c))return WSUP.get(c);try{_wNames=_wNames||new Intl.DisplayNames(["ko"],{type:"region"});return _wNames.of(c)||c}catch(e){const g=window._wgeo&&_wgeo.c[c];return g?g.n:c}}
+function wStep(n){let k=0;WSTEP.forEach((v,i)=>{if(n>=v)k=i+1});return k}
+function wTime(ms){return new Date(ms).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",hour12:false})+""}
+function wCount(c){const h=window._wheat;return h&&h.counts&&h.counts[c]!=null?h.counts[c]:null}
+function wTotal(){const h=window._wheat;return h&&h.counts?Object.values(h.counts).reduce((a,b)=>a+b,0):0}
+function wRank(){const h=window._wheat;return h&&h.counts?Object.entries(h.counts).filter(x=>WSUP.has(x[0])).sort((a,b)=>b[1]-a[1]||wName(a[0]).localeCompare(wName(b[0]))):[]}
 function renderMap(){
-  document.getElementById("app").innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h1 style="margin:0">세계 뉴스 지도</h1><span class="live"><span class="live-dot"></span>LIVE</span></div>
-  <p class="lede" style="margin-bottom:12px">지도에서 <b style="color:var(--steel)">밝게 빛나는 나라</b>를 탭하면 그 나라 오늘 뉴스로 이동해요. 휠·손가락으로 확대·이동됩니다.</p>
-  <div class="worldwrap" id="worldMapBox">
-    <div class="whud"><button aria-label="확대" onclick="wZoom(1.6,null,null,true)">＋</button><button aria-label="축소" onclick="wZoom(0.625,null,null,true)">－</button><button aria-label="원위치" onclick="wReset()" style="font-size:15px">⟳</button><button aria-label="지도 공유" title="지도 공유" onclick="shareMap()">🔗</button></div>
-    <div class="wpreset" id="wpreset"><button class="on" onclick="wPreset('전체',this)">🌐 전체</button><button onclick="wPreset('북미',this)">북미</button><button onclick="wPreset('유럽',this)">유럽</button><button onclick="wPreset('아시아',this)">아시아</button><button onclick="wPreset('호주',this)">호주</button></div>
-    <div class="wlabel" id="wlabel"></div>
-    <div class="whint"><span style="color:#57b6ff">●</span> 밝은 나라 = 뉴스 제공 · 드래그·휠·더블클릭·핀치로 탐색</div>
-    <div id="wmapLoading" style="padding:70px 20px;text-align:center;color:rgba(200,220,255,.6);font-size:13px">🛰️ 세계 지도를 불러오는 중…</div>
-  </div>
+  const lg=WSTEP.map((v,i)=>'<span class="wlg"><i class="wk'+(i+1)+'"></i>'+v+(WSTEP[i+1]?"–"+(WSTEP[i+1]-1):"+")+'</span>').join("");
+  document.getElementById("app").innerHTML=`<h1 style="margin:0 0 4px">세계 뉴스 지도</h1>
+  <p class="lede" style="margin-bottom:12px">색은 나라별 최근 12시간 경제 기사 수예요. 나라를 누르면 최신 뉴스가 열려요.</p>
+  <div class="wbar"><div class="wsearch"><input id="wq" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="wqlist" aria-autocomplete="list" aria-label="나라 찾기" placeholder="나라 찾기 (예: 일본, Japan)"/><div id="wqlist" role="listbox" aria-label="나라 검색 결과" hidden></div></div>
+    <div class="wpreset" id="wpreset" role="group" aria-label="지역으로 이동">${Object.keys(WREG).map(k=>`<button type="button" class="${k==="all"?"on":""}" data-r="${k}" onclick="wPreset('${k}',this)">${WREG[k][0]}</button>`).join("")}</div></div>
+  <div class="wgrid2"><div class="wcol">
+    <div class="worldwrap" id="worldMapBox">
+      <div id="wmapLoading" class="wload">세계 지도를 불러오는 중…</div>
+      <div class="whud"><button type="button" aria-label="확대" onclick="wZoom(1.6,null,null,true)">＋</button><button type="button" aria-label="축소" onclick="wZoom(0.625,null,null,true)">－</button><button type="button" aria-label="원위치" onclick="wReset()">⟳</button><button type="button" aria-label="지도 공유" title="지도 공유" onclick="shareMap()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.4 10.7l7.2-4.3M8.4 13.3l7.2 4.3"/></svg></button></div>
+      <div class="wtip" id="wtip" aria-hidden="true"></div>
+    </div>
+    <div class="wlegend" id="wheatlgd"><b>기사 수</b><span class="wlg"><i class="wk0"></i>0</span>${lg}<span class="wlg"><i class="wkx"></i>수집 안 함</span><span class="wlg" id="wlgf" hidden><i class="wkf"></i>가져오지 못함</span></div>
+    <div class="wstat" id="wstat" role="status">뉴스 수를 불러오는 중…</div>
+  </div><aside class="wpanel card" id="wpanel" aria-label="선택한 나라의 뉴스"></aside>
+  <div class="wmore"><details class="wtable"><summary>나라별 뉴스 수를 표로 보기</summary><div id="wtable"></div></details>
+    <p class="wsrc">기사 수는 구글 뉴스의 나라별 경제 피드에 실린 기사 중 최근 12시간 것을 센 값이에요. 피드에 실리는 수에 한도가 있어 그 나라의 전체 기사 수와는 달라요. 지도: Natural Earth(1:5천만), 면적 비율이 실제와 같은 Equal Earth 투영. 국경 표시는 참고용이며 아주 작은 섬과 남극은 생략했어요.</p></div></div>
   <div id="worldBrief" style="margin-top:16px"></div>`;
-  ensureWorldMap();
+  wPanel();wSearchBind();ensureWorldMap();loadWorldHeat();try{loadWorldBrief()}catch(e){}
+  if(!window._wPoll)window._wPoll=setInterval(()=>{if(state.view!=="map"){clearInterval(window._wPoll);window._wPoll=0;return}if(!document.hidden)loadWorldHeat(true)},300000);
 }
-function ensureWorldMap(){
-  if(window.WORLD_PATHS){paintWorldMap();try{loadWorldBrief()}catch(e){}return}
-  if(window._wmLoading)return;
-  window._wmLoading=true;
-  const s=document.createElement("script");s.src="/worldmap.js";s.async=true;
-  s.onload=()=>{window._wmLoading=false;if(state.view==="map"){paintWorldMap();try{loadWorldBrief()}catch(e){}}};
-  s.onerror=()=>{window._wmLoading=false;const b=document.getElementById("wmapLoading");if(b)b.innerHTML='지도를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'};
-  document.body.appendChild(s);
+async function ensureWorldMap(){
+  if(window._wgeo){paintWorldMap();return}
+  try{
+    if(!window._wgeoP)window._wgeoP=fetch("/world-geo.json?v=1").then(r=>{if(!r.ok)throw new Error("geo "+r.status);return r.json()});
+    window._wgeo=await window._wgeoP;if(state.view==="map")paintWorldMap();
+  }catch(e){window._wgeoP=null;const b=document.getElementById("wmapLoading");if(b)b.innerHTML='지도를 불러오지 못했어요. 나라 찾기와 목록은 그대로 쓸 수 있어요. <button type="button" class="btn-g" onclick="this.parentNode.textContent=\'…\';ensureWorldMap()">다시 시도</button>'}
 }
-function pathCentroid(d){let xs=0,ys=0,n=0,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const re=/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g;let m;while((m=re.exec(d))){const x=+m[1],y=+m[2];xs+=x;ys+=y;n++;if(x<x0)x0=x;if(y<y0)y0=y;if(x>x1)x1=x;if(y>y1)y1=y}if(!n)return null;return {cx:xs/n,cy:ys/n,x0,y0,x1,y1,area:(x1-x0)*(y1-y0)}}
+// 공유 경계선(arc)을 이어 나라 모양을 만든다: 두 나라가 같은 선을 쓰므로 국경이 벌어지거나 겹치지 않음
+function wShapes(){
+  const G=window._wgeo;if(G.d)return G;
+  const pts=G.arcs.map(a=>{const p=[];let x=0,y=0;for(let i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];p.push(x+","+y)}return p}),use=new Uint8Array(pts.length);
+  G.d={};for(const c in G.c){let d="";G.c[c].p.forEach(poly=>poly.forEach(r=>{const q=[];r.forEach((i,k)=>{const a=pts[i<0?~i:i];use[i<0?~i:i]++;const s=i<0?a.slice().reverse():a;for(let j=k?1:0;j<s.length;j++)q.push(s[j])});d+="M"+q.join("L")+"Z"}));G.d[c]=d}
+  G.coast="";G.border="";pts.forEach((p,i)=>{const s="M"+p.join("L");if(use[i]>1)G.border+=s;else if(use[i])G.coast+=s});
+  G.arcs=null;return G;
+}
 function paintWorldMap(){
-  const box=document.getElementById("worldMapBox");if(!box||!window.WORLD_PATHS)return;
-  const VB=window.WORLD_VB||[0,0,1000,500];const W=VB[2],H=VB[3];window._MW=W;window._MH=H;
-  const supSet=new Set(),ko={};WORLD_GEO.forEach(g=>{supSet.add(g[0]);ko[g[0]]=g[1]});
-  const PULSE=new Set(["US","KR","JP","CN","GB","IN","DE","BR"]);
-  const cent={};window._wcent=cent;
-  let labels="",labels2="",pulses="";
-  const paths=window.WORLD_PATHS.map(c=>{
-    const a2=c.a2,ok=a2&&supSet.has(a2),nm=ok?ko[a2]:(c.n||"");
-    const ce=pathCentroid(c.d);
-    if(ce&&a2)cent[a2]={cx:(c.cx!=null?c.cx:ce.cx),cy:(c.cy!=null?c.cy:ce.cy),x0:ce.x0,y0:ce.y0,x1:ce.x1,y1:ce.y1};
-    const lx=cent[a2]&&cent[a2].cx,ly=cent[a2]&&cent[a2].cy;
-    if(ok){
-      if(lx!=null)labels+='<text class="wlbl" data-p="'+(PULSE.has(a2)?1e9:Math.round(ce?ce.area:0))+'" x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'" text-anchor="middle">'+esc(nm)+'</text>';
-      if(lx!=null&&PULSE.has(a2))pulses+='<circle class="wdot" cx="'+lx.toFixed(1)+'" cy="'+ly.toFixed(1)+'" r="1.7"/><circle class="wpulse" cx="'+lx.toFixed(1)+'" cy="'+ly.toFixed(1)+'" r="6" style="animation-delay:'+(Math.random()*2).toFixed(2)+'s"/>';
-      return '<path d="'+c.d+'" class="wc'+(state.newsCountry===a2?' on':'')+'" tabindex="0" role="button" data-c="'+a2+'" data-nm="'+esc(nm)+'" aria-label="'+esc(nm)+' 뉴스" onkeydown="if(event.key===\'Enter\')openCountry(\''+a2+'\')"></path>';
-    }
-    if(lx!=null&&ce&&ce.area>18)labels2+='<text class="wlbl2" x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'" text-anchor="middle">'+esc(nm)+'</text>';
-    return '<path d="'+c.d+'" class="wland" data-nm="'+esc(nm)+'"/>';
-  }).join("");
-  const svg='<svg id="wsvg" viewBox="'+VB.join(" ")+'" role="img" aria-label="세계 지도"><defs><filter id="wglow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="0" stdDeviation="2.5" flood-color="#5ab0ff" flood-opacity="0.85"/></filter></defs><g id="wg">'+paths+'<g id="wpulses">'+pulses+'</g><g id="wlabels2" font-size="6">'+labels2+'</g><g id="wlabels" font-size="9">'+labels+'</g></g></svg>';
-  const ld=document.getElementById("wmapLoading");if(ld)ld.remove();
-  const old=document.getElementById("wsvg");if(old)old.remove();
-  box.insertAdjacentHTML("afterbegin",svg);
-  _map={s:1,x:0,y:0};wApply();bindMapGestures();
-  try{loadWorldHeat()}catch(e){}
+  const box=document.getElementById("worldMapBox");if(!box||!window._wgeo)return;
+  const G=wShapes(),W=window._MW=G.w,H=window._MH=G.h,cent=window._wcent={};let land="",sup="",dots="",l1="",l2="";
+  for(const c in G.c){const g=G.c[c],nm=esc(wName(c)),on=WSUP.has(c);cent[c]={cx:g.l[0],cy:g.l[1],x0:g.b[0],y0:g.b[1],x1:g.b[2],y1:g.b[3]};
+    const t='<text x="'+g.l[0]+'" y="'+g.l[1]+'" data-p="'+(WTOP.includes(c)?(20-WTOP.indexOf(c))*1e9:(on?1e9:0)+g.a)+'">'+(WSHORT[c]||nm)+'</text>';
+    if(on){l1+=t;const at=' data-c="'+c+'" tabindex="0" role="button" aria-label="'+nm+'"';
+      if(g.a<900)dots+='<g class="wn wdotg"'+at+' transform="translate('+g.l[0]+','+g.l[1]+')"><circle class="whit" r="14"/><circle class="wdot" r="4.5"/></g>';
+      else sup+='<path class="wn" d="'+G.d[c]+'"'+at+'/>'}
+    else{l2+=t;land+='<path class="wland" d="'+G.d[c]+'" data-c="'+c+'"/>'}}
+  const old=document.getElementById("wsvg");if(old)old.remove();const ld=document.getElementById("wmapLoading");if(ld)ld.remove();
+  box.insertAdjacentHTML("afterbegin",'<svg id="wsvg" viewBox="0 0 '+W+' '+H+'" role="group" aria-label="세계 지도. 나라를 누르면 뉴스가 열립니다"><defs><pattern id="whatch" width="60" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="whb" width="60" height="60"/><rect class="whl" width="22" height="60"/></pattern></defs><g id="wg"><path class="wgrat" d="'+G.g+'"/>'+land+sup+'<image id="wrelief" width="'+W+'" height="'+H+'" preserveAspectRatio="none"/><path class="wborder" d="'+G.border+'"/><path class="wcoast" d="'+G.coast+'"/><path id="whov"/><path id="wsel"/>'+dots+'<g id="wlabels2" class="wlbl wlbl2"></g><g id="wlabels" class="wlbl">'+l1+'</g></g></svg>');
+  // 지형 음영은 장식이라 지도가 뜬 뒤에 받음(데이터 절약 모드면 생략)
+  if(!(navigator.connection&&navigator.connection.saveData))_idle(()=>{const i=document.getElementById("wrelief");if(i)i.setAttribute("href","/img/world-relief.webp?v=2")},1500);
+  window._wl2=l2; // 작은 나라 이름 205개는 확대할 때 만든다(처음 그리는 시간의 절반을 차지했음)
+  _map={s:1,x:0,y:0};wApply();bindMapGestures();applyHeat();wMark();
 }
-let _map={s:1,x:0,y:0};
-function wApply(){const g=document.getElementById("wg");if(g)g.setAttribute("transform","translate("+_map.x.toFixed(1)+","+_map.y.toFixed(1)+") scale("+_map.s.toFixed(3)+")");const svg=document.getElementById("wsvg");if(svg)svg.classList.toggle("wsvg-zoomed",_map.s>=2.2);wLabels()}
-// 나라 이름: 화면에서 늘 같은 크기로 보이고, 겹치면 주요국·넓은 나라를 남기고 숨김(확대하면 다시 나타남)
+let _map={s:1,x:0,y:0},_wRaf=0;
+function wApply(){if(!_wRaf)_wRaf=requestAnimationFrame(()=>{_wRaf=0;wDraw()})}
+function wDraw(){
+  const g=document.getElementById("wg"),svg=document.getElementById("wsvg");if(!g||!svg)return;
+  g.setAttribute("transform","translate("+_map.x.toFixed(1)+","+_map.y.toFixed(1)+") scale("+_map.s.toFixed(3)+")");
+  svg.classList.toggle("wsvg-zoomed",_map.s>=2.2);const rl=document.getElementById("wrelief");if(rl)rl.style.opacity=(.7*Math.max(0,Math.min(1,(7-_map.s)/4))).toFixed(2); // 많이 확대하면 음영 이미지가 뭉개지므로 서서히 숨김
+  svg.style.touchAction=_map.s>1.01?"none":"pan-y"; // 전체 보기일 때는 지도 위에서도 페이지가 위아래로 밀리게
+  wLabels();
+}
+// 나라 이름·작은 나라 표시점: 화면에서 늘 같은 크기로 보이고, 이름이 겹치면 뉴스가 있는 나라·넓은 나라를 남기고 숨김(확대하면 다시 나타남)
 function wLabels(){
   const svg=document.getElementById("wsvg");if(!svg)return;const s=_map.s;
   if(!svg._lw||svg._lwAt!==innerWidth){svg._lw=svg.getBoundingClientRect().width||1000;svg._lwAt=innerWidth}
   if(svg._lsz===s+"|"+svg._lw)return;svg._lsz=s+"|"+svg._lw;
-  const u=(window._MW||1000)/svg._lw/s,put=[],seen=new Set();
-  [["wlabels",svg._lw<600?10.5:12,true],["wlabels2",svg._lw<600?9.5:10.5,s>=2.2]].forEach(function(g){
-    const el=document.getElementById(g[0]);if(!el)return;const fs=g[1]*u;el.setAttribute("font-size",fs.toFixed(2));if(!g[2])return;
-    if(!el._ls)el._ls=[...el.children].map(function(t){let w=0;for(const c of t.textContent)w+=c.charCodeAt(0)>0x2E7F?1:.62;return {t:t,x:+t.getAttribute("x"),y:+t.getAttribute("y"),w:w,p:+t.getAttribute("data-p")||0}}).sort(function(a,b){return b.p-a.p});
-    el._ls.forEach(function(l){const hw=l.w*fs/2+2*u,r=[l.x-hw,l.y-fs*.95,l.x+hw,l.y+fs*.35],nm=l.t.textContent,hit=seen.has(nm)||put.some(function(q){return r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]});seen.add(nm);l.t.style.display=hit?"none":"";if(!hit)put.push(r)});
+  const u=(window._MW||1000)/svg._lw/s,put=[],sm=svg._lw<600;
+  svg.querySelectorAll(".wdotg").forEach(d=>d.setAttribute("transform",d.getAttribute("transform").replace(/\).*/,") scale("+(u*(sm?.8:1)).toFixed(3)+")")));
+  [["wlabels",sm?10:11.5,true],["wlabels2",sm?9:10,s>=2.2]].forEach(function(g){
+    const el=document.getElementById(g[0]);if(!el)return;const fs=g[1]*u;el.setAttribute("font-size",fs.toFixed(1));if(!g[2])return;if(g[0]==="wlabels2"&&!el.firstChild)el.innerHTML=window._wl2||"";
+    if(!el._ls)el._ls=[...el.children].map(function(t){let w=0;for(const c of t.textContent)w+=c.charCodeAt(0)>0x2E7F?1:.6;return {t:t,x:+t.getAttribute("x"),y:+t.getAttribute("y"),w:w,p:+t.getAttribute("data-p")||0}}).sort(function(a,b){return b.p-a.p});
+    el._ls.forEach(function(l){const hw=l.w*fs/2+3*u,r=[l.x-hw,l.y-fs*.95,l.x+hw,l.y+fs*.4],hit=l.p*s*s<5000||put.some(function(q){return r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]});l.t.style.display=hit?"none":"";if(!hit)put.push(r)});
   });
 }
 function wClamp(){_map.s=Math.max(1,Math.min(12,_map.s));const W=window._MW||1000,H=window._MH||500;_map.x=Math.max(W-W*_map.s,Math.min(0,_map.x));_map.y=Math.max(H-H*_map.s,Math.min(0,_map.y))}
 function curCenter(){const W=window._MW||1000,H=window._MH||500;return [(W/2-_map.x)/_map.s,(H/2-_map.y)/_map.s]}
-// 자연스러운 줌: 배율은 로그-스케일, 중심점은 easeInOutCubic 보간 (구글어스식 flyTo)
+// 자연스러운 줌: 배율은 로그-스케일, 중심점은 easeInOutCubic 보간
 function wFlyTo(ts,cx,cy){
   const W=window._MW||1000,H=window._MH||500;
   ts=Math.max(1,Math.min(12,ts));
   const setAt=(s,ccx,ccy)=>{_map.s=s;_map.x=W/2-ccx*s;_map.y=H/2-ccy*s;wClamp()};
-  if(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches){setAt(ts,cx,cy);wApply();return}
-  const s0=_map.s,c0=curCenter(),ls0=Math.log(s0),ls1=Math.log(ts),t0=(window.performance&&performance.now())||Date.now(),dur=560;
   if(window._wraf)cancelAnimationFrame(window._wraf);
+  if(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches){setAt(ts,cx,cy);wApply();return}
+  const s0=_map.s,c0=curCenter(),ls0=Math.log(s0),ls1=Math.log(ts),t0=performance.now(),dur=520;
   function step(){
-    const t1=(window.performance&&performance.now())||Date.now();let p=Math.min(1,(t1-t0)/dur);
-    const e=p<0.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
-    setAt(Math.exp(ls0+(ls1-ls0)*e),c0[0]+(cx-c0[0])*e,c0[1]+(cy-c0[1])*e);wApply();
-    if(p<1)window._wraf=requestAnimationFrame(step);else window._wraf=0;
+    const p=Math.min(1,(performance.now()-t0)/dur),e=p<0.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+    setAt(Math.exp(ls0+(ls1-ls0)*e),c0[0]+(cx-c0[0])*e,c0[1]+(cy-c0[1])*e);wDraw();
+    window._wraf=p<1?requestAnimationFrame(step):0;
   }
   window._wraf=requestAnimationFrame(step);
 }
 window.wZoom=function(f,cx,cy,anim){const W=window._MW||1000,H=window._MH||500;const ns=Math.max(1,Math.min(12,_map.s*f));
   if(!anim){const fx=(cx==null?W/2:cx),fy=(cy==null?H/2:cy),k=ns/_map.s;_map.x=fx-(fx-_map.x)*k;_map.y=fy-(fy-_map.y)*k;_map.s=ns;wClamp();wApply();return}
-  const c=curCenter();let tcx,tcy;
-  if(cx==null){tcx=c[0];tcy=c[1]}else{tcx=cx*0.6+c[0]*0.4;tcy=cy*0.6+c[1]*0.4}
-  wFlyTo(ns,tcx,tcy);
+  if(cx==null){const c=curCenter();wFlyTo(ns,c[0],c[1])}else wFlyTo(ns,cx,cy);
 };
-window.wReset=function(){const W=window._MW||1000,H=window._MH||500;wFlyTo(1,W/2,H/2);const pr=document.getElementById("wpreset");if(pr)pr.querySelectorAll("button").forEach((b,i)=>b.classList.toggle("on",i===0))};
-const WCONT={"북미":["US","CA","MX"],"유럽":["GB","FR","DE","ES","IT","NL","CH","SE","PL","TR"],"아시아":["CN","JP","KR","IN","HK","TW","SG","TH","VN","PH","ID","MY"],"호주":["AU"]};
-window.wPreset=function(region,btn){
-  const pr=document.getElementById("wpreset");if(pr&&btn)pr.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b===btn));
-  const W=window._MW||1000,H=window._MH||500;
-  if(region==="전체"||!WCONT[region]){wFlyTo(1,W/2,H/2);return}
-  const cs=window._wcent||{};let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,any=false;
-  WCONT[region].forEach(a=>{const c=cs[a];if(c){any=true;x0=Math.min(x0,c.x0);y0=Math.min(y0,c.y0);x1=Math.max(x1,c.x1);y1=Math.max(y1,c.y1)}});
-  if(!any){wFlyTo(1,W/2,H/2);return}
-  const px=(x1-x0)*0.16+10,py=(y1-y0)*0.16+10;x0-=px;y0-=py;x1+=px;y1+=py;
-  const bw=Math.max(1,x1-x0),bh=Math.max(1,y1-y0);let s=Math.max(1,Math.min(12,Math.min(W/bw,H/bh)));
-  wFlyTo(s,(x0+x1)/2,(y0+y1)/2);
-};
+function wRegOn(k){document.querySelectorAll("#wpreset button").forEach(b=>b.classList.toggle("on",b.dataset.r===k))}
+window.wReset=function(){wFlyTo(1,(window._MW||1000)/2,(window._MH||500)/2);wRegOn("all")};
+function wFit(codes,max){
+  const W=window._MW,H=window._MH,cs=(codes||[]).map(a=>(window._wcent||{})[a]).filter(Boolean);if(!cs.length)return false;
+  const x0=Math.min(...cs.map(c=>c.x0)),y0=Math.min(...cs.map(c=>c.y0)),x1=Math.max(...cs.map(c=>c.x1)),y1=Math.max(...cs.map(c=>c.y1));
+  wFlyTo(Math.min(max||12,W/Math.max(1,(x1-x0)*1.25),H/Math.max(1,(y1-y0)*1.25)),(x0+x1)/2,(y0+y1)/2);return true;
+}
+window.wPreset=function(k){wRegOn(k);if(!wFit(WREG[k]&&WREG[k][1]))wFlyTo(1,(window._MW||1000)/2,(window._MH||500)/2)};
+function wTipText(c){const n=wCount(c),nm=wName(c),h=window._wheat;if(!WSUP.has(c))return [nm,"뉴스를 모으지 않는 나라"];if(!h)return [nm,"불러오는 중"];if(n==null)return [nm,"뉴스 수를 가져오지 못했어요"];const t=wTotal();return [nm,"기사 "+n+"건"+(t?" · 전체의 "+(n/t*100).toFixed(1)+"%":"")]}
+function wTipShow(c,cx,cy){const t=document.getElementById("wtip"),b=document.getElementById("worldMapBox"),h=document.getElementById("whov");if(!t||!b)return;
+  if(!c){t.classList.remove("show");if(h)h.removeAttribute("d");return}
+  const x=wTipText(c);t.innerHTML="<b>"+esc(x[0])+"</b><span>"+esc(x[1])+"</span>";const r=b.getBoundingClientRect();t.classList.add("show");
+  const tw=t.offsetWidth,l=Math.max(6,Math.min(r.width-tw-6,cx-r.left-tw/2)),up=cy-r.top>64;t.style.left=l+"px";t.style.top=(cy-r.top+(up?-54:18))+"px";
+  if(h){if(WSUP.has(c)&&window._wgeo.d)h.setAttribute("d",window._wgeo.d[c]);else h.removeAttribute("d")}}
 function bindMapGestures(){
   const svg=document.getElementById("wsvg");if(!svg)return;
-  const toVB=(cxp,cyp)=>{const r=svg.getBoundingClientRect();return [(cxp-r.left)/(r.width||1)*(window._MW||1000),(cyp-r.top)/(r.height||1)*(window._MH||500)]};
-  svg.addEventListener("wheel",e=>{e.preventDefault();const p=toVB(e.clientX,e.clientY);wZoom(e.deltaY<0?1.2:1/1.2,p[0],p[1])},{passive:false});
-  svg.addEventListener("dblclick",e=>{e.preventDefault();const p=toVB(e.clientX,e.clientY);wZoom(2,p[0],p[1],true)});
+  const W=window._MW,H=window._MH,toVB=(x,y)=>{const r=svg.getBoundingClientRect();return [(x-r.left)/(r.width||1)*W,(y-r.top)/(r.height||1)*H]},toMap=(x,y)=>{const p=toVB(x,y);return [(p[0]-_map.x)/_map.s,(p[1]-_map.y)/_map.s]},cc=t=>{const n=t&&t.closest&&t.closest("[data-c]");return n?n.getAttribute("data-c"):""};
+  svg.addEventListener("wheel",e=>{if(e.deltaY>0&&_map.s<=1.001)return;e.preventDefault();const p=toVB(e.clientX,e.clientY);wZoom(e.deltaY<0?1.2:1/1.2,p[0],p[1])},{passive:false}); // 다 축소된 뒤에는 페이지가 스크롤되게
+  svg.addEventListener("dblclick",e=>{e.preventDefault();const p=toMap(e.clientX,e.clientY);wZoom(2,p[0],p[1],true)});
   let drag=false,lx=0,ly=0;window._wmMoved=false;
-  function move(e){if(!drag)return;const dx=e.clientX-lx,dy=e.clientY-ly;if(Math.abs(dx)+Math.abs(dy)>4)window._wmMoved=true;const r=svg.getBoundingClientRect();_map.x+=dx/(r.width||1)*(window._MW||1000);_map.y+=dy/(r.height||1)*(window._MH||500);lx=e.clientX;ly=e.clientY;wClamp();wApply()}
-  function up(){if(!drag)return;drag=false;svg.classList.remove("grab");window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);setTimeout(()=>{window._wmMoved=false},70)}
-  svg.addEventListener("pointerdown",e=>{if(e.button&&e.button!==0)return;drag=true;window._wmMoved=false;lx=e.clientX;ly=e.clientY;svg.classList.add("grab");window.addEventListener("pointermove",move);window.addEventListener("pointerup",up)});
-  // 위임 클릭(setPointerCapture 미사용 → 클릭 정상 전달)
-  svg.addEventListener("click",e=>{if(window._wmMoved)return;const t=e.target&&e.target.closest&&e.target.closest(".wc");if(t){const c=t.getAttribute("data-c");if(c)openCountry(c)}});
-  // 호버 HUD: 모든 나라 이름 표시(지원국은 클릭 가능)
-  const lab=document.getElementById("wlabel"),g=document.getElementById("wg");
-  if(g&&lab){g.addEventListener("pointerover",e=>{const t=e.target;const nm=t&&t.getAttribute&&t.getAttribute("data-nm");if(nm){const ok=t.classList&&t.classList.contains("wc");lab.textContent=nm+(ok?"  ›":"");lab.classList.toggle("wlabel-on",!!ok);lab.classList.add("show")}});g.addEventListener("pointerout",()=>lab.classList.remove("show"))}
-  let pd=0;
-  svg.addEventListener("touchstart",e=>{if(e.touches.length===2)pd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)},{passive:true});
-  svg.addEventListener("touchmove",e=>{if(e.touches.length===2){e.preventDefault();const nd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pd){const mx=(e.touches[0].clientX+e.touches[1].clientX)/2,my=(e.touches[0].clientY+e.touches[1].clientY)/2,p=toVB(mx,my);wZoom(nd/pd,p[0],p[1])}pd=nd;window._wmMoved=true}},{passive:false});
+  function move(e){if(!drag||svg._pinch)return;const dx=e.clientX-lx,dy=e.clientY-ly;if(!window._wmMoved&&Math.abs(dx)+Math.abs(dy)<=4)return;window._wmMoved=true;const r=svg.getBoundingClientRect();_map.x+=dx/(r.width||1)*W;_map.y+=dy/(r.height||1)*H;lx=e.clientX;ly=e.clientY;wClamp();wApply()}
+  function up(){if(!drag)return;drag=false;svg.classList.remove("grab");window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);setTimeout(()=>{window._wmMoved=false},70)}
+  svg.addEventListener("pointerdown",e=>{if(e.button)return;drag=true;window._wmMoved=false;lx=e.clientX;ly=e.clientY;svg.classList.add("grab");window.addEventListener("pointermove",move);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)});
+  svg.addEventListener("click",e=>{if(window._wmMoved)return;const c=cc(e.target);if(c)wSelect(c)});
+  svg.addEventListener("keydown",e=>{const c=cc(e.target);if((e.key==="Enter"||e.key===" ")&&c){e.preventDefault();e.stopPropagation();wSelect(c)}else if(e.key==="+"||e.key==="=")wZoom(1.6,null,null,true);else if(e.key==="-")wZoom(0.625,null,null,true);else if(e.key==="Escape")wReset()});
+  svg.addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;if(drag&&window._wmMoved){wTipShow("");return}wTipShow(cc(e.target),e.clientX,e.clientY)});
+  svg.addEventListener("pointerleave",()=>wTipShow(""));
+  svg.addEventListener("focusin",e=>{const c=cc(e.target);if(!c||!e.target.matches(":focus-visible"))return;const r=e.target.getBoundingClientRect();wTipShow(c,r.left+r.width/2,r.top+r.height/2)});
+  svg.addEventListener("focusout",()=>wTipShow(""));
+  let pd=0;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  svg.addEventListener("touchstart",e=>{if(e.touches.length===2){pd=dist(e.touches);svg._pinch=true}},{passive:true});
+  svg.addEventListener("touchend",e=>{if(e.touches.length<2){pd=0;svg._pinch=false;if(e.touches.length){lx=e.touches[0].clientX;ly=e.touches[0].clientY}}},{passive:true});
+  svg.addEventListener("touchmove",e=>{if(e.touches.length===2){if(e.cancelable)e.preventDefault();const t=e.touches,nd=dist(t);if(pd){const p=toVB((t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2);wZoom(nd/pd,p[0],p[1])}pd=nd;window._wmMoved=true}},{passive:false});
+}
+// 나라 선택: 지도 표시 + 옆(휴대폰은 아래) 패널에 최신 뉴스
+window.wSelect=function(c,from){
+  if(!c)return;state.mapCountry=c;try{trackEvent("map_country",{country:c})}catch(e){}
+  wMark();wPanel();
+  if(from&&wFit([c],6))wRegOn("");
+  if(innerWidth<900){const p=document.getElementById("worldMapBox"),nv=document.querySelector("nav");if(p)try{window.scrollTo({top:p.getBoundingClientRect().top+scrollY-(nv?nv.offsetHeight:0),behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}catch(e){}} // 휴대폰: 지도와 뉴스가 함께 보이게
+};
+window.wUnselect=function(){state.mapCountry="";wMark();wPanel();const q=document.getElementById("wq");if(q)q.value=""};
+function wMark(){const c=state.mapCountry,s=document.getElementById("wsel"),G=window._wgeo;if(s){if(c&&G&&G.d&&G.d[c])s.setAttribute("d",G.d[c]);else s.removeAttribute("d")}
+  document.querySelectorAll("#wsvg .wn").forEach(p=>{const on=p.getAttribute("data-c")===c;p.classList.toggle("on",on);p.setAttribute("aria-pressed",on)})}
+function wPanel(){
+  const el=document.getElementById("wpanel");if(!el)return;const c=state.mapCountry,h=window._wheat,rank=wRank(),tot=wTotal();
+  if(!c){
+    const mx=rank.length?rank[0][1]:0;
+    el.innerHTML='<h2>뉴스가 많은 나라</h2><p class="wp-s">최근 12시간 경제 기사 수</p>'+(rank.length?'<ol class="wrank">'+rank.slice(0,10).map(r=>'<li><button type="button" onclick="wSelect(\''+r[0]+'\',1)"><span class="wr-n">'+esc(wName(r[0]))+'</span><span class="wr-b"><i style="width:'+(mx?r[1]/mx*100:0).toFixed(1)+'%"></i></span><span class="wr-v">'+r[1]+'</span></button></li>').join("")+'</ol>':h===false?'<p class="wp-e">뉴스 수를 가져오지 못했어요. <button type="button" class="btn-g" onclick="loadWorldHeat(true)">다시 시도</button></p>':Array(6).fill('<div class="skel" style="height:22px;margin:12px 0"></div>').join(""));
+    return;
+  }
+  const n=wCount(c),i=rank.findIndex(r=>r[0]===c),sup=WSUP.has(c);
+  const at=h&&h.at&&h.at[c];
+  const facts=!sup?"":n==null?'<p class="wp-s">'+(h?"기사 수를 가져오지 못했어요":"기사 수를 불러오는 중")+'</p>':'<dl class="wfact"><div><dt>12시간 기사</dt><dd>'+n+'</dd></div><div><dt>순위</dt><dd>'+(i+1)+'<small> / '+rank.length+'</small></dd></div><div><dt>전체 중 비중</dt><dd>'+(tot?(n/tot*100).toFixed(1):"0")+'<small>%</small></dd></div></dl>'+(at?'<p class="wp-t">'+wTime(at)+' 집계'+(Date.now()-at>30*6e4?" · 갱신이 늦어지고 있어요":"")+'</p>':"");
+  el.innerHTML='<div class="wp-h"><h2>'+esc(wName(c))+'</h2><button type="button" class="wp-x" aria-label="선택 해제" onclick="wUnselect()">✕</button></div>'+facts+(sup?'<h3>최신 뉴스 <small>경제·국내, 최근 24시간</small></h3><div id="wnews" aria-live="polite"></div>':'<p class="wp-e">아직 이 나라의 뉴스는 모으지 않아요. 지도에 색이 있는 나라를 골라 주세요.</p>');
+  if(sup)wNews(c);
+}
+async function wNews(c,force){
+  const box=()=>state.mapCountry===c&&document.getElementById("wnews");let el=box();if(!el)return;
+  const ck="world_"+c;let d=force?null:cGet(ck);
+  if(!d){el.innerHTML=Array(5).fill('<div class="skel" style="height:40px;margin-bottom:10px"></div>').join("");
+    try{d=await finApi("worldnews",{country:c});if(d&&d.country&&d.country!==c)throw new Error("country mismatch");if(d&&d.news&&d.news.length)cSet(ck,d)}catch(e){d=null}}
+  el=box();if(!el)return;
+  if(!d||!Array.isArray(d.news)){el.innerHTML='<p class="wp-e">뉴스를 가져오지 못했어요. <button type="button" class="btn-g" onclick="wNews(\''+c+'\',1)">다시 시도</button></p>';return}
+  if(!d.news.length){el.innerHTML='<p class="wp-e">지금은 표시할 뉴스가 없어요. <button type="button" class="btn-g" onclick="wNews(\''+c+'\',1)">다시 확인</button></p>';return}
+  const list=d.news.slice(0,8),draw=()=>{const b=box();if(!b)return;b.innerHTML=list.map(it=>'<a class="wni" href="'+(/^https?:/.test(it.url||"")?esc(it.url):"#")+'" target="_blank" rel="noreferrer"><b>'+esc((state.newsKo&&it._ko)?it._ko:it.title)+'</b><span>'+esc(it.source||"")+(it.datetime?" · "+relTime(it.datetime):"")+(it.category?" · "+esc(it.category):"")+'</span></a>').join("")+'<button type="button" class="morebtn" onclick="openCountry(\''+c+'\')">뉴스 전체 보기·AI 요약 →</button>'};
+  draw();if(state.newsKo&&list.some(x=>!x._ko)){try{if(await translateTitles(list)){cSet(ck,d);draw()}}catch(e){}}
+}
+function wSearchBind(){
+  const q=document.getElementById("wq"),l=document.getElementById("wqlist");if(!q||!l)return;let hit=[],cur=-1;
+  const norm=s=>String(s||"").toLowerCase().replace(/[\s.·-]/g,"");
+  const close=()=>{l.hidden=true;q.setAttribute("aria-expanded","false");q.removeAttribute("aria-activedescendant");cur=-1};
+  const mark=()=>{[...l.children].forEach((x,i)=>{const on=i===cur;x.classList.toggle("on",on);x.setAttribute("aria-selected",on);if(on)q.setAttribute("aria-activedescendant",x.id)})};
+  const pick=c=>{q.value=wName(c);close();if(WSUP.has(c)||window._wcent)wSelect(c,1)};
+  const show=()=>{const v=norm(q.value);if(!v){close();return}
+    const G=window._wgeo,all=G?Object.keys(G.c):[...WSUP.keys()];let en=null;try{en=new Intl.DisplayNames(["en"],{type:"region"})}catch(e){}
+    hit=all.map(c=>{const ks=[wName(c),G&&G.c[c]?G.c[c].n:"",en?en.of(c):""].map(norm);const r=c.toLowerCase()===v?0:ks.some(k=>k.startsWith(v))?1:ks.some(k=>k.includes(v))?2:9;return [c,r+(WSUP.has(c)?0:.5)]}).filter(x=>x[1]<9).sort((a,b)=>a[1]-b[1]).slice(0,8).map(x=>x[0]);
+    l.innerHTML=hit.length?hit.map((c,i)=>'<div role="option" id="wqo'+i+'" data-c="'+c+'" aria-selected="false">'+esc(wName(c))+'<small>'+(WSUP.has(c)?(wCount(c)!=null?wCount(c)+"건":""):"수집 안 함")+'</small></div>').join(""):'<div class="wqn">맞는 나라가 없어요</div>';
+    cur=hit.length?0:-1;l.hidden=false;q.setAttribute("aria-expanded","true");mark()};
+  q.addEventListener("input",show);q.addEventListener("focus",()=>{if(q.value)show()});q.addEventListener("blur",()=>setTimeout(close,150));
+  q.addEventListener("keydown",e=>{if(e.isComposing)return;if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(!hit.length)return;e.preventDefault();cur=(cur+(e.key==="ArrowDown"?1:-1)+hit.length)%hit.length;mark()}else if(e.key==="Enter"){if(l.hidden)show();if(cur>=0&&hit[cur])pick(hit[cur])}else if(e.key==="Escape")close()});
+  l.addEventListener("pointerdown",e=>{const o=e.target.closest("[data-c]");if(o){e.preventDefault();pick(o.dataset.c)}});
 }
 window.openCountry=function(code){try{trackEvent("map_country",{country:code})}catch(e){}state.view="news";state.newsWatch=false;state.newsCountry=code;state.newsCat="전체";state.newsShow=12;window._news=null;window._newsSent=null;render();loadNews(true);try{window.scrollTo({top:0,behavior:"smooth"})}catch(e){}};
 window.shareMap=async function(){
@@ -1423,26 +1484,19 @@ window.shareMap=async function(){
   try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(txt+" "+url);toast("링크 복사됨 · 붙여넣기 해서 공유하세요");try{trackEvent("map_share",{})}catch(_){}return}}catch(e){}
   toast(url);
 };
-async function loadWorldHeat(){
-  try{
-    let d=cGet("worldheat");
-    if(!d){d=await finApi("worldheat");if(d&&d.counts)cSet("worldheat",d)}
-    if(d&&d.counts)applyHeat(d.counts);
-  }catch(e){}
+async function loadWorldHeat(force){
+  let d=force?null:cGet("worldheat2");
+  if(!d){try{d=await finApi("worldheat");if(d&&d.counts&&Object.keys(d.counts).length)cSet("worldheat2",d);else d=null}catch(e){d=null}}
+  if(d)window._wheat=d;else if(!window._wheat)window._wheat=false; // 갱신에 실패하면 마지막 값을 그대로 둔다
+  if(state.view!=="map")return;applyHeat(!d);if(!state.mapCountry||!document.getElementById("wnews"))wPanel();
 }
-function applyHeat(counts){
-  const svg=document.getElementById("wsvg");if(!svg||!counts)return;
-  let max=0;for(const k in counts){if(counts[k]>max)max=counts[k]}
-  if(max<=0)return;
-  svg.querySelectorAll(".wc").forEach(p=>{
-    p.classList.remove("wh1","wh2","wh3","wh4","wh5");
-    const c=p.getAttribute("data-c"),n=(counts[c]!=null?counts[c]:0),r=n/max;
-    const b=r<=0?0:r<0.2?1:r<0.4?2:r<0.6?3:r<0.8?4:5;
-    if(b>0&&!p.classList.contains("on"))p.classList.add("wh"+b);
-    const nm=p.getAttribute("data-nm")||c;p.setAttribute("aria-label",nm+" 뉴스"+(counts[c]!=null?(" 약 "+n+"건"):""));
-  });
-  const box=document.getElementById("worldMapBox");
-  if(box&&!document.getElementById("wheatlgd")){const l=document.createElement("div");l.id="wheatlgd";l.className="wheatlgd";l.innerHTML='최근 12시간 뉴스 적음 <i></i> 많음';box.appendChild(l)}
+function applyHeat(stale){
+  const h=window._wheat;if(h==null)return;const st=document.getElementById("wstat"),miss=[...WSUP.keys()].filter(c=>wCount(c)==null);
+  document.querySelectorAll("#wsvg .wn").forEach(p=>{const c=p.getAttribute("data-c"),n=wCount(c);p.setAttribute("data-h",n==null?"f":wStep(n));p.setAttribute("aria-label",wTipText(c).join(", "))});
+  const f=document.getElementById("wlgf");if(f)f.hidden=!miss.length;
+  if(st){const ts=h&&h.at?Object.values(h.at):[],last=ts.length?Math.max(...ts):0,ok=WSUP.size-miss.length;
+    st.innerHTML=(h?'<i class="'+(stale||miss.length?"warn":"ok")+'"></i>'+WSUP.size+"개국 중 "+ok+"개국 집계"+(last?" · "+wTime(last)+" 갱신":"")+(stale?" · 새로 받지 못해 이전 값을 보여 드려요":""):'<i class="warn"></i>뉴스 수를 가져오지 못했어요. 지도 색은 비워 두었어요.')+' <button type="button" onclick="loadWorldHeat(true)">새로고침</button>'}
+  const t=document.getElementById("wtable");if(t)t.innerHTML='<table><thead><tr><th>나라</th><th>기사 수</th><th>비중</th></tr></thead><tbody>'+wRank().map(r=>'<tr><td>'+esc(wName(r[0]))+'</td><td>'+r[1]+'</td><td>'+(wTotal()?(r[1]/wTotal()*100).toFixed(1):0)+'%</td></tr>').join("")+miss.map(c=>'<tr><td>'+esc(wName(c))+'</td><td colspan="2">가져오지 못함</td></tr>').join("")+'</tbody></table>';
 }
 function worldBriefCard(code,ko,flag,items){
   if(!items||!items.length)return '';
