@@ -1066,4 +1066,27 @@
     var relReady = loadRel(); setTimeout(function () { relReady.then(tick); }, 1500);
     setInterval(tick, 60e3);
   })();
+
+  /* ---------- 종목 화면: 머리글이 화면 밖으로 나가면 이름·가격을 위에 한 줄로 표시 ---------- */
+  (function () {
+    var bar = document.createElement("button"), nm = document.createElement("b"), px = document.createElement("span"), ch = document.createElement("span"), seen = null, mo = null, wait = false;
+    bar.type = "button"; bar.className = "sd-mini"; bar.hidden = true; bar.title = T("맨 위로", "Back to top");
+    bar.appendChild(nm); bar.appendChild(px); bar.appendChild(ch); document.body.appendChild(bar);
+    bar.onclick = function () { window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+    function put(el, v) { if (el.textContent !== v) el.textContent = v; }
+    function paint() {
+      wait = false;
+      var h = document.querySelector("#app .sd-head");
+      if (h !== seen) { if (mo) mo.disconnect(); mo = null; seen = h; if (h) { mo = new MutationObserver(ask); mo.observe(h, { subtree: true, childList: true, characterData: true }); } }
+      var show = !!h && h.getBoundingClientRect().bottom < 0;
+      if (show) {
+        var n = h.querySelector(".sd-name"), p = document.getElementById("hdrPx"), c = document.getElementById("hdrCh");
+        put(nm, n ? n.textContent.trim() : ""); put(px, p ? p.textContent.trim() : ""); put(ch, c ? c.textContent.trim() : ""); ch.style.color = c ? c.style.color : "";
+      }
+      if (bar.hidden === show) bar.hidden = !show;
+    }
+    function ask() { if (!wait) { wait = true; requestAnimationFrame(paint); } }
+    window.addEventListener("scroll", ask, { passive: true });
+    var app = document.getElementById("app"); if (app) new MutationObserver(ask).observe(app, { childList: true });
+  })();
 })();
