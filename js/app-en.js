@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 55c1357f51)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 ed729c0459)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -348,6 +348,8 @@ function lineChart(data,pos){
   const dots=data.map((d,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(d.c).toFixed(1)}" r="7" fill="transparent" style="cursor:crosshair"><title>${esc(d.d)} · $${fmt(d.c)}${d.v?" · Volume "+fmt(d.v,0):""}</title></circle>`).join("");
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:100%;overflow:hidden" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Price · volume trend"><polyline points="${area}" fill="${col}" opacity="0.08"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/><circle cx="${x(data.length-1)}" cy="${y(vs[vs.length-1])}" r="4" fill="${col}"/><text x="${x(data.length-1)+6}" y="${y(hi)+4}" font-size="10" fill="var(--faint)" font-family="Inter">${hi.toFixed(1)}</text><text x="${x(data.length-1)+6}" y="${y(lo)+4}" font-size="10" fill="var(--faint)" font-family="Inter">${lo.toFixed(1)}</text>${hasVol?`<text x="2" y="${vTop-3}" font-size="8.5" fill="var(--faint)" font-family="Inter">Volume</text>`:""}${bars}${lbls}${dots}</svg>`;
 }
+// 해외 기업 EPS는 본국 통화(예: TWD 98.25). 달러면 숫자만
+function epsTxt(v,cur){return v==null?"—":(cur&&cur!=="USD"?esc(cur)+" ":"")+fmt(v,2)}
 function fiftyTwoWeekBar(price,hi,lo){
   if(price==null||hi==null||lo==null||hi<=lo)return "";
   const pct=Math.max(0,Math.min(100,(price-lo)/(hi-lo)*100));
@@ -550,7 +552,7 @@ window.summarizeEarnings=async function(){
   if(cached){box.innerHTML=earningsBriefHtml(cached);return;}
   box.innerHTML='<div style="font-size:12px;color:var(--faint);margin-top:10px">AI is summarizing earnings trends…</div>';
   const rows=e.slice(0,8).map(x=>({year:x.year,q:x.quarter,actual:x.actual,est:x.estimate,surprisePct:x.surprisePercent}));
-  let r;try{r=await aiApi("earnings_brief",{company:(d.profile&&d.profile.name)||d.symbol,earnings:rows})}catch(ex){r=null}
+  let r;try{r=await aiApi("earnings_brief",{company:(d.profile&&d.profile.name)||d.symbol,epsCurrency:(d.profile&&d.profile.currency)||"USD",earnings:rows})}catch(ex){r=null}
   if(!r||r.aiUnavailable||!r.headline){box.innerHTML='<div style="font-size:12px;color:var(--faint);margin-top:10px">Could not load summary.</div>';return;}
   aiCacheSet(ck,r);box.innerHTML=earningsBriefHtml(r);
 };
@@ -578,8 +580,8 @@ function renderStockResult(){
   }
   else if(state.tab==="financials"){
     if(d.financials===null)t='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+Array(8).fill('<div class="skel" style="height:64px"></div>').join("")+'</div>';
-    else{const m=d.financials;const F=[["PER",fmt(m.per,1)],["PBR",fmt(m.pbr,2)],["ROE",m.roe!=null?fmt(m.roe,1)+"%":"—"],["EPS",fmt(m.eps,2)],["Beta",fmt(m.beta,2)],["Dividend yield",m.dividendYield!=null?fmt(m.dividendYield,2)+"%":"—"],["52-week high",m.high52?"$"+fmt(m.high52):"—"],["52-week low",m.low52?"$"+fmt(m.low52):"—"]];
-      t=`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${F.map(f=>`<div class="met"><div class="k">${f[0]}</div><div class="v">${f[1]}</div></div>`).join("")}</div>${fiftyTwoWeekBar(q.price,m.high52,m.low52)}<p style="font-size:11.5px;color:var(--faint);margin-top:12px">Basic Finnhub metrics. Some values may be unavailable for certain stocks.</p>`;}
+    else{const m=d.financials;const F=[["PER",fmt(m.per,1)],["PBR",fmt(m.pbr,2)],["ROE",m.roe!=null?fmt(m.roe,1)+"%":"—"],["EPS",epsTxt(m.eps,m.epsCurrency)],["Beta",fmt(m.beta,2)],["Dividend yield",m.dividendYield!=null?fmt(m.dividendYield,2)+"%":"—"],["52-week high",m.high52?"$"+fmt(m.high52):"—"],["52-week low",m.low52?"$"+fmt(m.low52):"—"]];
+      t=`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${F.map(f=>`<div class="met"><div class="k">${f[0]}</div><div class="v">${f[1]}</div></div>`).join("")}</div>${fiftyTwoWeekBar(q.price,m.high52,m.low52)}<p style="font-size:11.5px;color:var(--faint);margin-top:12px">Basic Finnhub metrics. Some values may be unavailable for certain stocks.${m.epsCurrency&&m.epsCurrency!=="USD"?` EPS is in ${esc(m.epsCurrency)} per local share and may differ from one US-listed share.`:""}</p>`;}
   }
   else if(state.tab==="news"){
     if(d.news===null)t=Array(4).fill('<div class="skel" style="height:56px;margin-bottom:10px"></div>').join("");
@@ -610,7 +612,7 @@ function renderStockResult(){
   else if(state.tab==="earnings"){
     if(d.earnings===null)t=Array(3).fill('<div class="skel" style="height:44px;margin-bottom:10px"></div>').join("");
     else if(!d.earnings.length)t='<p style="font-size:14px;color:var(--sub)">No earnings surprise data available.</p>';
-    else t='<div style="margin-bottom:16px"><button class="btn-sm" style="font-size:12px" onclick="summarizeEarnings()">AI earnings summary</button><div style="font-size:11px;color:var(--faint);margin-top:6px">A plain-English look at recent EPS surprises</div><div id="earnSum"></div></div>'+earningsChart(d.earnings)+'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:var(--faint);font-size:11.5px"><th style="text-align:left;padding:8px 6px">Quarter</th><th style="text-align:right;padding:8px 6px">Estimated EPS</th><th style="text-align:right;padding:8px 6px">Actual EPS</th><th style="text-align:right;padding:8px 6px">Surprise</th></tr></thead><tbody>'+d.earnings.map(e=>{const up=(e.surprisePercent??0)>=0;const col=up?"var(--up)":"var(--down)";return `<tr style="border-top:1px solid var(--line);font-family:Inter"><td style="text-align:left;padding:10px 6px">${esc(e.year)} Q${esc(e.quarter)}</td><td style="text-align:right;padding:10px 6px">${e.estimate!=null?fmt(e.estimate,2):"—"}</td><td style="text-align:right;padding:10px 6px;font-weight:700">${e.actual!=null?fmt(e.actual,2):"—"}</td><td style="text-align:right;padding:10px 6px;color:${col};font-weight:700">${e.surprisePercent!=null?(up?"+":"")+fmt(e.surprisePercent,1)+"%":"—"}</td></tr>`;}).join("")+'</tbody></table></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Finnhub actual vs. estimated EPS for recent quarters. A positive surprise means earnings exceeded estimates.</p>';
+    else t='<div style="margin-bottom:16px"><button class="btn-sm" style="font-size:12px" onclick="summarizeEarnings()">AI earnings summary</button><div style="font-size:11px;color:var(--faint);margin-top:6px">A plain-English look at recent EPS surprises</div><div id="earnSum"></div></div>'+earningsChart(d.earnings)+'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:var(--faint);font-size:11.5px"><th style="text-align:left;padding:8px 6px">Quarter</th><th style="text-align:right;padding:8px 6px">Estimated EPS</th><th style="text-align:right;padding:8px 6px">Actual EPS</th><th style="text-align:right;padding:8px 6px">Surprise</th></tr></thead><tbody>'+d.earnings.map(e=>{const up=(e.surprisePercent??0)>=0;const col=up?"var(--up)":"var(--down)";return `<tr style="border-top:1px solid var(--line);font-family:Inter"><td style="text-align:left;padding:10px 6px">${esc(e.year)} Q${esc(e.quarter)}</td><td style="text-align:right;padding:10px 6px">${epsTxt(e.estimate,d.profile&&d.profile.currency)}</td><td style="text-align:right;padding:10px 6px;font-weight:700">${epsTxt(e.actual,d.profile&&d.profile.currency)}</td><td style="text-align:right;padding:10px 6px;color:${col};font-weight:700">${e.surprisePercent!=null?(up?"+":"")+fmt(e.surprisePercent,1)+"%":"—"}</td></tr>`;}).join("")+'</tbody></table></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Finnhub actual vs. estimated EPS for recent quarters. A positive surprise means earnings exceeded estimates.</p>';
   }
   else if(state.tab==="ai")t=renderAiTab(d);
   else if(state.tab==="discuss")t=renderDiscuss(d.symbol);
@@ -1634,7 +1636,7 @@ function cmpTable(list){
     ["PER",t=>fmt(window._cmp[t].fin.per,1)],
     ["PBR",t=>fmt(window._cmp[t].fin.pbr,2)],
     ["ROE",t=>window._cmp[t].fin.roe!=null?fmt(window._cmp[t].fin.roe,1)+"%":"—"],
-    ["EPS",t=>fmt(window._cmp[t].fin.eps,2)],
+    ["EPS",t=>epsTxt(window._cmp[t].fin.eps,window._cmp[t].fin.epsCurrency)],
     ["Dividend yield",t=>window._cmp[t].fin.dividendYield!=null?fmt(window._cmp[t].fin.dividendYield,2)+"%":"—"],
     ["Beta",t=>fmt(window._cmp[t].fin.beta,2)],
     ["52-week high",t=>window._cmp[t].fin.high52?"$"+fmt(window._cmp[t].fin.high52):"—"],

@@ -11,7 +11,7 @@ import { dividendsPage, earningsPage } from "./_fin_calendar.js";
 import { compareIndexPage, comparePage } from "./_fin_compare.js";
 import { SNAP_TOK, SNAP_URL, _snapState, addDays, dailyPage, dailySitemap, etDayOf, monthlyPage, pooled, setSnapState, snapCmd, weeklyPage, weeklySitemap } from "./_fin_recap.js";
 import { etfPage, hl52Page, screenerPage } from "./_fin_screens.js";
-import { adrCapUsd, earnPage, fxToUsd, nextDiv, nextEarn, stockPage } from "./_fin_stock.js";
+import { adrCapUsd, earnPage, fxToUsd, listCurrency, nextDiv, nextEarn, stockPage, usdRange } from "./_fin_stock.js";
 import { compareOgPng, recapOgPng, stockOgPng } from "./_fin_og.js";
 
 // ── IndexNow 자동 알림 (Vercel Cron, 하루 1번) ──
@@ -375,10 +375,11 @@ export default async function handler(req, res) {
         return res.status(200).json({ news: (n || []).slice(0, 10).map((x) => ({ title: x.headline, source: x.source, url: x.url, datetime: x.datetime, image: x.image || "" })) });
       }
       case "financials": {
-        const [f, dh] = await Promise.all([fh(`/stock/metric?symbol=${sym}&metric=all`), divHist(sym).catch(() => null)]); const m = f.metric || {}, y1 = dh && divTtm(dh.divs, dh.price);
-        if (Object.keys(m).length && dh) edge(res, 3600, 3600); // 배당 이력을 못 받은 답은 저장하지 않음
-        return res.status(200).json({ metrics: { per: m.peTTM, pbr: m.pbQuarterly, roe: m.roeTTM, eps: m.epsTTM,
-          revenueGrowth: m.revenueGrowthTTMYoy, margin: m.netProfitMarginTTM, high52: m["52WeekHigh"], low52: m["52WeekLow"],
+        const [f, dh, lc] = await Promise.all([fh(`/stock/metric?symbol=${sym}&metric=all`), divHist(sym).catch(() => null), listCurrency(sym).catch(() => null)]); const m = f.metric || {}, y1 = dh && divTtm(dh.divs, dh.price);
+        const cur = lc?.cur || "USD", rg = await usdRange(sym, m, cur, dh?.price); // 52주 가격은 달러, EPS는 본국 통화 그대로 두고 통화를 함께 보냄
+        if (Object.keys(m).length && dh && lc && !lc.err && (cur === "USD" || rg.hi)) edge(res, 3600, 3600); // 배당 이력·통화를 못 받은 답은 저장하지 않음
+        return res.status(200).json({ metrics: { per: m.peTTM, pbr: m.pbQuarterly, roe: m.roeTTM, eps: m.epsTTM, epsCurrency: cur,
+          revenueGrowth: m.revenueGrowthTTMYoy, margin: m.netProfitMarginTTM, high52: rg.hi, low52: rg.lo,
           beta: m.beta, dividendYield: y1?.yld, dividendPerShare: y1?.ttm, payoutRatio: m.payoutRatioTTM, dividendGrowth: m.dividendGrowthRate5Y } });
       }
       case "recommend": {

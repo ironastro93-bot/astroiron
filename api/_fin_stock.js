@@ -73,7 +73,7 @@ async function fxToUsd(cur) { // 본국 통화 1단위 = ? 달러
 }
 async function listCurrency(sym) { // Finnhub 재무 통화·발행 주식 수(백만) (없으면 USD로 간주)
   const hit = _curCache.get(sym); if (hit && Date.now() - hit.t < 24 * 3600e3) return hit.v;
-  let v = { cur: "USD", so: null }; if (KEY) { try { const p = await fh(`/stock/profile2?symbol=${sym}`); if (p && p.currency) v = { cur: String(p.currency).toUpperCase(), so: typeof p.shareOutstanding === "number" ? p.shareOutstanding : null }; } catch { return v; } }
+  let v = { cur: "USD", so: null }; if (KEY) { try { const p = await fh(`/stock/profile2?symbol=${sym}`); if (p && p.currency) v = { cur: String(p.currency).toUpperCase(), so: typeof p.shareOutstanding === "number" ? p.shareOutstanding : null }; } catch { return { ...v, err: 1 }; } }
   if (_curCache.size > 500) _curCache.clear(); _curCache.set(sym, { t: Date.now(), v }); return v;
 }
 // 해외 종목 시가총액(백만 달러): Finnhub 값이 본국 통화일 때도, 이미 달러일 때도 있어
@@ -85,6 +85,19 @@ function adrCapUsd(mc, fx, so, price) {
   c.sort((a, b) => a.s - b.s); return c[0] ? c[0].v : null;
 }
 const curMoney = (v, cur) => (cur && cur !== "USD" ? (v < 0 ? "-" : "") + cur + " " + Math.abs(v).toFixed(2) : usd2(v));
+// 해외 기업은 Finnhub 52주 범위가 본국 통화일 때가 있음(TSMC 2,590 대만달러 등) → 통화가 달러가 아니거나 현재가가 범위를 크게 벗어나면 Yahoo 달러 값으로, 그것도 없으면 숨김
+const rangeOff = (m, price) => { const h = m["52WeekHigh"], l = m["52WeekLow"]; return price > 0 && h > 0 && l > 0 && (price > h * 1.1 || price < l * 0.9); };
+async function usdRange(sym, m, cur, price) {
+  if ((!cur || cur === "USD") && !rangeOff(m, price)) return { hi: m["52WeekHigh"], lo: m["52WeekLow"] };
+  const hl = await hl52One(sym).catch(() => null);
+  return { hi: hl ? hl.hi : null, lo: hl ? hl.lo : null, r1y: hl ? hl.r1y : null };
+}
+// AI 분석용(api/_trust.js): 해외 기업의 52주 범위·수익률·시가총액을 달러 기준으로
+async function foreignFacts(sym, m, prof, price) {
+  const cur = String(prof?.currency || "USD").toUpperCase();
+  const [r, hist, fx] = await Promise.all([usdRange(sym, m, cur, price), stockHist(sym).catch(() => []), fxToUsd(cur).catch(() => null)]);
+  return { hi: r.hi, lo: r.lo, r52: r.r1y ?? null, r13: hist.length > 40 ? (price / hist[0][1] - 1) * 100 : null, cap: cur === "USD" ? prof?.marketCapitalization : adrCapUsd(prof?.marketCapitalization, fx, prof?.shareOutstanding, price) };
+}
 async function stockData(sym) {
   const hit = _stockCache.get(sym);
   if (hit && Date.now() - hit.t < 20 * 60000) return hit.d;
@@ -372,4 +385,4 @@ async function stockPage(t, en) {
   return html;
 }
 
-export { adrCapUsd, curMoney, earnPage, fxToUsd, nextDiv, nextEarn, sparkPath, stockData, stockHist, stockPage, stockTemplate };
+export { adrCapUsd, curMoney, earnPage, foreignFacts, fxToUsd, listCurrency, usdRange, nextDiv, nextEarn, sparkPath, stockData, stockHist, stockPage, stockTemplate };

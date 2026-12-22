@@ -58,14 +58,19 @@ export async function stockFacts(sym, withNews) {
   ]);
   if (!q || !isNum(q.c) || q.c <= 0) return null;
   const mt = (m && m.metric) || {};
+  // 해외 기업(TSMC 등): 본국 통화로 된 52주 범위·시가총액·수익률이 달러 주가와 섞이지 않게. 달러 값을 못 구하면 그 항목은 뺌
+  const h0 = mt["52WeekHigh"], l0 = mt["52WeekLow"];
+  let fx = null;
+  if ((p && p.currency && p.currency !== "USD") || (h0 > 0 && l0 > 0 && (q.c > h0 * 1.1 || q.c < l0 * 0.9)))
+    fx = await Promise.race([import("./_fin_stock.js").then((x) => x.foreignFacts(sym, mt, p, q.c)).catch(() => ({})), new Promise((ok) => setTimeout(ok, 5000, {}))]);
   const f = {
     ticker: sym,
     name: (p && p.name) || null,
     industry: (p && p.finnhubIndustry) || null,
-    marketCapMillionUSD: rnd(p && p.marketCapitalization, 0),
+    marketCapMillionUSD: rnd(fx ? fx.cap : p && p.marketCapitalization, 0),
     price: rnd(q.c), change: rnd(q.d), changePercent: rnd(q.dp), prevClose: rnd(q.pc),
-    high52: rnd(mt["52WeekHigh"]), low52: rnd(mt["52WeekLow"]),
-    return13w: rnd(mt["13WeekPriceReturnDaily"], 1), return52w: rnd(mt["52WeekPriceReturnDaily"], 1),
+    high52: rnd(fx ? fx.hi : h0), low52: rnd(fx ? fx.lo : l0),
+    return13w: rnd(fx ? fx.r13 : mt["13WeekPriceReturnDaily"], 1), return52w: rnd(fx ? fx.r52 : mt["52WeekPriceReturnDaily"], 1),
     per: rnd(mt.peTTM, 1), roe: rnd(mt.roeTTM, 1), beta: rnd(mt.beta),
     revenueGrowth: rnd(mt.revenueGrowthTTMYoy, 1), netMargin: rnd(mt.netProfitMarginTTM, 1), dividendYield: rnd(dh && divTtm(dh.divs, q.c)?.yld),
   };

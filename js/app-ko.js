@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 8abcf00dbe)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 d287f8fe07)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -344,6 +344,8 @@ function lineChart(data,pos){
   const dots=data.map((d,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(d.c).toFixed(1)}" r="7" fill="transparent" style="cursor:crosshair"><title>${esc(d.d)} · $${fmt(d.c)}${d.v?" · 거래량 "+fmt(d.v,0):""}</title></circle>`).join("");
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:100%;overflow:hidden" preserveAspectRatio="xMidYMid meet" role="img" aria-label="가격·거래량 추이"><polyline points="${area}" fill="${col}" opacity="0.08"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/><circle cx="${x(data.length-1)}" cy="${y(vs[vs.length-1])}" r="4" fill="${col}"/><text x="${x(data.length-1)+6}" y="${y(hi)+4}" font-size="10" fill="var(--faint)" font-family="Inter">${hi.toFixed(1)}</text><text x="${x(data.length-1)+6}" y="${y(lo)+4}" font-size="10" fill="var(--faint)" font-family="Inter">${lo.toFixed(1)}</text>${hasVol?`<text x="2" y="${vTop-3}" font-size="8.5" fill="var(--faint)" font-family="Inter">거래량</text>`:""}${bars}${lbls}${dots}</svg>`;
 }
+// 해외 기업 EPS는 본국 통화(예: TWD 98.25). 달러면 숫자만
+function epsTxt(v,cur){return v==null?"—":(cur&&cur!=="USD"?esc(cur)+" ":"")+fmt(v,2)}
 function fiftyTwoWeekBar(price,hi,lo){
   if(price==null||hi==null||lo==null||hi<=lo)return "";
   const pct=Math.max(0,Math.min(100,(price-lo)/(hi-lo)*100));
@@ -548,7 +550,7 @@ window.summarizeEarnings=async function(){
   if(cached){box.innerHTML=earningsBriefHtml(cached);return;}
   box.innerHTML='<div style="font-size:12px;color:var(--faint);margin-top:10px">🇰🇷 AI가 실적 흐름을 요약하는 중…</div>';
   const rows=e.slice(0,8).map(x=>({year:x.year,q:x.quarter,actual:x.actual,est:x.estimate,surprisePct:x.surprisePercent}));
-  let r;try{r=await aiApi("earnings_brief",{company:(d.profile&&d.profile.name)||d.symbol,earnings:rows})}catch(ex){r=null}
+  let r;try{r=await aiApi("earnings_brief",{company:(d.profile&&d.profile.name)||d.symbol,epsCurrency:(d.profile&&d.profile.currency)||"USD",earnings:rows})}catch(ex){r=null}
   if(!r||r.aiUnavailable||!r.headline){box.innerHTML='<div style="font-size:12px;color:var(--faint);margin-top:10px">요약을 불러오지 못했어요.</div>';return;}
   aiCacheSet(ck,r);box.innerHTML=earningsBriefHtml(r);
 };
@@ -576,8 +578,8 @@ function renderStockResult(){
   }
   else if(state.tab==="financials"){
     if(d.financials===null)t='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+Array(8).fill('<div class="skel" style="height:64px"></div>').join("")+'</div>';
-    else{const m=d.financials;const F=[["PER",fmt(m.per,1)],["PBR",fmt(m.pbr,2)],["ROE",m.roe!=null?fmt(m.roe,1)+"%":"—"],["EPS",fmt(m.eps,2)],["베타",fmt(m.beta,2)],["배당수익률",m.dividendYield!=null?fmt(m.dividendYield,2)+"%":"—"],["52주 최고",m.high52?"$"+fmt(m.high52):"—"],["52주 최저",m.low52?"$"+fmt(m.low52):"—"]];
-      t=`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${F.map(f=>`<div class="met"><div class="k">${f[0]}</div><div class="v">${f[1]}</div></div>`).join("")}</div>${fiftyTwoWeekBar(q.price,m.high52,m.low52)}<p style="font-size:11.5px;color:var(--faint);margin-top:12px">Finnhub 기본 지표. 종목에 따라 일부 값은 제공되지 않을 수 있어요.</p>`;}
+    else{const m=d.financials;const F=[["PER",fmt(m.per,1)],["PBR",fmt(m.pbr,2)],["ROE",m.roe!=null?fmt(m.roe,1)+"%":"—"],["EPS",epsTxt(m.eps,m.epsCurrency)],["베타",fmt(m.beta,2)],["배당수익률",m.dividendYield!=null?fmt(m.dividendYield,2)+"%":"—"],["52주 최고",m.high52?"$"+fmt(m.high52):"—"],["52주 최저",m.low52?"$"+fmt(m.low52):"—"]];
+      t=`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${F.map(f=>`<div class="met"><div class="k">${f[0]}</div><div class="v">${f[1]}</div></div>`).join("")}</div>${fiftyTwoWeekBar(q.price,m.high52,m.low52)}<p style="font-size:11.5px;color:var(--faint);margin-top:12px">Finnhub 기본 지표. 종목에 따라 일부 값은 제공되지 않을 수 있어요.${m.epsCurrency&&m.epsCurrency!=="USD"?` EPS는 본국 통화(${esc(m.epsCurrency)})·본국 주식 1주 기준이라 미국 상장 1주와 다를 수 있어요.`:""}</p>`;}
   }
   else if(state.tab==="news"){
     if(d.news===null)t=Array(4).fill('<div class="skel" style="height:56px;margin-bottom:10px"></div>').join("");
@@ -608,7 +610,7 @@ function renderStockResult(){
   else if(state.tab==="earnings"){
     if(d.earnings===null)t=Array(3).fill('<div class="skel" style="height:44px;margin-bottom:10px"></div>').join("");
     else if(!d.earnings.length)t='<p style="font-size:14px;color:var(--sub)">실적 서프라이즈 데이터가 없어요.</p>';
-    else t='<div style="margin-bottom:16px"><button class="btn-sm" style="font-size:12px" onclick="summarizeEarnings()">🇰🇷 AI 실적 요약</button><div style="font-size:11px;color:var(--faint);margin-top:6px">EPS 서프라이즈 흐름을 한국어로 쉽게 풀어드려요</div><div id="earnSum"></div></div>'+earningsChart(d.earnings)+'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:var(--faint);font-size:11.5px"><th style="text-align:left;padding:8px 6px">분기</th><th style="text-align:right;padding:8px 6px">예상 EPS</th><th style="text-align:right;padding:8px 6px">실제 EPS</th><th style="text-align:right;padding:8px 6px">서프라이즈</th></tr></thead><tbody>'+d.earnings.map(e=>{const up=(e.surprisePercent??0)>=0;const col=up?"var(--up)":"var(--down)";return `<tr style="border-top:1px solid var(--line);font-family:Inter"><td style="text-align:left;padding:10px 6px">${esc(e.year)} Q${esc(e.quarter)}</td><td style="text-align:right;padding:10px 6px">${e.estimate!=null?fmt(e.estimate,2):"—"}</td><td style="text-align:right;padding:10px 6px;font-weight:700">${e.actual!=null?fmt(e.actual,2):"—"}</td><td style="text-align:right;padding:10px 6px;color:${col};font-weight:700">${e.surprisePercent!=null?(up?"+":"")+fmt(e.surprisePercent,1)+"%":"—"}</td></tr>`;}).join("")+'</tbody></table></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Finnhub 최근 분기 EPS 실제 vs 예상. 양수 서프라이즈는 예상 상회를 뜻해요.</p>';
+    else t='<div style="margin-bottom:16px"><button class="btn-sm" style="font-size:12px" onclick="summarizeEarnings()">🇰🇷 AI 실적 요약</button><div style="font-size:11px;color:var(--faint);margin-top:6px">EPS 서프라이즈 흐름을 한국어로 쉽게 풀어드려요</div><div id="earnSum"></div></div>'+earningsChart(d.earnings)+'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:var(--faint);font-size:11.5px"><th style="text-align:left;padding:8px 6px">분기</th><th style="text-align:right;padding:8px 6px">예상 EPS</th><th style="text-align:right;padding:8px 6px">실제 EPS</th><th style="text-align:right;padding:8px 6px">서프라이즈</th></tr></thead><tbody>'+d.earnings.map(e=>{const up=(e.surprisePercent??0)>=0;const col=up?"var(--up)":"var(--down)";return `<tr style="border-top:1px solid var(--line);font-family:Inter"><td style="text-align:left;padding:10px 6px">${esc(e.year)} Q${esc(e.quarter)}</td><td style="text-align:right;padding:10px 6px">${epsTxt(e.estimate,d.profile&&d.profile.currency)}</td><td style="text-align:right;padding:10px 6px;font-weight:700">${epsTxt(e.actual,d.profile&&d.profile.currency)}</td><td style="text-align:right;padding:10px 6px;color:${col};font-weight:700">${e.surprisePercent!=null?(up?"+":"")+fmt(e.surprisePercent,1)+"%":"—"}</td></tr>`;}).join("")+'</tbody></table></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Finnhub 최근 분기 EPS 실제 vs 예상. 양수 서프라이즈는 예상 상회를 뜻해요.</p>';
   }
   else if(state.tab==="ai")t=renderAiTab(d);
   else if(state.tab==="discuss")t=renderDiscuss(d.symbol);
@@ -1632,7 +1634,7 @@ function cmpTable(list){
     ["PER",t=>fmt(window._cmp[t].fin.per,1)],
     ["PBR",t=>fmt(window._cmp[t].fin.pbr,2)],
     ["ROE",t=>window._cmp[t].fin.roe!=null?fmt(window._cmp[t].fin.roe,1)+"%":"—"],
-    ["EPS",t=>fmt(window._cmp[t].fin.eps,2)],
+    ["EPS",t=>epsTxt(window._cmp[t].fin.eps,window._cmp[t].fin.epsCurrency)],
     ["배당수익률",t=>window._cmp[t].fin.dividendYield!=null?fmt(window._cmp[t].fin.dividendYield,2)+"%":"—"],
     ["베타",t=>fmt(window._cmp[t].fin.beta,2)],
     ["52주 최고",t=>window._cmp[t].fin.high52?"$"+fmt(window._cmp[t].fin.high52):"—"],
