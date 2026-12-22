@@ -191,7 +191,7 @@
   }
   var _rh = window.renderHeat;
   window.renderHeat = function (id, items) {
-    if (id === "dashMovers") { paintMovers(items); return stampAll(); }
+    if (id === "dashMovers") { paintMovers(items); paintStory(); return stampAll(); }
     if (id === "dashSectors") { paintSectors(items); return stampAll(); }
     return _rh && _rh(id, items);
   };
