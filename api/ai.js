@@ -434,6 +434,22 @@ function parseJson(text) {
   }
 }
 
+// 영어판(/en/) 이용자에게 가는 오류 문구. 여기 없는 한국어 오류는 일반 문구로 바꿈
+const EN_ERR = {
+  "요청이 많습니다. 잠시 후 다시 시도해 주세요.": "Too many requests. Please try again shortly.",
+  "요청 본문이 너무 큽니다.": "The request is too large.",
+  "SEC 공시 원문(sec.gov) 링크만 요약할 수 있어요.": "Only original SEC filings (sec.gov) can be summarized.",
+  "공시 원문을 가져오지 못했어요. 원문 링크를 확인해 주세요.": "The SEC filing could not be loaded",
+  "요약할 본문이 충분하지 않아요.": "This filing has too little text to summarize",
+  "AI 응답을 읽지 못했어요.": "The AI answer could not be read. Please try again.",
+};
+function englishErrors(req, res) {
+  const b = req.body, en = typeof b === "string" ? /"lang"\s*:\s*"en"/.test(b) : !!(b && b.lang === "en");
+  if (!en) return;
+  const send = res.json.bind(res);
+  res.json = (o) => send(o && typeof o.error === "string" && /[가-힣]/.test(o.error) ? { ...o, error: EN_ERR[o.error] || "AI analysis is unavailable right now. Please try again shortly." } : o);
+}
+
 export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
@@ -449,6 +465,7 @@ export default async function handler(req, res) {
       });
     }
     if (req.method !== "POST") return res.status(405).json({ error: "POST만 허용됩니다." });
+    englishErrors(req, res);
     const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.headers["x-real-ip"] || "?";
     if (rateLimited(ip)) return res.status(429).json({ error: "요청이 많습니다. 잠시 후 다시 시도해 주세요.", aiUnavailable: true });
     { const raw = typeof req.body === "string" ? req.body : JSON.stringify(req.body || ""); if (raw.length > 8000) return res.status(413).json({ error: "요청 본문이 너무 큽니다.", aiUnavailable: true }); }
@@ -599,7 +616,7 @@ ${isPremium ? "4~6문장" : "2~3문장"} 한국어. 일반 텍스트.`;
 ONLY raw JSON, 한국어: {"headline":"최근 실적 흐름 한 줄","detail":"직전 분기 중심 2~3문장(예상 상회/하회와 추세)","impact":"참고 관점 1문장(중립)"}`;
       maxTokens = 500;
     } else if (task === "filing_summary") {
-      // 서학개미가 못 읽는 영문 SEC 공시를 한글로 요약 — 서버가 원문을 직접 가져옴(본문 크기 제한 회피)
+      // SEC 공시 요약(한국어판은 한글로, 영어판은 쉬운 영어로) — 서버가 원문을 직접 가져옴(본문 크기 제한 회피)
       const url = String((context && context.url) || "");
       // SSRF 방지: SEC EDGAR 도메인만 허용
       if (!/^https:\/\/(www\.sec\.gov|data\.sec\.gov|sec\.gov)\//i.test(url)) {
@@ -625,7 +642,11 @@ ONLY raw JSON, 한국어: {"headline":"최근 실적 흐름 한 줄","detail":"�
         .trim()
         .slice(0, 14000);
       if (text.length < 80) return res.status(200).json({ error: "요약할 본문이 충분하지 않아요.", aiUnavailable: true });
-      prompt = `당신은 서학개미(미국주식 투자 한국인)를 위해 영문 SEC 공시를 한국어로 쉽게 요약합니다.
+      prompt = lang === "en" ? `Summarize this SEC filing in plain US English for a retail investor.
+Company: ${company || "(unknown)"} · Filing type: ${ftype || "(unknown)"}
+Below is text extracted from the original filing (it may be cut off for length). Use only this text. Do not invent numbers or facts, do not give investment advice or price targets, and stay neutral.
+Filing: ${text}
+ONLY raw JSON, in English: {"title":"the key point as a one-line title","what":"1-2 sentences on what this filing is, including what this filing type is for","keys":["3-5 key points, one line each, with numbers exactly as in the filing"],"impact":"one neutral sentence on what it means for investors, without predicting the share price"}` : `당신은 서학개미(미국주식 투자 한국인)를 위해 영문 SEC 공시를 한국어로 쉽게 요약합니다.
 회사: ${company || "(미상)"} · 공시유형: ${ftype || "(미상)"}
 아래는 공시 원문에서 추출한 텍스트입니다(길이 제한으로 일부만 포함될 수 있음). 이 내용만 근거로 요약하세요. 원문에 없는 수치·사실 날조 금지, 투자 권유·목표가 단정 금지, 과장 없이 중립적으로.
 원문: ${text}

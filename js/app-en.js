@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 2c970a74ca)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 edd55dc23c)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -514,7 +514,7 @@ window.explainMove=async function(){
 // ═══ 무기②: 영문 SEC 공시 한글 AI 요약 ═══
 function filingSumHtml(r){
   let h='<div style="margin-top:10px;padding:12px 14px;background:var(--soft);border-radius:10px;border-left:3px solid var(--steel)">';
-  if(r.title)h+='<div style="font-size:13px;font-weight:700;margin-bottom:6px">🇰🇷 '+esc(r.title)+'</div>';
+  if(r.title)h+='<div style="font-size:13px;font-weight:700;margin-bottom:6px">'+esc(r.title)+'</div>';
   if(r.what)h+='<div style="font-size:12.5px;color:var(--sub);line-height:1.65;margin-bottom:8px">'+esc(r.what)+'</div>';
   if(r.keys&&r.keys.length)h+='<ul style="margin:0 0 8px;padding-left:18px">'+r.keys.map(k=>'<li style="font-size:12.5px;line-height:1.65;margin-bottom:3px">'+esc(k)+'</li>').join("")+'</ul>';
   if(r.impact)h+='<div style="font-size:12px;color:var(--steel)"><b>Investment outlook</b> · '+esc(r.impact)+'</div>';
@@ -528,7 +528,7 @@ window.summarizeFiling=async function(i){
   const ck="fsum_"+f.url;const cached=aiCache(ck,1440);
   if(cached){box.innerHTML=filingSumHtml(cached);box.setAttribute("data-open","1");return;}
   box.setAttribute("data-open","1");
-  box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:10px 0">🇰🇷 AI is summarizing the English filing in Korean… (Long filings may take 10 seconds or more)</div>';
+  box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:10px 0">AI is summarizing this filing… (Long filings may take 10 seconds or more)</div>';
   let r;try{r=await aiApi("filing_summary",{url:f.url,filingType:f.type,company:(d.profile&&d.profile.name)||d.symbol})}catch(e){r=null}
   if(!r||r.aiUnavailable||!r.what){box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:10px 0">Could not load summary'+(r&&r.error?' ('+esc(r.error)+')':'')+'. Check the original link.</div>';return;}
   aiCacheSet(ck,r);box.innerHTML=filingSumHtml(r);
@@ -536,7 +536,7 @@ window.summarizeFiling=async function(i){
 // ═══ 실적 한글 AI 요약 ═══
 function earningsBriefHtml(r){
   let h='<div style="margin-top:12px;padding:12px 14px;background:var(--soft);border-radius:10px;border-left:3px solid var(--steel)">';
-  if(r.headline)h+='<div style="font-size:13px;font-weight:700;margin-bottom:6px">🇰🇷 '+esc(r.headline)+'</div>';
+  if(r.headline)h+='<div style="font-size:13px;font-weight:700;margin-bottom:6px">'+esc(r.headline)+'</div>';
   if(r.detail)h+='<div style="font-size:12.5px;color:var(--sub);line-height:1.7;margin-bottom:7px">'+esc(r.detail)+'</div>';
   if(r.impact)h+='<div style="font-size:12px;color:var(--steel)"><b>Reference</b> · '+esc(r.impact)+'</div>';
   h+='<div style="font-size:10px;color:var(--faint);margin-top:9px">AI summary · for reference only, not investment advice</div></div>';
@@ -548,7 +548,7 @@ window.summarizeEarnings=async function(){
   if(!e||!e.length){box.innerHTML='<div style="font-size:12px;color:var(--faint);margin-top:10px">No earnings data available to summarize.</div>';return;}
   const ck="earnsum_"+d.symbol+"_"+e.length;const cached=aiCache(ck,720);
   if(cached){box.innerHTML=earningsBriefHtml(cached);return;}
-  box.innerHTML='<div style="font-size:12px;color:var(--faint);margin-top:10px">🇰🇷 AI is summarizing earnings trends…</div>';
+  box.innerHTML='<div style="font-size:12px;color:var(--faint);margin-top:10px">AI is summarizing earnings trends…</div>';
   const rows=e.slice(0,8).map(x=>({year:x.year,q:x.quarter,actual:x.actual,est:x.estimate,surprisePct:x.surprisePercent}));
   let r;try{r=await aiApi("earnings_brief",{company:(d.profile&&d.profile.name)||d.symbol,earnings:rows})}catch(ex){r=null}
   if(!r||r.aiUnavailable||!r.headline){box.innerHTML='<div style="font-size:12px;color:var(--faint);margin-top:10px">Could not load summary.</div>';return;}
@@ -590,7 +590,7 @@ function renderStockResult(){
     if(d.filings===null)t=Array(3).fill('<div class="skel" style="height:48px;margin-bottom:10px"></div>').join("");
     else if(d.filingsFail)t='<p style="font-size:14px;color:var(--sub);margin-bottom:10px">The SEC filings server is not responding right now.</p><button class="btn-sm" onclick="loadFilings(state.data.symbol);render()">Try again</button>';
     else if(!d.filings.length)t='<p style="font-size:14px;color:var(--sub)">No recent SEC filings found. (They may be unavailable for ETFs or foreign companies.)</p>';
-    else t='<div style="font-size:12px;color:var(--sub);margin-bottom:10px;line-height:1.5">🇰🇷 <b>English filings, in Korean</b> — AI summarizes the key points from original 10-K · 10-Q · 8-K filings. (For US-stock investors only)</div>'+d.filings.map((f,i)=>`<div style="border-bottom:${i<d.filings.length-1?"1px solid var(--line)":"none"};padding:13px 0"><div style="display:flex;align-items:center;gap:12px"><span style="flex-shrink:0;font-size:11px;font-weight:700;color:var(--steel);font-family:Inter;background:color-mix(in srgb,var(--steel) 12%,transparent);padding:4px 9px;border-radius:7px">${esc(f.type)}</span><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:500">${esc(f.label||f.desc)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:2px">${esc(f.desc)}</div></div><span style="flex-shrink:0;font-size:11.5px;color:var(--faint);font-family:Inter">${esc(f.date)}</span></div><div style="display:flex;gap:10px;align-items:center;margin-top:9px"><button class="btn-sm" style="font-size:11.5px;padding:6px 12px" onclick="summarizeFiling(${i})">🇰🇷 Korean summary</button><a href="${esc(f.url)}" target="_blank" rel="noreferrer" style="font-size:11.5px;color:var(--faint);align-self:center">Original (English) →</a></div><div id="fsum_${i}"></div></div>`).join("")+'<p style="font-size:11.5px;color:var(--faint);margin-top:14px">Official SEC EDGAR filing. Korean summary is AI-generated from the original for reference only and may contain errors.</p>';
+    else t='<div style="font-size:12px;color:var(--sub);margin-bottom:10px;line-height:1.5"><b>SEC filings in plain English</b> — AI pulls the key points from the original 10-K · 10-Q · 8-K filings.</div>'+d.filings.map((f,i)=>`<div style="border-bottom:${i<d.filings.length-1?"1px solid var(--line)":"none"};padding:13px 0"><div style="display:flex;align-items:center;gap:12px"><span style="flex-shrink:0;font-size:11px;font-weight:700;color:var(--steel);font-family:Inter;background:color-mix(in srgb,var(--steel) 12%,transparent);padding:4px 9px;border-radius:7px">${esc(f.type)}</span><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:500">${esc(f.label||f.desc)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:2px">${esc(f.desc)}</div></div><span style="flex-shrink:0;font-size:11.5px;color:var(--faint);font-family:Inter">${esc(f.date)}</span></div><div style="display:flex;gap:10px;align-items:center;margin-top:9px"><button class="btn-sm" style="font-size:11.5px;padding:6px 12px" onclick="summarizeFiling(${i})">AI summary</button><a href="${esc(f.url)}" target="_blank" rel="noreferrer" style="font-size:11.5px;color:var(--faint);align-self:center">Original filing →</a></div><div id="fsum_${i}"></div></div>`).join("")+'<p style="font-size:11.5px;color:var(--faint);margin-top:14px">Official SEC EDGAR filing. The summary is AI-generated from the original for reference only and may contain errors.</p>';
   }
   else if(state.tab==="dividend"){
     if(d.financials===null)t='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+Array(4).fill('<div class="skel" style="height:64px"></div>').join("")+'</div>';
@@ -610,7 +610,7 @@ function renderStockResult(){
   else if(state.tab==="earnings"){
     if(d.earnings===null)t=Array(3).fill('<div class="skel" style="height:44px;margin-bottom:10px"></div>').join("");
     else if(!d.earnings.length)t='<p style="font-size:14px;color:var(--sub)">No earnings surprise data available.</p>';
-    else t='<div style="margin-bottom:16px"><button class="btn-sm" style="font-size:12px" onclick="summarizeEarnings()">🇰🇷 AI earnings summary</button><div style="font-size:11px;color:var(--faint);margin-top:6px">A simple Korean-language explanation of EPS surprises</div><div id="earnSum"></div></div>'+earningsChart(d.earnings)+'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:var(--faint);font-size:11.5px"><th style="text-align:left;padding:8px 6px">Quarter</th><th style="text-align:right;padding:8px 6px">Estimated EPS</th><th style="text-align:right;padding:8px 6px">Actual EPS</th><th style="text-align:right;padding:8px 6px">Surprise</th></tr></thead><tbody>'+d.earnings.map(e=>{const up=(e.surprisePercent??0)>=0;const col=up?"var(--up)":"var(--down)";return `<tr style="border-top:1px solid var(--line);font-family:Inter"><td style="text-align:left;padding:10px 6px">${esc(e.year)} Q${esc(e.quarter)}</td><td style="text-align:right;padding:10px 6px">${e.estimate!=null?fmt(e.estimate,2):"—"}</td><td style="text-align:right;padding:10px 6px;font-weight:700">${e.actual!=null?fmt(e.actual,2):"—"}</td><td style="text-align:right;padding:10px 6px;color:${col};font-weight:700">${e.surprisePercent!=null?(up?"+":"")+fmt(e.surprisePercent,1)+"%":"—"}</td></tr>`;}).join("")+'</tbody></table></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Finnhub actual vs. estimated EPS for recent quarters. A positive surprise means earnings exceeded estimates.</p>';
+    else t='<div style="margin-bottom:16px"><button class="btn-sm" style="font-size:12px" onclick="summarizeEarnings()">AI earnings summary</button><div style="font-size:11px;color:var(--faint);margin-top:6px">A plain-English look at recent EPS surprises</div><div id="earnSum"></div></div>'+earningsChart(d.earnings)+'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:var(--faint);font-size:11.5px"><th style="text-align:left;padding:8px 6px">Quarter</th><th style="text-align:right;padding:8px 6px">Estimated EPS</th><th style="text-align:right;padding:8px 6px">Actual EPS</th><th style="text-align:right;padding:8px 6px">Surprise</th></tr></thead><tbody>'+d.earnings.map(e=>{const up=(e.surprisePercent??0)>=0;const col=up?"var(--up)":"var(--down)";return `<tr style="border-top:1px solid var(--line);font-family:Inter"><td style="text-align:left;padding:10px 6px">${esc(e.year)} Q${esc(e.quarter)}</td><td style="text-align:right;padding:10px 6px">${e.estimate!=null?fmt(e.estimate,2):"—"}</td><td style="text-align:right;padding:10px 6px;font-weight:700">${e.actual!=null?fmt(e.actual,2):"—"}</td><td style="text-align:right;padding:10px 6px;color:${col};font-weight:700">${e.surprisePercent!=null?(up?"+":"")+fmt(e.surprisePercent,1)+"%":"—"}</td></tr>`;}).join("")+'</tbody></table></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Finnhub actual vs. estimated EPS for recent quarters. A positive surprise means earnings exceeded estimates.</p>';
   }
   else if(state.tab==="ai")t=renderAiTab(d);
   else if(state.tab==="discuss")t=renderDiscuss(d.symbol);
@@ -1403,7 +1403,7 @@ function bindMapGestures(){
 window.openCountry=function(code){try{trackEvent("map_country",{country:code})}catch(e){}state.view="news";state.newsWatch=false;state.newsCountry=code;state.newsCat="All";state.newsShow=12;window._news=null;window._newsSent=null;render();loadNews(true);try{window.scrollTo({top:0,behavior:"smooth"})}catch(e){}};
 window.shareMap=async function(){
   const url=location.origin+"/en/#map";
-  const txt="Global News Map — Select a country to see its news for today in Korean. US stocks and the global economy at a glance, free. ASTRO IRON";
+  const txt="Global News Map — Select a country to see its news for today. US stocks and the global economy at a glance, free. ASTRO IRON";
   try{if(navigator.share){await navigator.share({title:"ASTRO IRON Global News Map",text:txt,url});try{trackEvent("map_share",{})}catch(_){}return}}catch(e){if(e&&e.name==="AbortError")return}
   try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(txt+" "+url);toast("Link copied · Paste it to share");try{trackEvent("map_share",{})}catch(_){}return}}catch(e){}
   toast(url);
@@ -1576,9 +1576,9 @@ function setDocMeta(){
       var nm=(state.data&&state.data.profile&&state.data.profile.name)||state.symbol;
       var p=state.data&&state.data.quote&&state.data.quote.price;
       t=nm+" ("+state.symbol+") Real-Time Stock Prices, Charts, and AI Analysis | ASTRO IRON";
-      d=nm+"("+state.symbol+") Real-time stock prices"+(p!=null?" $"+fmt(p):"")+" · Charts, financials, dividends, analyst ratings, recent news, and AI analysis in Korean.";
+      d=nm+"("+state.symbol+") Real-time stock prices"+(p!=null?" $"+fmt(p):"")+" · Charts, financials, dividends, analyst ratings, recent news, and AI analysis.";
       canon=SEO_PAGES.has(String(state.symbol).toLowerCase())?location.origin+"/en/stocks/"+String(state.symbol).toLowerCase()+".html":location.origin+"/en/stock/"+state.symbol; // 정적 종목 페이지가 있으면 그쪽이 대표 주소
-    } else if(state.view==="news"){ t="Live US and Global Stock Market News | ASTRO IRON"; d="US market headlines and global news in Korean. AI summaries and sentiment analysis included."; }
+    } else if(state.view==="news"){ t="Live US and Global Stock Market News | ASTRO IRON"; d="US market headlines and global news. AI summaries and sentiment analysis included."; }
     else if(state.view==="map"){ t="Global News Map · Today’s News by Country | ASTRO IRON"; d="Select a country on the world map to read today's business and national headlines from that country."; }
     else if(state.view==="cal"){ t="Global Economic Calendar · FOMC, ECB, BoJ, Bank of Korea | ASTRO IRON"; d="See rate decisions from the US, Europe, Japan, South Korea, and China, along with key indicators and earnings dates for your watchlist."; }
     else if(state.view==="my"){ t="My stocks · Watchlist, Portfolio, Alerts | ASTRO IRON"; d="Your watchlist, portfolio, price alerts and paper trading in one place. No sign-in needed."; }
@@ -1726,7 +1726,7 @@ window.evInfo=function(name){
  document.body.appendChild(bg);
  document.getElementById("evAiBtn").onclick=async function(){
    var b=this,boxx=document.getElementById("evAi");b.disabled=true;b.textContent="Loading AI explanation…";
-   try{var r=await aiApi("chat",{event:(e?e.t:t)},(e?e.t:t)+" — Explain in 4–5 sentences in Korean for beginner investors what this economic event is, what the latest release generally showed, and what the market will watch this time. Do not invent specific figures if uncertain.");
+   try{var r=await aiApi("chat",{event:(e?e.t:t)},(e?e.t:t)+" — Explain in 4–5 sentences of plain English for beginner investors what this economic event is, what the latest release generally showed, and what the market will watch this time. Do not invent specific figures if uncertain.");
      boxx.textContent=(r&&(r.answer||r.text))||"Could not load the explanation.";b.style.display="none";
    }catch(err){boxx.textContent="Could not load the AI explanation. Please try again shortly.";b.disabled=false;b.textContent="Try again";}
  };
