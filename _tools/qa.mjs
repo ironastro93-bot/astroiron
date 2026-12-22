@@ -89,12 +89,19 @@ async function aiLive() {
 }
 
 // ── 브라우저 ──
-let kill = () => {};
+let kill = async () => {};
 async function browser() {
   if (!BIN) throw new Error("브라우저를 찾지 못함");
   const port = 9750 + Math.floor(Math.random() * 200), prof = mkdtempSync(join(tmpdir(), "ai-qa-"));
   const pr = spawn(BIN, ["--headless=new", "--remote-debugging-port=" + port, "--user-data-dir=" + prof, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "about:blank"], { stdio: "ignore" });
-  kill = () => { kill = () => {}; try { if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(pr.pid), "/T", "/F"], { stdio: "ignore" }); else pr.kill("SIGKILL"); } catch { /* 이미 닫힘 */ } try { rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* 임시 폴더 */ } };
+  // Edge는 켜지면서 다른 프로세스로 옮겨 가므로 프로세스 번호로는 못 닫음 → 브라우저에 종료 명령을 보내고, 안 되면 번호로 끔
+  kill = async () => {
+    kill = async () => {}; const alive = async () => { try { return (await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(800) })).json(); } catch { return null; } };
+    try { const v = await alive(); if (v) { const c = new WebSocket(v.webSocketDebuggerUrl); await Promise.race([new Promise((r) => { c.onopen = r; c.onerror = r; }), sleep(1500)]); c.send(JSON.stringify({ id: 1, method: "Browser.close" })); for (let i = 0; i < 15 && (await alive()); i++) await sleep(200); } } catch { /* 아래에서 강제로 끔 */ }
+    try { if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(pr.pid), "/T", "/F"], { stdio: "ignore" }); else pr.kill("SIGKILL"); } catch { /* 이미 닫힘 */ }
+    if (await alive()) console.log("△ 시험용 브라우저가 닫히지 않음: 포트 " + port);
+    for (let i = 0; i < 10; i++) { try { rmSync(prof, { recursive: true, force: true }); break; } catch { await sleep(300); } }
+  };
   let ok = false; for (let i = 0; i < 60 && !ok; i++) { await sleep(250); try { ok = (await fetch(`http://127.0.0.1:${port}/json/version`)).ok; } catch { /* 켜지는 중 */ } }
   if (!ok) throw new Error("브라우저가 켜지지 않음(메모리 부족일 수 있음)");
   const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json(), ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r, x) => { ws.onopen = r; ws.onerror = x; });
@@ -179,7 +186,7 @@ async function calls() {
 const run = { data, ai, "ai-live": aiLive, journey, layout, calls }[MODE];
 if (!run) { console.log("사용법: node _tools/qa.mjs data | ai | journey | layout | calls | ai-live  [--lang ko|en] [--base 주소] [--edge] [--max 초]"); process.exit(2); }
 console.log(`ASTRO IRON 품질 점검(${MODE}) · ${MODE === "ai" ? "로컬 코드" : BASE} · ${argv.includes("--edge") ? "Edge" : "Chrome"} · ${new Date().toISOString()}`);
-let done = false; const end = () => { kill(); const f = out.filter((x) => x.bad).length, w = out.filter((x) => x.warn).length; console.log(`\n결과: ${out.length}개 중 실패 ${f} · 확인 필요 ${w}${done ? "" : " · 미완료(시간 초과 또는 중단)"}`); process.exit(f || !done ? 1 : 0); };
+let done = false, ending = false; const end = async () => { if (ending) return; ending = true; await kill(); const f = out.filter((x) => x.bad).length, w = out.filter((x) => x.warn).length; console.log(`\n결과: ${out.length}개 중 실패 ${f} · 확인 필요 ${w}${done ? "" : " · 미완료(시간 초과 또는 중단)"}`); process.exit(f || !done ? 1 : 0); };
 process.on("SIGINT", end); process.on("SIGTERM", end); setTimeout(end, MAX);
 try { await run(); done = true; } catch (e) { console.log("중단: " + e.message); }
-end();
+await end();
