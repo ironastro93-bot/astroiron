@@ -114,7 +114,7 @@ export function indicators(f, en) {
 
 // ── 숫자 대조 ──
 const INDEX_NAMES = /S&P\s?500|러셀\s?2000|Russell\s?2000|나스닥\s?100|Nasdaq[-\s]?100|다우\s?30|Dow\s?30|FTSE\s?100|Nikkei\s?225|니케이\s?225|코스피\s?200|KOSPI\s?200/gi;
-const PERIOD_AFTER = /^\s*(주|週|weeks?|개월|months?|분기|quarters?|년|years?|일|days?|월|시간|hours?|분|가지|개|명|위|번|차|곳|종목|단계|세|살|times?)/i;
+const PERIOD_AFTER = /^[\s\-\u2010-\u2013]*(주|週|weeks?|개월|months?|분기|quarters?|년|years?|일|days?|월|시간|hours?|분|가지|개|명|위|번|차|곳|종목|단계|세|살|times?)/i;
 const UNIT_AFTER = /^\s*(%|％|bp|배|x\b|달러|원|억|조|만|천|billion|million|trillion|bn\b)/i;
 function clean(s) {
   return String(s)

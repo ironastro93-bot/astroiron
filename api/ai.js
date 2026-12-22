@@ -448,7 +448,7 @@ export default async function handler(req, res) {
     const stockSym = STOCK_TASKS.has(task) ? String((context && context.ticker) || "").toUpperCase().trim() : "";
     let skey = null;
     if (/^[A-Z0-9.]{1,6}$/.test(stockSym)) {
-      skey = "ai3:" + task + ":" + lang + ":" + (isPremium ? "p" : "f") + ":" + stockSym + ":" + etDate();
+      skey = "ai4:" + task + ":" + lang + ":" + (isPremium ? "p" : "f") + ":" + stockSym + ":" + etDate();
       const hit = await sharedGet(skey), cp = +(context && context.price), hp = hit && hit._meta ? +hit._meta.price : 0;
       // 분석 뒤 가격이 3% 넘게 움직였으면 새로 분석. 앱이 보낸 가격은 '확인 신호'로만 쓰고 판단은 서버 시세로(가짜 가격으로 재생성 유도 방지)
       let stale = false;
@@ -633,7 +633,7 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
         // 답변 속 숫자 대조: 입력 데이터로 확인되지 않는 숫자가 든 문장·항목은 제외하고 개수를 알림
         const check = CHECK_TASKS.has(task) ? checkNumbers(parsed, base || context || {}, ind ? ind.rules : null) : null;
         // 대조 후 내용이 거의 다 빠졌으면 한 번 다시 생성, 그래도 비면 공용 캐시에 넣지 않음
-        const gutted = !!(check && check.removed > 0 && STOCK_TASKS.has(task) && Object.keys(parsed).every((k) => k.charAt(0) === "_" || (Array.isArray(parsed[k]) ? !parsed[k].length : !parsed[k])));
+        const gutted = !!(check && check.removed > 0 && STOCK_TASKS.has(task) && ((task === "summary" && !parsed.summary) || Object.keys(parsed).every((k) => k.charAt(0) === "_" || (Array.isArray(parsed[k]) ? !parsed[k].length : !parsed[k]))));
         if (gutted && attempt < 2) throw { msg: "숫자 대조 후 내용 없음", code: 0 };
         if (task === "summary" && ind) parsed.indicators = ind;
         parsed._provider = provider;
