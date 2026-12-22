@@ -24,6 +24,16 @@ async function snapCmd(cmd, ms) {
   return (await r.json()).result;
 }
 
+// 종목 수백 개를 모아 만드는 자료(배당·실적 일정, 최신 일간·주간 정리)를 서버끼리 나눠 씀 → 배포 직후 첫 방문자가 몇 초씩 기다리지 않게. {t: 만든 시각, d: 자료}
+async function shareGet(key, sec) {
+  if (!SNAP_URL || !SNAP_TOK) return null;
+  try { const v = await snapCmd(["GET", "live1:" + key], 1500), x = v ? JSON.parse(v) : null; return x && x.d && Date.now() - x.t < sec * 1000 ? x : null; } catch { return null; }
+}
+async function shareSet(key, sec, d) {
+  if (!SNAP_URL || !SNAP_TOK) return;
+  try { await snapCmd(["SET", "live1:" + key, JSON.stringify({ t: Date.now(), d }), "EX", String(sec)], 3000); } catch { /* 저장 실패는 무시 */ }
+}
+
 // ── Finnhub 요청: 무료 한도(전체 합쳐 1분 60회)를 아끼려고 자주 안 바뀌는 자료는 서버끼리 나눠 씀 ──
 // fresh = 이 시간 안에는 다시 묻지 않음, keep = Finnhub이 막히면(한도·장애) 이만큼 지난 자료까지 대신 보여 줌, redis = 서버 전체가 함께 씀
 const H = 3600, D = 86400;
@@ -35,6 +45,7 @@ const FH_SHARE = [
   [/^\/stock\/peers\?/, { fresh: 7 * D, keep: 30 * D, redis: 1 }],
   [/^\/company-news\?/, { fresh: 600, keep: D, redis: 1, slim: (j) => j.slice(0, 40).map(({ headline, source, url, datetime, image }) => ({ headline, source, url, datetime, image })) }],
   [/^\/calendar\/earnings\?.*&symbol=/, { fresh: 3 * H, keep: 7 * D, redis: 1 }],
+  [/^\/calendar\/earnings\?/, { fresh: 1800, keep: D, redis: 1 }],
   [/^\/news\?/, { fresh: 120, keep: 6 * H }],
   [/^\/search\?/, { fresh: D, keep: 7 * D }],
 ];
@@ -175,4 +186,4 @@ function divTtm(divs, price) {
   const ttm = l.reduce((s, x) => s + x.a, 0);
   return { ttm, n, freq: n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1, yld: price > 0 ? (ttm / price) * 100 : null };
 }
-export { divHist, divTtm, KEY, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };
+export { divHist, divTtm, KEY, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, shareGet, shareSet, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };

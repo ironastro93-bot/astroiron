@@ -1,5 +1,5 @@
 // 일일·주간·월간 시황 페이지와 저장 (api/finance.js에서 분리)
-import { KEY, SNAP_TOK, SNAP_URL, fh, snapCmd, yahooJson } from "./_fin_core.js";
+import { KEY, SNAP_TOK, SNAP_URL, fh, shareGet, shareSet, snapCmd, yahooJson } from "./_fin_core.js";
 import { releaseCalendar, usd2 } from "./_fin_official.js";
 import { escH, fmtWhen, padDesc, relShell } from "./_fin_html.js";
 import { CAL_KIND } from "./_fin_release.js";
@@ -50,10 +50,13 @@ async function snapSet(key, d) {
   const { names, ...rest } = d; // 종목 이름표는 매번 따로 불러오므로 빼고 저장
   try { await snapCmd(["SET", key, JSON.stringify(rest)], 3000); _snapState = "saved"; } catch { /* 저장 실패는 무시 */ }
 }
+// 거의 다 받은 자료만 저장: 지수 8개·종목 90% 이상, 실적 일정도 받은 경우
+const recapFull = (d, tks, earn) => d.assets.length >= 8 && d.stocks.length >= Math.max(100, tks.length * 0.9) && (!KEY || !!earn);
 async function weeklyData(mon) {
   const hit = _wkCache.get(mon); if (hit && Date.now() - hit.t < 6 * 3600e3) return hit.d;
   const final = mon < latestWeekMonday(); // 지난 주 = 확정
   if (final) { const sn = await snapGet("snap:wk:" + mon); if (sn) { const d = { ...sn, names: await stockNames() }; _wkCache.set(mon, { t: Date.now(), d }); return d; } }
+  else { const x = await shareGet("wk:" + mon, 6 * 3600); if (x) { const d = { ...x.d, names: await stockNames() }; _wkCache.set(mon, { t: x.t, d }); _snapState = "live"; return d; } }
   const names = await stockNames(), tks = Object.keys(names.ko);
   const [assets, sectors, stocks, earn, cal] = await Promise.all([
     pooled(WK_ASSETS, 11, (a) => weekMove(a[0], mon)),
@@ -71,8 +74,9 @@ async function weeklyData(mon) {
     rel: (cal || []).filter((e) => { const dd = etDayOf(e.at); return dd >= mon && dd <= addDays(mon, 4); }).sort((a, b) => a.at - b.at),
     names,
   };
-  if (d.assets.length) { if (_wkCache.size > 60) _wkCache.clear(); _wkCache.set(mon, { t: Date.now(), d }); }
-  if (final && d.assets.length >= 8 && d.stocks.length >= 100) await snapSet("snap:wk:" + mon, d);
+  const full = recapFull(d, tks, earn); if (!full) d.partial = true;
+  if (d.assets.length) { if (_wkCache.size > 60) _wkCache.clear(); _wkCache.set(mon, { t: full ? Date.now() : Date.now() - 6 * 3600e3 + 300e3, d }); } // 덜 받은 자료는 5분만
+  if (full) { if (final) await snapSet("snap:wk:" + mon, d); else { const { names: _n, ...rest } = d; await shareSet("wk:" + mon, 6 * 3600, rest); } }
   return d;
 }
 async function weeklyPage(en, monArg) {
@@ -146,7 +150,7 @@ async function weeklyPage(en, monArg) {
     lead: en ? "Index, sector and stock moves for the week, with earnings results and economic releases. Built automatically from market data." : "한 주 동안의 지수·섹터·종목 등락과 실적 결과, 경제지표 발표를 시장 데이터로 자동 정리했습니다.",
     body, disc: en ? "Not investment advice. Weekly changes compare the week's last close with the previous week's last close; data may be delayed or revised." : "투자 권유가 아닙니다. 주간 등락은 그 주 마지막 종가와 직전 주 마지막 종가를 비교한 값이며, 데이터는 지연·수정될 수 있습니다." });
   const complete = d.assets.length >= 8 && d.stocks.length >= 100;
-  return { ttl: !complete ? 600 : isLatest ? 21600 : 2592000, html, mon, empty: !d.assets.length };
+  return { ttl: !complete || d.partial ? 600 : isLatest ? 21600 : 2592000, html, mon, empty: !d.assets.length };
 }
 // ── 미국 증시 월간 정리 (/monthly = 지난달, /monthly/YYYY-MM) ── 그달 마지막 종가 vs 전달 마지막 종가
 const MONTHLY_START = "2026-01";
@@ -268,6 +272,7 @@ async function dailyData(day) {
   const hit = _dyCache.get(day); if (hit && Date.now() - hit.t < 3600e3) return hit.d;
   const final = day < latestTradeDay(); // 지난 거래일 = 확정
   if (final) { const sn = await snapGet("snap:dy:" + day); if (sn) { const d = { ...sn, names: await stockNames() }; _dyCache.set(day, { t: Date.now(), d }); return d; } }
+  else { const x = await shareGet("dy:" + day, 3600); if (x) { const d = { ...x.d, names: await stockNames() }; _dyCache.set(day, { t: x.t, d }); _snapState = "live"; return d; } }
   const names = await stockNames(), tks = Object.keys(names.ko);
   const [assets, sectors, stocks, earn, cal] = await Promise.all([
     pooled(WK_ASSETS, 11, (a) => dayMove(a[0], day)),
@@ -285,8 +290,9 @@ async function dailyData(day) {
     rel: (cal || []).filter((e) => etDayOf(e.at) === day).sort((a, b) => a.at - b.at),
     names,
   };
-  if (d.assets.length) { if (_dyCache.size > 60) _dyCache.clear(); _dyCache.set(day, { t: Date.now(), d }); }
-  if (final && d.assets.length >= 8 && d.stocks.length >= 100) await snapSet("snap:dy:" + day, d);
+  const full = recapFull(d, tks, earn); if (!full) d.partial = true;
+  if (d.assets.length) { if (_dyCache.size > 60) _dyCache.clear(); _dyCache.set(day, { t: full ? Date.now() : Date.now() - 3600e3 + 300e3, d }); }
+  if (full) { if (final) await snapSet("snap:dy:" + day, d); else { const { names: _n, ...rest } = d; await shareSet("dy:" + day, 3600, rest); } }
   return d;
 }
 async function dailyPage(en, dayArg) {
@@ -365,7 +371,7 @@ async function dailyPage(en, dayArg) {
     lead: en ? "Index, sector and stock moves for the session, with earnings results and economic releases. Built automatically from market data." : "그날 미국 증시의 지수·섹터·종목 등락과 실적 결과, 경제지표 발표를 시장 데이터로 자동 정리했습니다.",
     body, disc: en ? "Not investment advice. Changes compare the day's close with the previous trading day's close; data may be delayed or revised." : "투자 권유가 아닙니다. 등락은 그날 종가와 직전 거래일 종가를 비교한 값이며, 데이터는 지연·수정될 수 있습니다." });
   const complete = d.assets.length >= 8 && d.stocks.length >= 100, isLatest = day === latest;
-  return { ttl: !complete ? 600 : isLatest ? 3600 : 2592000, html, day, empty: !d.assets.length };
+  return { ttl: !complete || d.partial ? 600 : isLatest ? 3600 : 2592000, html, day, empty: !d.assets.length };
 }
 function dailySitemap() { // 일일 시황은 noindex(얇은 자동 페이지) → 빈 사이트맵
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n`;

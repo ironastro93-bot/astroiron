@@ -1,8 +1,8 @@
 // 실적·배당 캘린더 페이지 (api/finance.js에서 분리)
-import { KEY, divHist, divTtm, fh, yahooJson } from "./_fin_core.js";
+import { KEY, divHist, divTtm, fh, shareGet, shareSet, yahooJson } from "./_fin_core.js";
 import { usd2 } from "./_fin_official.js";
 import { escH, relShell } from "./_fin_html.js";
-import { chartEvents, stockNames } from "./_fin_market.js";
+import { earnBook, stockNames } from "./_fin_market.js";
 import { addDays, etDayOf, pooled } from "./_fin_recap.js";
 import { nextEarn } from "./_fin_stock.js";
 
@@ -11,13 +11,17 @@ let _upEarn = null;
 async function upcomingEarnList(names) {
   if (_upEarn && Date.now() - _upEarn.t < 6 * 3600e3) return _upEarn.d;
   const today = etDayOf(Date.now()), tks = Object.keys(names.ko);
-  let conf = {};
-  if (KEY) { try { const j = await fh(`/calendar/earnings?from=${today}&to=${addDays(today, 100)}`); for (const r of (j && j.earningsCalendar) || []) if (r && names.ko[r.symbol] && (!conf[r.symbol] || r.date < conf[r.symbol])) conf[r.symbol] = r.date; } catch { conf = {}; } }
-  const list = (await pooled(tks, 12, async (t) => {
-    const ev = await chartEvents(t).catch(() => null); if (!ev || !(ev.earn || []).length) return null; // 실적 페이지가 없는 종목(ETF 등) 제외
-    const ne = nextEarn({ ev, next: conf[t] || null }); return ne ? { t, day: ne.day, est: ne.est } : null;
-  })).filter(Boolean).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.t < b.t ? -1 : 1));
-  if (list.length) _upEarn = { t: Date.now(), d: list };
+  const sh = await shareGet("upearn:" + today, 6 * 3600); if (sh) { _upEarn = sh; return sh.d; }
+  let conf = {}, miss = 0;
+  if (KEY) { try { const j = await fh(`/calendar/earnings?from=${today}&to=${addDays(today, 100)}`); for (const r of (j && j.earningsCalendar) || []) if (r && names.ko[r.symbol] && (!conf[r.symbol] || r.date < conf[r.symbol])) conf[r.symbol] = r.date; } catch { conf = {}; miss = tks.length; } }
+  const book = await earnBook(tks, 4000);
+  const list = tks.map((t) => {
+    const b = book[t]; if (!b) miss++; if (!b || !b.e.length) return null; // 실적 페이지가 없는 종목(ETF 등) 제외
+    const ne = nextEarn({ ev: { earn: b.e }, next: conf[t] || null }); return ne ? { t, day: ne.day, est: ne.est } : null;
+  }).filter(Boolean).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.t < b.t ? -1 : 1));
+  const full = list.length > 0 && miss <= tks.length * 0.05;
+  if (list.length) _upEarn = { t: full ? Date.now() : Date.now() - 6 * 3600e3 + 60e3, d: list }; // 덜 받은 자료는 1분만
+  if (full) await shareSet("upearn:" + today, 6 * 3600, list); else list.partial = true;
   return list;
 }
 async function earningsPage(en) {
@@ -87,7 +91,7 @@ async function earningsPage(en) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "US earnings calendar" : "미국 실적 발표 일정", item: url }] },
   ];
-  return { ttl: 3600, html: relShell({ en, k: "earnings", title, desc: desc.slice(0, 158), url, ld,
+  return { ttl: rows.length && !(_upEarn && _upEarn.d.partial) ? 3600 : 120, html: relShell({ en, k: "earnings", title, desc: desc.slice(0, 158), url, ld,
     kw: en ? "earnings calendar,earnings this week,earnings dates,EPS estimates,earnings results" : "미국 실적 발표 일정,이번주 실적발표,미국주식 실적,실적 발표일,EPS 예상치,어닝 서프라이즈",
     ogTitle: en ? "US earnings calendar this week" : "이번 주 미국 실적 발표 일정", name: en ? "Earnings calendar" : "실적 발표 일정",
     h1: en ? "US Earnings Calendar — This Week & Next" : "미국 기업 실적 발표 일정 (이번 주·다음 주)",
@@ -98,7 +102,9 @@ async function earningsPage(en) {
 let _divCache = null, _divTs = 0;
 async function dividendData() {
   if (_divCache && Date.now() - _divTs < 6 * 3600e3) return _divCache;
-  const names = await stockNames(), tks = Object.keys(names.ko), today = etDayOf(Date.now());
+  const today = etDayOf(Date.now()), sh = await shareGet("div:" + today, 6 * 3600);
+  if (sh) { _divCache = sh.d; _divTs = sh.t; return sh.d; }
+  const names = await stockNames(), tks = Object.keys(names.ko);
   const res = await pooled(tks, 24, (t) => divHist(t));
   const out = [];
   tks.forEach((t, i) => {
@@ -113,7 +119,9 @@ async function dividendData() {
     for (let k = 0; k < 4; k++) { const wd = new Date(next + "T12:00:00Z").getUTCDay(); if (wd === 0 || wd === 6 || /-(01-01|12-25|07-04)$/.test(next)) next = addDays(next, 1); else break; } // 주말·휴장일 → 다음 평일
     out.push({ sym: t, ko: names.ko[t], en: names.en[t] || t, price: h.price, freq, last: lastDiv, next, ttm, yld, hist: h.divs.slice(-8) });
   });
-  if (out.length) { _divCache = out; _divTs = Date.now(); }
+  const full = out.length > 0 && res.filter(Boolean).length >= tks.length * 0.95;
+  if (out.length) { _divCache = out; _divTs = full ? Date.now() : Date.now() - 6 * 3600e3 + 300e3; } // 덜 받은 자료는 5분만
+  if (full) await shareSet("div:" + today, 6 * 3600, out); else out.partial = true;
   return out;
 }
 async function dividendsPage(en) {
@@ -160,7 +168,7 @@ async function dividendsPage(en) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "US dividend calendar" : "미국 배당 일정", item: url }] },
   ];
-  return { ttl: rows.length ? 21600 : 600, html: relShell({ en, k: "dividends", title, desc: desc.slice(0, 158), url, ld,
+  return { ttl: rows.length && !rows.partial ? 21600 : 600, html: relShell({ en, k: "dividends", title, desc: desc.slice(0, 158), url, ld,
     kw: en ? "dividend calendar,ex-dividend date,dividend yield,monthly dividend ETF,SCHD ex-dividend date" : "미국 배당 일정,배당락일,미국 배당주,배당수익률,월배당 ETF,SCHD 배당락일,JEPI 배당",
     ogTitle: en ? "US dividend calendar" : "미국 배당 일정 · 배당락일", name: en ? "Dividend calendar" : "배당 일정",
     h1: en ? "US Dividend Calendar — Ex-Dividend Dates & Yields" : "미국 배당 일정 · 배당락일과 배당수익률",

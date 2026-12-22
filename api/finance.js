@@ -108,8 +108,7 @@ export default async function handler(req, res) {
       }
       case "chart_events":
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
-        res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
-        return res.status(200).json(await chartEvents(sym));
+        { const ev = await chartEvents(sym); res.setHeader("Cache-Control", ev.partial ? "public, s-maxage=300" : "public, s-maxage=21600, stale-while-revalidate=86400"); return res.status(200).json(ev); }
       case "sparkline":
         return res.status(200).json({ spark: (await getCandles(sym, "1M")).map((x) => x.c).slice(-20) });
       case "official_news":

@@ -1,6 +1,6 @@
 // 시장 데이터: 캔들·공시·이벤트·지수·랭킹·종목 이름 (api/finance.js에서 분리)
 import { UA, withTimeout, yahooJson, yahooSpark } from "./_fin_core.js";
-import { divHist } from "./_fin_core.js";
+import { divHist, shareGet, shareSet } from "./_fin_core.js";
 import { addDays, etDayOf } from "./_fin_recap.js";
 
 // ── SpaceX 발사 통계 (Launch Library 2, 무키·best-effort) ──
@@ -109,25 +109,51 @@ async function filingsOnce(ticker) {
 
 // ── 차트 이벤트: 실적 발표일(SEC 8-K 2.02 "실적 공시" 제출일) + 배당락일(Yahoo) ──
 // 외국 기업(6-K 제출)·ETF는 실적 표시 없음. 인스턴스별 12시간 캐시.
+async function secEarn(sym) { // 실적 발표일 목록. SEC가 거절하면 throw(= 실적이 없는 것과 구분)
+  const map = await loadCikMap(), cik = map[sym]; if (!cik) return [];
+  const t = withTimeout();
+  try {
+    const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { signal: t.signal, headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
+    if (!r.ok) throw Object.assign(new Error("SEC " + r.status), { status: r.status });
+    const rec = (await r.json()).filings?.recent; if (!rec) return [];
+    const out = []; const since = addDays(etDayOf(Date.now()), -800);
+    for (let i = 0; i < rec.form.length; i++) if (rec.form[i] === "8-K" && /(^|,)2.02(,|$)/.test(rec.items?.[i] || "") && rec.filingDate[i] >= since && !out.includes(rec.filingDate[i])) out.push(rec.filingDate[i]);
+    return out.sort();
+  } finally { t.done(); }
+}
+// 전 종목 실적 발표일 장부(서버끼리 공유). SEC는 1초 10회까지만 받으므로 초당 약 7개씩, 정해진 시간만큼만 받고 나머지는 다음 요청에서 이어 받음
+const BOOK_FRESH = 86400e3, BOOK_GAP = 140;
+let _book = {}, _bookBusy = null, _secOff = 0;
+const bookMerge = (b) => { for (const k in b || {}) if (b[k] && (!_book[k] || b[k].t > _book[k].t)) _book[k] = b[k]; };
+const bookLoad = async () => bookMerge((await shareGet("secearn", 30 * 86400))?.d);
+function earnBook(syms, ms) { return _bookBusy || (_bookBusy = earnBookRun(syms, ms).finally(() => { _bookBusy = null; })); }
+async function earnBookRun(syms, ms) {
+  await bookLoad();
+  const now = Date.now(), need = syms.filter((s) => !_book[s] || now - _book[s].t > BOOK_FRESH).sort((a, b) => (_book[a]?.t || 0) - (_book[b]?.t || 0)); // 없는 종목 먼저, 그다음 오래된 순서
+  if (!need.length || now < _secOff) return _book;
+  const map = await loadCikMap().catch(() => null); if (!map) return _book;
+  const ask = []; for (const s of need) if (map[s]) ask.push(s); else _book[s] = { t: now, e: [] }; // SEC에 없는 종목(ETF 등)은 묻지 않음
+  const end = performance.now() + ms, run = [];
+  for (const s of ask) {
+    if (performance.now() >= end || Date.now() < _secOff) break;
+    run.push(secEarn(s).then((e) => { _book[s] = { t: Date.now(), e }; }).catch((x) => { if (x && (x.status === 429 || x.status === 403)) _secOff = Date.now() + 600e3; })); // 거절되면 10분 쉼
+    await new Promise((ok) => setTimeout(ok, BOOK_GAP));
+  }
+  await Promise.all(run);
+  await bookLoad(); // 그 사이 다른 서버가 받은 것과 합쳐 저장
+  await shareSet("secearn", 30 * 86400, _book);
+  return _book;
+}
 const _evCache = new Map();
 async function chartEvents(sym) {
   const hit = _evCache.get(sym); if (hit && Date.now() - hit.t < 12 * 3600e3) return hit.d;
-  const earnP = (async () => {
-    const map = await loadCikMap(), cik = map[sym]; if (!cik) return [];
-    const t = withTimeout();
-    try {
-      const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { signal: t.signal, headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
-      if (!r.ok) return [];
-      const rec = (await r.json()).filings?.recent; if (!rec) return [];
-      const out = []; const since = addDays(etDayOf(Date.now()), -800);
-      for (let i = 0; i < rec.form.length; i++) if (rec.form[i] === "8-K" && /(^|,)2.02(,|$)/.test(rec.items?.[i] || "") && rec.filingDate[i] >= since && !out.includes(rec.filingDate[i])) out.push(rec.filingDate[i]);
-      return out.sort();
-    } finally { t.done(); }
-  })().catch(() => []);
+  let miss = false; // 일부를 못 받음(없는 것과 구분)
+  const earnP = secEarn(sym).catch(async () => { if (!_book[sym]) await bookLoad(); if (_book[sym]) return _book[sym].e; miss = true; return []; });
   const [earn, dh] = await Promise.all([earnP, divHist(sym).catch(() => null)]);
   const d = { earn, div: (dh?.divs || []).map((x) => ({ d: x.d, a: x.a })) };
+  if (!dh || miss) d.partial = true;
   if (_evCache.size > 500) _evCache.clear();
-  _evCache.set(sym, { t: Date.now(), d });
+  _evCache.set(sym, { t: d.partial ? Date.now() - 12 * 3600e3 + 300e3 : Date.now(), d }); // 덜 받은 자료는 5분만
   return d;
 }
 
@@ -210,4 +236,4 @@ async function stockNames() {
   return out;
 }
 
-export { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };
+export { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, earnBook, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };
