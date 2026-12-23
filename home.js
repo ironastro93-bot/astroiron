@@ -425,6 +425,7 @@
   function guide() {
     var pre = EN ? "/en/" : "/";
     var rows = [
+      ["what-if", T("그때 샀다면 지금 얼마일까", "What if you had invested back then?"), T("5년 전 100만원이 지금 얼마인지, 환율까지 반영해 계산", "See what a past investment would be worth today")],
       ["screener", T("종목 찾기 · PER·배당·시가총액으로 거르기", "Stock screener"), T("배당주·저PER·신고가 근접 종목을 바로 찾기", "Find dividend, low-P/E and near-high stocks")],
       ["etf", T("ETF 비교 · 총보수·운용자산·분배율", "Compare ETFs"), T("SPY·VOO·QQQ·SCHD 등 인기 ETF 한 표에", "SPY, VOO, QQQ, SCHD and more in one table")],
       ["daily", T("어젯밤 미국 증시 마감 정리", "Latest market close recap"), T("지수·섹터·종목 등락과 그날 실적·지표", "Index, sector and stock moves for the session")],
@@ -470,6 +471,10 @@
       '<a class="st-l" href="' + (EN ? "/en/daily" : "/daily") + '" data-st="daily"><img src="' + IMG + 'earth.webp" srcset="' + IMG + "earth-s.webp 640w, " + IMG + "earth-m.webp 828w, " + IMG + 'earth.webp 1200w" sizes="(max-width:899px) 400px, 480px" width="1200" height="800" alt="" fetchpriority="high" decoding="async">' +
       '<span class="st-lb"><span class="st-k">' + T("시장 정리", "Market recap") + '</span><b id="stT">' + T("오늘의 미국 증시 한눈에", "The US market at a glance") + '</b><span class="st-q" id="stQ"></span><span class="st-d" id="stD">' + T("지수·섹터·종목 등락과 그날의 실적·지표를 한 페이지로 정리했어요.", "Indices, sectors, movers and the day's releases on one page.") + '</span><span class="st-go">' + T("정리 읽기", "Read the recap") + " →</span></span></a>" +
       '<div class="st-r">' + stories().slice(0, 4).map(stTile).join("") + "</div></div></section>";
+  }
+  // '그때 샀다면' 계산기 입구 (값은 넣지 않음: 홈에서 따로 불러오지 않으려고)
+  function whatIf() {
+    return '<a class="card h-wi" data-st="whatif" href="' + (EN ? "/en" : "") + '/what-if?s=NVDA"><span><b>' + T("5년 전 엔비디아에 100만원을 넣었다면?", "What if you had put $1,000 in Nvidia 5 years ago?") + "</b><small>" + T("종목과 날짜를 골라 지금 얼마인지 확인해 보세요", "Pick any stock and date to see what it would be worth now") + '</small></span><span class="h-wi-go">' + T("계산하기", "Calculate") + " →</span></a>";
   }
   function storiesMore() {
     return '<section class="st st-more" aria-labelledby="stM"><div class="st-h"><h2 id="stM">' + T("더 읽어보기", "Keep reading") + '</h2><a href="' + BP + '">' + T("글 전체 보기", "All articles") + ' →</a></div><div class="st-r">' + stories().slice(4).map(stCard).join("") + "</div></section>";
@@ -518,7 +523,7 @@
       '<div class="h-top"><div class="h-greet"><h1>' + T("오늘의 미국 증시", "US markets today") + "</h1>" + (typeof mktSessionBadge === "function" ? mktSessionBadge() : "") + "</div>" +
       '<div class="srow h-search" id="searchWrap"><svg class="h-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="tin" placeholder="' + T("종목·티커 검색 (예: 엔비디아, TSLA)", "Search stocks (e.g. NVDA, Apple)") + '" value="' + e(state.symbol || "") + '" autocomplete="off" aria-label="' + T("종목 검색", "Search stocks") + '"/><button class="btn" onclick="loadStock()">' + T("검색", "Search") + "</button></div></div>" +
       '<div id="pulseStatus" role="button" tabindex="0" onclick="pollHome()" title="' + T("지금 새로고침", "Refresh now") + '" class="h-status"><span class="live-dot" style="background:var(--faint)"></span> ' + T("실시간 연결 준비 중…", "Connecting to live data…") + "</div>" +
-      storiesTop() + hero +
+      storiesTop() + hero + whatIf() +
       '<div class="h-cols"><div class="h-main">' + main + '</div><div class="h-side">' + side + "</div></div>" + storiesMore();
     bindSearch(); paintPulse(); loadDashboard(); startHomePoll();
     try { Promise.resolve(fillHomeWatch()).then(stampAll, stampAll); } catch (x) {}

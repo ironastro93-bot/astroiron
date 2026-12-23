@@ -8,6 +8,7 @@ import { CMP_ALL, compareLinksHtml, etfInfoBlock, josa, sectorPeersHtml } from "
 import { addDays, etDayOf, isTradeDay } from "./_fin_recap.js";
 import { fundFor, hl52One } from "./_fin_screens.js";
 import { quoteStale, valuation } from "./_metrics.js";
+import { whatIfCard, won } from "./_fin_whatif.js";
 
 // ── 종목 검색용 페이지 (/stocks/xxx.html, /en/stocks/xxx.html) ──
 // 정적 틀(stock-tpl/)에 실제 데이터(시세·재무·실적·투자의견·뉴스)를 채워 서버에서 완성해 내려준다.
@@ -153,7 +154,7 @@ function symLabel(name, sym, en) {
   return p ? `${p[1]}, ${sym})` : `${name}${en ? " " : ""}(${sym})`;
 }
 // 검색 결과 설명: 틀 문장 대신 종목별 실제 수치. 자주 바뀌는 현재가는 넣지 않음(검색 결과에 옛 가격이 남기 때문)
-function stockDesc(tplDesc, name, sym, d, en) {
+function stockDesc(tplDesc, name, sym, d, en, g5, react) {
   const m0 = tplDesc.match(en ? /^.*? live price, .*? — free\.\s*(.*)$/ : /^.*? 실시간 주가·차트·재무·배당·투자의견·최근 뉴스와 AI 분석을 한국어로 무료 제공\.\s*(.*)$/);
   if (!m0) return null; // 직접 쓴 설명은 그대로
   const n = (v) => (typeof v === "number" && isFinite(v) && v > 0 ? v : null), m = d.m || {}, hl = d.hl, ne = nextEarn(d), F = [], r$ = (v) => (v >= 100 ? "$" + Math.round(v).toLocaleString("en-US") : usd2(v));
@@ -162,8 +163,11 @@ function stockDesc(tplDesc, name, sym, d, en) {
   if (n(dy)) F.push(`${d.etf ? (en ? "distribution yield" : "분배율") : en ? "dividend yield" : "배당수익률"} ${dy.toFixed(2)}%`);
   if (hl && hl.hi > hl.lo) F.push(`${en ? "52-week range" : "52주 범위"} ${r$(hl.lo)}–${r$(hl.hi)}`);
   if (ne && !ne.est) { const dt = new Date(ne.day + "T12:00:00Z"); F.push(en ? `next earnings ${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(dt)}` : `다음 실적 발표 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`); }
+  if (react) F.push(en ? `moves ${react.avg.toFixed(1)}% on average after earnings` : `실적 발표 뒤 평균 ${react.avg.toFixed(1)}% 움직임`);
   if (!F.length) return null;
   const lb = escH(symLabel(name, sym, en)), tag = m0[1].trim();
+  if (g5) return en ? `$1,000 in ${lb} 5 years ago is now about $${Math.round(1000 * g5.g).toLocaleString("en-US")}. ${escH(F.join(", "))}. ${tag}`.trim()
+                    : `5년 전 ${lb}에 100만원을 넣었다면 지금 약 ${won(1e6 * g5.g)}. ${escH(F.join(", "))}. 원화 1주 가격도 확인하세요.`;
   return en ? `${lb} stock: ${escH(F.join(", "))}. ${tag ? tag + " " : ""}Live chart and AI analysis.`
             : `${lb} 주가: ${escH(F.join(", "))}. ${tag ? tag + " " : ""}실시간 차트와 AI 분석 무료.`;
 }
@@ -356,29 +360,55 @@ function upcomingCard(sym, name, d, en) {
   const html = `<div class="card"><h2>${en ? "Upcoming dates & 52-week range" : "다가오는 일정 · 52주 범위"}</h2><dl class="up-k">` + rows.map(([k, v, href]) => `<div><dt>${escH(k)}</dt><dd>${escH(v)}${href ? ` <a href="${href}">${en ? "more" : "자세히"} ›</a>` : ""}</dd></div>`).join("") + `</dl></div>`;
   return { html, faq };
 }
+// 실적 발표 전날 → 다음 날 주가 반응 (최근 8번)
+function reactStats(re) { const m = re.filter((x) => x.pct != null); return m.length >= 3 ? { n: m.length, avg: m.reduce((s, x) => s + Math.abs(x.pct), 0) / m.length, up: m.filter((x) => x.pct > 0).length } : null; }
+function reactCard(t, name, re, st, en) {
+  if (!st) return "";
+  const L = en ? "/en" : "";
+  return `<div class="card"><h2>${en ? "Stock reaction after earnings" : "실적 발표 후 주가 반응"}</h2><p class="sum" style="margin:0 0 8px">${escH(en ? `Over the last ${st.n} reports, ${name} stock moved ${st.avg.toFixed(1)}% on average (up or down) and rose ${st.up} times.` : `최근 ${st.n}번 실적 발표 때 ${name} 주가는 평균 ${st.avg.toFixed(1)}%(오르내림 합산) 움직였고, ${st.up}번 올랐습니다.`)}</p><table class="et"><tr><th>${en ? "Report date" : "발표일"}</th><th>${en ? "Before" : "발표 전"}</th><th>${en ? "After" : "발표 후"}</th><th>${en ? "Move" : "변동"}</th></tr>`
+    + re.filter((x) => x.pct != null).slice(0, 4).map((x) => `<tr><td>${escH(fmtDay(x.day, en))}</td><td>${usd2(x.before[1])}</td><td>${usd2(x.after[1])}</td><td class="${x.pct >= 0 ? "up" : "dn"}">${(x.pct >= 0 ? "+" : "") + x.pct.toFixed(1)}%</td></tr>`).join("")
+    + `</table><p class="asof" style="margin:8px 0 0">${en ? "Previous trading day's close to next trading day's close." : "발표 직전 거래일 종가 → 다음 거래일 종가 기준입니다."} <a href="${L}/earnings/${t}">${en ? "All recent reports" : "지난 실적 모두 보기"} ›</a></p></div>`;
+}
+// 검색 결과 제목: 똑같은 틀 문구 대신 이 페이지에서 답을 찾을 수 있는 것을 적음 (직접 쓴 제목은 그대로)
+function stockTitle(t0, name, sym, d, en, g5, past) {
+  if (!(en ? / Stock Price, Chart &amp; Outlook \(/ : / 주가 실시간·차트·전망 \(/).test(t0)) return null;
+  const lb = symLabel(name, sym, en), ne = nextEarn(d), pays = !!divTtm(d.ev?.div, d.q?.price);
+  if (en) {
+    const day = ne && !ne.est ? new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(ne.day + "T12:00:00Z")) : "";
+    const tail = g5 ? "5-Year Return" : "52-Week Range";
+    return day ? `${lb} Stock: Earnings ${day}, Price & ${tail}` : `${lb} Stock Price${ne ? ", Earnings Date" : pays ? ", Dividend" : ""} & ${tail}`;
+  }
+  const nm = name.toUpperCase() === sym ? `${name} 주가` : `${name} 주가 (${sym})`;
+  return `${nm} 1주 가격 원화${pays ? (d.etf ? "·분배금" : "·배당금") : ""}${ne ? "·실적 발표일" : ""}${past ? "·과거 수익률" : ""}`;
+}
 async function stockPage(t, en) {
   const tpl = await stockTemplate(t, en);
   if (!tpl) return null;
   const sym = t.toUpperCase();
   const name = ((tpl.match(/<h1>([^<]+?)\s*<span/) || [])[1] || sym).trim().replace(/&amp;/g, "&"); // 템플릿의 &amp; → & (출력할 때 다시 이스케이프)
-  let block = "", up = { html: "", faq: [] }, sd = null;
+  let block = "", up = { html: "", faq: [] }, sd = null, wi = { html: "", faq: [], g5: null }, st = null, rcH = "";
   try {
     const d = sd = await stockData(sym);
     const koNews = !en && d.news.length ? await toKo(d.news.map((n) => n.title)) : null;
     block = stockBlock(sym, name, d, en, koNews);
     up = upcomingCard(sym, name, d, en);
+    const [w, re] = await Promise.all([whatIfCard(sym, name, d, en).catch(() => null), earnReactions(sym, (d.ev?.earn || []).slice(-8)).catch(() => [])]);
+    if (w) { wi = w; up.faq = [...up.faq, ...w.faq]; }
+    re.reverse(); st = reactStats(re); rcH = reactCard(t, name, re, st, en);
   } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
   let html = tpl.replace(/<title>([^<]*)<\/title>/, (m0, t0) => { const len = (x) => x.replace(/&amp;/g, "&").length; if (len(t0) <= 70) return m0; let t1 = t0.replace(/ \| ASTRO IRON$/, ""); if (len(t1) > 70) t1 = t1.replace(" Stock Price, Chart &amp; Outlook ", " Price &amp; Outlook "); return `<title>${t1}</title>`; }).replace("</head>", STOCK_CSS + "</head>")
     .replace(/content="https:\/\/astroiron\.com\/og-v2(-en)?\.png"/, `content="https://astroiron.com/og/stock/${t}${en ? "-en" : ""}.png"`);
+  const nt = sd && stockTitle((tpl.match(/<title>([^<]*)/) || [])[1] || "", name, sym, sd, en, wi.g5, wi.past);
+  if (nt) { const full = escH(nt.length <= 52 ? nt + " | ASTRO IRON" : nt); html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${full}</title>`).replace(/(<meta property="og:title" content=")[^"]*"/, (m0, a) => a + escH(nt) + '"'); }
   if (sd) { // 검색·공유 설명을 종목별 실제 수치로
-    const de = stockDesc((html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "", name, sym, sd, en);
+    const de = stockDesc((html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || "", name, sym, sd, en, wi.g5, st);
     if (de) html = html.replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g, (m0, a) => a + de + '"');
   }
   const iN = html.indexOf('<div class="card note">'), i = iN > 0 ? iN : html.indexOf('<div class="card"><h2>'); // 시세·지표 → 직접 쓴 해설 순서
   const peersH = block ? await sectorPeersHtml(sym, en).catch(() => "") : "";
   const etfB = block ? await etfInfoBlock(sym, en, sd ? divTtm(sd.ev?.div, sd.q?.price)?.yld : null).catch(() => ({ html: "", faq: [] })) : { html: "", faq: [] };
   if (etfB.faq.length) up.faq = [...etfB.faq, ...(up.faq || [])];
-  if (block && i > 0) html = html.slice(0, i) + block + etfB.html + up.html + compareLinksHtml(t, en) + peersH + "\n" + html.slice(i);
+  if (block && i > 0) html = html.slice(0, i) + block + wi.html + etfB.html + up.html + rcH + compareLinksHtml(t, en) + peersH + "\n" + html.slice(i);
   if (up.faq.length) { // 데이터로 채운 FAQ를 기존 FAQ 앞에 (화면 + 구조화 데이터)
     const fq = up.faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
     html = html.replace(/(<div class="card"><h2>(?:자주 묻는 질문|FAQ)<\/h2>)/, (m0) => m0 + fq);

@@ -1123,3 +1123,5 @@ footer a{min-height:26px;min-width:26px}
 #bkRestore{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}#bkIn{display:block;width:100%;height:64px;margin:10px 0;padding:10px;border:1px solid var(--line-d);border-radius:10px;background:var(--card);color:var(--ink);font:12px/1.5 monospace;resize:vertical}
 .bk-file{display:inline-flex;align-items:center}.bk-file input{position:absolute;opacity:0;width:1px;height:1px}.bk-file:focus-within{outline:2px solid var(--steel);outline-offset:2px}
 .bk-prev{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--soft)}.bk .bk-err{margin:12px 0 0;color:var(--down);font-weight:700}
+
+.h-wi{word-break:keep-all;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;margin:0 0 var(--s4);text-decoration:none;color:var(--ink)}.h-wi b{display:block;font-size:15.5px;line-height:1.4}.h-wi small{display:block;margin-top:3px;font-size:13px;color:var(--sub)}.h-wi-go{flex:none;font-weight:700;font-size:14px;color:var(--accent)}.h-wi:hover{border-color:var(--accent)}

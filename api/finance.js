@@ -14,6 +14,7 @@ import { fundFor, etfPage, hl52Page, screenerPage } from "./_fin_screens.js";
 import { breadth } from "./_fin_live.js";
 import { valuation } from "./_metrics.js";
 import { adrCapUsd, earnPage, fxToUsd, listCurrency, nextDiv, nextEarn, stockPage, usdRange } from "./_fin_stock.js";
+import { whatIfJson, whatIfPage } from "./_fin_whatif.js";
 import { compareOgPng, recapOgPng, stockOgPng } from "./_fin_og.js";
 
 // ── IndexNow 자동 알림 (Vercel Cron, 하루 1번) ──
@@ -238,6 +239,17 @@ export default async function handler(req, res) {
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=3600`);
         return res.status(200).send(out.html);
+      }
+      case "whatif_page": {
+        const out = await whatIfPage(req.query.lang === "en");
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 3600 ? 86400 : 60}`);
+        return res.status(200).send(out.html);
+      }
+      case "whatif": { // '그때 샀다면' 계산기용 월별 가격
+        const j = await whatIfJson();
+        res.setHeader("Cache-Control", j.ok ? "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400" : "no-store");
+        return res.status(200).json(j);
       }
       case "daily_sitemap":
         res.setHeader("Content-Type", "application/xml; charset=utf-8");

@@ -41,7 +41,7 @@ const visibleText = (h) => h.replace(/<script[\s\S]*?<\/script>/gi, " ").replace
 const PAGES = [
   "/", "/en/", "/stocks/", "/stocks/nvda.html", "/en/stocks/aapl.html", "/earnings/aapl",
   "/calendar", "/earnings", "/weekly", "/daily", "/screener", "/etf", "/compare", "/dividends",
-  "/52-week-highs", "/market-hours", "/exchange", "/tour.html", "/blog/", "/about.html",
+  "/52-week-highs", "/what-if", "/en/what-if", "/market-hours", "/exchange", "/tour.html", "/blog/", "/about.html",
   "/contact.html", "/advertise.html", "/en/advertise.html", "/privacy.html", "/terms.html",
 ];
 async function checkPage(p) {
