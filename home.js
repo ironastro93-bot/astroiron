@@ -468,7 +468,7 @@
   }
   function storiesTop() {
     return '<section class="st st-top" aria-labelledby="stH"><div class="st-h"><h2 id="stH">' + T("오늘의 정리", "Today's reads") + '</h2><a href="' + BP + '">' + T("글 전체 보기", "All articles") + ' →</a></div><div class="st-g">' +
-      '<a class="st-l" href="' + (EN ? "/en/daily" : "/daily") + '" data-st="daily"><img src="' + IMG + 'earth.webp" srcset="' + IMG + "earth-s.webp 640w, " + IMG + "earth-m.webp 828w, " + IMG + 'earth.webp 1200w" sizes="(max-width:899px) 400px, 480px" width="1200" height="800" alt="" fetchpriority="high" decoding="async">' +
+      '<a class="st-l" href="' + (EN ? "/en/daily" : "/daily") + '" data-st="daily"><img src="' + IMG + 'newsmap.webp" srcset="' + IMG + "newsmap-s.webp 640w, " + IMG + "newsmap-m.webp 828w, " + IMG + 'newsmap.webp 1200w" sizes="(max-width:899px) 400px, 480px" width="1200" height="800" alt="" fetchpriority="high" decoding="async">' +
       '<span class="st-lb"><span class="st-k">' + T("시장 정리", "Market recap") + '</span><b id="stT">' + T("오늘의 미국 증시 한눈에", "The US market at a glance") + '</b><span class="st-q" id="stQ"></span><span class="st-d" id="stD">' + T("지수·섹터·종목 등락과 그날의 실적·지표를 한 페이지로 정리했어요.", "Indices, sectors, movers and the day's releases on one page.") + '</span><span class="st-go">' + T("정리 읽기", "Read the recap") + " →</span></span></a>" +
       '<div class="st-r">' + stories().slice(0, 4).map(stTile).join("") + "</div></div></section>";
   }
