@@ -295,11 +295,11 @@ async function dailyData(day) {
   if (full) { if (final) await snapSet("snap:dy:" + day, d); else { const { names: _n, ...rest } = d; await shareSet("dy:" + day, 3600, rest); } }
   return d;
 }
-async function dailyPage(en, dayArg) {
+async function dailyPage(en, dayArg, late = "") { // late: 종가가 아직 안 들어온 최신 거래일(이때 day는 그 직전 거래일)
   const latest = latestTradeDay(), day = dayArg || latest;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isTradeDay(day) || day < DAILY_START || day > latest) return null;
   const d = await dailyData(day);
-  if (!d.assets.some((a) => a.sym === "^GSPC") && d.assets.length) return null; // 그날 S&P 거래 없음 → 휴장
+  if (!d.assets.some((a) => a.sym === "^GSPC") && d.assets.length) return day === latest && !late ? dailyPage(en, prevTradeDay(day), day) : null; // 최신 거래일이면 종가가 늦는 것 → 직전 거래일 표시, 지난 날이면 휴장
   const sgn = (v, digits = 2) => (v >= 0 ? "+" : "") + v.toFixed(digits) + "%";
   const cls = (v) => (v >= 0 ? "up" : "dn");
   const dt = new Date(day + "T12:00:00Z");
@@ -323,6 +323,8 @@ async function dailyPage(en, dayArg) {
   if (d.earn.length) { const beat = d.earn.filter((r) => typeof r.epsEstimate === "number" && r.epsActual > r.epsEstimate).length;
     S.push(en ? `${beat} of ${d.earn.length} major companies reporting beat EPS estimates.` : `실적을 발표한 주요 기업 ${d.earn.length}곳 중 ${beat}곳이 EPS 예상치를 웃돌았습니다.`); }
   let body = `<style>.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}.wt td,.wt th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.wt td:first-child,.wt th:first-child{text-align:left}.up{color:var(--up);font-weight:700}.dn{color:var(--down);font-weight:700}.bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13.5px}.bar .l{flex:0 0 118px}.bar .t{flex:1;height:10px;background:var(--soft);border-radius:6px;position:relative;overflow:hidden}.bar .t i{position:absolute;top:0;bottom:0;border-radius:6px}.bar .v{flex:0 0 64px;text-align:right;font-variant-numeric:tabular-nums}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.two{grid-template-columns:1fr}}.arch a{display:inline-block;margin:4px 10px 4px 0;font-weight:600}.pn{display:flex;justify-content:space-between;margin:18px 0 4px;font-weight:600}</style>`;
+  if (late) { const n = (x) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", month: en ? "short" : "long", day: "numeric" }).format(new Date(x + "T12:00:00Z"));
+    body += `<p class="note" role="status">${en ? `Closing prices for ${n(late)} are not in yet, so this is the recap for ${n(day)}. It will update once they arrive.` : `${n(late)} 종가가 아직 들어오지 않아 ${n(day)} 정리를 보여 드려요. 종가가 들어오면 바뀝니다.`}</p>`; }
   if (!d.assets.length) body += `<p class="note">${en ? "Market data could not be loaded right now. Please check back shortly." : "지금 시장 데이터를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
   if (S.length) body += `<div class="card"><p style="margin:0;line-height:1.8">${escH(S.join(" "))}</p></div>`;
   if (d.assets.length) body += `<h2>${en ? "Indexes & assets" : "주요 지수·자산"}</h2><table class="wt"><tr><th>${en ? "Asset" : "구분"}</th><th>${en ? "Close" : "종가"}</th><th>${en ? "Day" : "전일 대비"}</th></tr>`
@@ -348,10 +350,10 @@ async function dailyPage(en, dayArg) {
       return `<li><span>${escH(fmtWhen(e.at, en, false))}</span>${href ? `<a href="${href}">${escH(name)}</a>` : escH(name)}</li>`;
     }).join("") + `</ul>`;
   }
-  const L = en ? "/en" : "", pv = prevTradeDay(day), nx = day < latest ? nextTradeDay(day) : null;
+  const L = en ? "/en" : "", pv = prevTradeDay(day), nx = day < latest && !late ? nextTradeDay(day) : null;
   const short = (x) => (en ? x : x.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (m, y, mo, dd) => `${+mo}월 ${+dd}일`));
   body += `<div class="pn">${pv >= DAILY_START ? `<a href="${L}/daily/${pv}">← ${escH(short(pv))}</a>` : "<span></span>"}${nx ? `<a href="${L}/daily/${nx}">${escH(short(nx))} →</a>` : ""}</div>`;
-  const arch = []; for (let x = latest, i = 0; x >= DAILY_START && i < 10; x = prevTradeDay(x), i++) if (x !== day) arch.push(x);
+  const arch = []; for (let x = latest, i = 0; x >= DAILY_START && i < 10; x = prevTradeDay(x), i++) if (x !== day && x !== late) arch.push(x);
   const wk = addDays(day, -((new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7)), wkDone = wk <= latestWeekMonday() && wk >= WEEKLY_START;
   body += `<div class="rel"><div class="rt">${en ? "Recent daily recaps" : "최근 일일 마감 정리"}</div><div class="arch">` + arch.map((x) => `<a href="${L}/daily/${x}">${escH(short(x))}</a>`).join("") + `</div>`
     + (wkDone ? `<a href="${L}/weekly/${wk}">${en ? "Weekly recap for this week" : "이 주의 주간 정리"}</a>` : `<a href="${L}/weekly">${en ? "Latest weekly recap" : "최근 주간 정리"}</a>`)
@@ -371,7 +373,7 @@ async function dailyPage(en, dayArg) {
     lead: en ? "Index, sector and stock moves for the session, with earnings results and economic releases. Built automatically from market data." : "그날 미국 증시의 지수·섹터·종목 등락과 실적 결과, 경제지표 발표를 시장 데이터로 자동 정리했습니다.",
     body, disc: en ? "Not investment advice. Changes compare the day's close with the previous trading day's close; data may be delayed or revised." : "투자 권유가 아닙니다. 등락은 그날 종가와 직전 거래일 종가를 비교한 값이며, 데이터는 지연·수정될 수 있습니다." });
   const complete = d.assets.length >= 8 && d.stocks.length >= 100, isLatest = day === latest;
-  return { ttl: !complete || d.partial ? 600 : isLatest ? 3600 : 2592000, html, day, empty: !d.assets.length };
+  return { ttl: !complete || d.partial || late ? 600 : isLatest ? 3600 : 2592000, html, day, empty: !d.assets.length };
 }
 function dailySitemap() { // 일일 시황은 noindex(얇은 자동 페이지) → 빈 사이트맵
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n`;
