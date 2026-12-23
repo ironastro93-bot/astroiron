@@ -19,6 +19,22 @@ async function spacexStats() {
 }
 
 // ── Yahoo 일봉 차트 (우선), Stooq 폴백 ─────────────────────────
+// Yahoo 일봉의 빈칸 채우기(안 채우면 그날 봉이 통째로 빠지고 등락률이 이틀치로 계산됨)
+// · 마감 뒤: 마지막 날 종가만 비어 있음 → 그날 마감 현재가  · 다음 날 장중: 전날 봉이 통째로 비어 있음 → 공식 전일 종가 + 시간별 자료의 시가·고가·저가·거래량
+const etDay = (t) => new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+async function fillDaily(sym, res) {
+  const ts = res?.timestamp || [], q = res?.indicators?.quote?.[0], m = res?.meta, k = ts.length - 1;
+  if (!q?.close || k < 1 || !m?.regularMarketTime || !(m.regularMarketPrice > 0) || etDay(ts[k]) !== etDay(m.regularMarketTime)) return;
+  if (q.close[k] == null) q.close[k] = m.regularMarketPrice;
+  if (q.close[k - 1] != null) return;
+  const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}`, get = (p) => yahooJson(u + p).then((j) => j?.chart?.result?.[0], () => null);
+  const [d1, h] = await Promise.all([get("?range=1d&interval=1d"), get("?range=5d&interval=60m")]);
+  if (!(d1?.meta?.chartPreviousClose > 0) || etDay(d1.meta.regularMarketTime) !== etDay(ts[k])) return;
+  const c = d1.meta.chartPreviousClose, day = etDay(ts[k - 1]), hq = h?.indicators?.quote?.[0], ix = (h?.timestamp || []).map((t, i) => i).filter((i) => etDay(h.timestamp[i]) === day && hq?.close?.[i] != null);
+  q.close[k - 1] = c; if (!ix.length) return;
+  const set = (key, v) => { if (q[key] && q[key][k - 1] == null) q[key][k - 1] = v; };
+  set("open", hq.open[ix[0]]); set("high", Math.max(c, ...ix.map((i) => hq.high[i]))); set("low", Math.min(c, ...ix.map((i) => hq.low[i]))); set("volume", ix.reduce((a, i) => a + (hq.volume[i] || 0), 0));
+}
 async function yahooCandles(sym, period) {
   const map = {
     "1m": ["1d", "1m"], "5m": ["5d", "5m"], "15m": ["1mo", "15m"], "1h": ["3mo", "60m"],
@@ -33,9 +49,7 @@ async function yahooCandles(sym, period) {
   const ts = res?.timestamp || [];
   const q = res?.indicators?.quote?.[0] || {};
   const op = q.open || [], hi = q.high || [], lo = q.low || [], cl = q.close || [], vol = q.volume || [];
-  // Yahoo는 마감 뒤에도 최근 거래일의 일봉 종가를 한동안 비워 둠 → 같은 날 마감 현재가로 채움(안 그러면 그날 봉이 통째로 빠짐)
-  const k = ts.length - 1, m = res?.meta, dOf = (t) => new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  if (interval === "1d" && k >= 0 && cl[k] == null && m?.regularMarketPrice > 0 && m.regularMarketTime && dOf(ts[k]) === dOf(m.regularMarketTime)) cl[k] = m.regularMarketPrice;
+  if (interval === "1d") await fillDaily(sym, res);
   let rows = ts.map((t, i) => ({ t, o: op[i], h: hi[i], l: lo[i], c: cl[i], v: vol[i] })).filter((x) => x.c != null && !isNaN(x.c));
   if (!rows.length) return [];
   if (rows.length > 500) rows = rows.slice(rows.length - 500); // 지표 정확도 위해 다운샘플 대신 최근 500개
@@ -261,4 +275,4 @@ async function stockNames() {
   return out;
 }
 
-export { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, earnBook, filingEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };
+export { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, earnBook, fillDaily, filingEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };

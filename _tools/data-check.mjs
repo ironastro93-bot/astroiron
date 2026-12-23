@@ -66,6 +66,7 @@ if (!process.argv.includes("--unit")) {
     const cs = (c && c.candles) || [], day = (t) => new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
     ok(s + " 등락률이 차트와 같음", b.days.every((x) => { const i = cs.findIndex((k) => day(k.t) === x.d); return i < 1 || day(cs[i - 1].t) !== x.prev || Math.abs((cs[i].c / cs[i - 1].c - 1) * 100 - x.pct) < 0.05; }));
     ok(s + " 일봉 마지막 값 = 화면 시세", !!q && cs.length > 0 && near(cs[cs.length - 1].c, q.price, 0.01), (cs.length ? cs[cs.length - 1].d + " " + cs[cs.length - 1].c : "") + " / " + (q && q.price));
+    ok(s + " 일봉 전날 종가 = 전일 종가", !!q && cs.length > 1 && near(cs[cs.length - 2].c, q.prevClose, 0.01), (cs.length > 1 ? cs[cs.length - 2].d + " " + cs[cs.length - 2].c : "") + " / " + (q && q.prevClose));
     ok(s + " 공시가 그날 구간 안에 있음", b.days.every((x) => x.filings.every((f) => f.at > closeMs(x.prev) && f.at <= closeMs(x.d))));
     ok(s + " 최근 거래일 등락률이 화면 시세와 같음", !!q && Math.abs(b.last.pct - q.changePercent) < 0.3, b.last.d + " " + b.last.pct + " / " + (q && q.changePercent));
   }));

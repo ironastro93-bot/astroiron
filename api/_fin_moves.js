@@ -1,16 +1,15 @@
 // 크게 움직인 날 ↔ 그날의 뉴스·공시 연결. 기준 구간은 '직전 거래일 마감 ~ 그날 마감'(동부 16:00)
 import { fhLive, shareGet, shareSet, yahooJson } from "./_fin_core.js";
-import { filingEvents, stockNames } from "./_fin_market.js";
+import { filingEvents, fillDaily, stockNames } from "./_fin_market.js";
 import { bigMoveDays, closeMs, rankNews } from "./_metrics.js";
 
 const dayOf = (t) => new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-// [{d, c}] 최근 1년 일봉(액면분할 반영). 마지막 날 종가가 아직 비어 있으면 현재가로 채우고, 중간에 빈 날은 null로 둠(이틀치 변동을 하루로 세지 않게)
-async function daily(sym) {
-  const r = (await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym.replace(".", "-"))}?range=1y&interval=1d`))?.chart?.result?.[0];
+// [{d, c}] 최근 1년 일봉(액면분할 반영). 최근 이틀의 빈칸은 fillDaily가 채우고, 그래도 빈 날은 null로 둠(이틀치 변동을 하루로 세지 않게)
+async function daily(raw) {
+  const sym = raw.replace(".", "-");
+  const r = (await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1y&interval=1d`))?.chart?.result?.[0]; await fillDaily(sym, r);
   const cl = r?.indicators?.quote?.[0]?.close || [], by = new Map();
   (r?.timestamp || []).forEach((t, i) => { by.set(dayOf(t), cl[i] != null && isFinite(cl[i]) ? cl[i] : null); });
-  const m = r?.meta, md = m?.regularMarketTime ? dayOf(m.regularMarketTime) : "", lastD = [...by.keys()].pop() || "";
-  if (md && md >= lastD && m.regularMarketPrice > 0 && by.get(md) == null) by.set(md, m.regularMarketPrice);
   const rows = [...by].map(([d, c]) => ({ d, c })); while (rows.length && rows[rows.length - 1].c == null) rows.pop();
   return rows;
 }
