@@ -598,7 +598,7 @@
         '<button type="button" class="my-x" onclick="myRemove(\'' + s + '\')" aria-label="' + e(nameOf(x.ticker, x.name)) + T(" 관심종목에서 빼기", ": remove from watchlist") + '">★</button></li>';
     }).join("");
     var sizes = [["", T("보통", "Default")], ["lg", T("크게", "Large")], ["xl", T("아주 크게", "Extra large")]];
-    document.getElementById("app").innerHTML = '<div class="my"><h1>' + T("내 종목", "My stocks") + '</h1><p class="lede">' + T("로그인 없이 바로 쓸 수 있어요. 로그인하면 다른 기기에서도 이어집니다.", "Works right away, no sign-in needed. Sign in to keep it in sync across devices.") + "</p>" +
+    document.getElementById("app").innerHTML = '<div class="my"><h1>' + T("내 종목", "My stocks") + '</h1><p class="lede">' + T("로그인 없이 바로 쓸 수 있어요.", "Works right away, no sign-in needed.") + "</p>" + (typeof storeNote === "function" ? storeNote() : "") +
       (p.length ? '<button type="button" class="card my-pf" onclick="switchView(\'portfolio\')"><span>' + T("내 포트폴리오 평가금액", "My portfolio value") + '</span><b id="myPfV">' + T("계산 중…", "Calculating…") + '</b><small id="myPfC"></small></button>' : "") +
       '<section class="card h-sec"><div class="sec-h"><h2>' + T("관심종목", "Watchlist") + (w.length ? " " + w.length : "") + "</h2>" + (w.length ? '<button class="sec-link" onclick="switchView(\'watchlist\')">' + T("정렬·AI 브리핑", "Sort & AI brief") + " →</button>" : "") + "</div>" +
       (w.length ? '<ul class="my-list">' + rows + "</ul>" + (w.length > show.length ? '<p class="my-note">' + T("나머지는 관심종목 화면에서 볼 수 있어요.", "See the rest on the watchlist screen.") + "</p>" : "") : '<p class="my-note">' + T("아직 담은 종목이 없어요. 아래에서 눌러 바로 담아 보세요.", "Nothing here yet. Tap a stock below to add it.") + "</p>") + "</section>" +
@@ -615,6 +615,7 @@
       sizes.map(function (x) { return '<button type="button" class="' + (size === x[0] ? "on" : "") + '" aria-pressed="' + (size === x[0]) + '" onclick="mySize(\'' + x[0] + "')\">" + x[1] + "</button>"; }).join("") + "</div></div>" +
       '<div class="my-set"><span>' + T("화면 밝기", "Theme") + '</span><button type="button" class="btn-g" onclick="toggleTheme()">' + T("밝게 / 어둡게", "Light / dark") + "</button></div>" +
       '<div class="my-set"><span>' + T("홈 화면에 앱 추가", "Add to home screen") + '</span><button type="button" class="btn-g" onclick="pwaInstall()">' + T("추가하기", "Add") + "</button></div></section>" +
+      (typeof backupPanel === "function" ? backupPanel() : "") +
       '<p class="my-note">' + T("시세는 최대 15분 지연될 수 있어요 · 투자 권유가 아닙니다", "Quotes may be delayed up to 15 minutes · Not investment advice") + "</p></div>";
     var hold = {}; p.forEach(function (h) { hold[h.ticker] = 1; });
     var syms = show.map(function (x) { return x.ticker; }); Object.keys(hold).forEach(function (s) { if (syms.indexOf(s) < 0) syms.push(s); });

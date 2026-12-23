@@ -4,6 +4,7 @@
 //   node _tools/smoke.mjs --browser            + 실제 Chrome(헤드리스)으로 375px·1440px 화면 점검
 //   node _tools/smoke.mjs --flows              + 관심종목·알림·포트폴리오·모의투자 실제 조작(한·영, 새 프로필, 로그인 없음)
 //   node _tools/smoke.mjs --no-http --flows    기능 흐름만
+//   node _tools/smoke.mjs --no-http --flows --lang ko   한 언어만(en과 동시에 돌리면 절반 시간)
 //   node _tools/smoke.mjs --base http://localhost:5174 --sample 0
 //
 // 지키는 것
@@ -11,7 +12,7 @@
 //  - 외부 시세 API 한도(Finnhub 분당 60회)를 넘지 않도록 요청을 순서대로, 간격을 두고 보낸다.
 //  - 상태를 바꾸는 요청(결제·코드 입력·글쓰기)은 보내지 않는다.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -137,12 +138,17 @@ function cdpConnect(url) {
     });
   });
 }
+// 포트를 무작위로 고르면 동시에 도는 다른 검사의 브라우저에 붙어 데이터가 섞일 수 있음 → Chrome이 자기 프로필 폴더에 적어 둔 번호만 씀
+async function ownPort(prof) {
+  for (let i = 0; i < 80; i++) { await sleep(250); try { const p = +readFileSync(join(prof, "DevToolsActivePort"), "utf8").split("\n")[0]; if (p && (await fetch(`http://127.0.0.1:${p}/json/version`)).ok) return p; } catch {} }
+  return null;
+}
 async function browserChecks() {
   if (!CHROME) return record("브라우저", "Chrome", false, "Chrome을 찾지 못함(CHROME_PATH 환경변수로 지정)");
-  const port = 9339 + Math.floor(Math.random() * 400), prof = mkdtempSync(join(tmpdir(), "ai-smoke-"));
-  const proc = spawn(CHROME, ["--headless=new", "--remote-debugging-port=" + port, "--user-data-dir=" + prof, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "about:blank"], { stdio: "ignore" });
+  const prof = mkdtempSync(join(tmpdir(), "ai-smoke-"));
+  const proc = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + prof, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "about:blank"], { stdio: "ignore" });
   try {
-    let ver = null; for (let i = 0; i < 40 && !ver; i++) { await sleep(250); try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch {} }
+    const port = await ownPort(prof), ver = port;
     if (!ver) return record("브라우저", "Chrome 시작", false, "디버깅 포트 응답 없음");
     for (const width of [375, 1440]) for (const p of B_PAGES) {
       const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
@@ -184,10 +190,10 @@ async function browserChecks() {
 // ── 6. 기능 흐름(--flows): 로그인 없이 쓰는 관심종목·알림·포트폴리오·모의투자. 새 프로필이라 실제 계정·데이터와 무관 ──
 async function flowChecks() {
   if (!CHROME) return record("기능", "Chrome", false, "Chrome을 찾지 못함");
-  const port = 9339 + Math.floor(Math.random() * 400), prof = mkdtempSync(join(tmpdir(), "ai-flow-"));
-  const proc = spawn(CHROME, ["--headless=new", "--remote-debugging-port=" + port, "--user-data-dir=" + prof, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "about:blank"], { stdio: "ignore" });
+  const prof = mkdtempSync(join(tmpdir(), "ai-flow-"));
+  const proc = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + prof, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio", "about:blank"], { stdio: "ignore" });
   try {
-    let ver = null; for (let i = 0; i < 40 && !ver; i++) { await sleep(250); try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch {} }
+    const port = await ownPort(prof), ver = port;
     if (!ver) return record("기능", "Chrome 시작", false, "디버깅 포트 응답 없음");
     const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
     const c = await cdpConnect(t.webSocketDebuggerUrl); const errs = [];
@@ -211,7 +217,8 @@ async function flowChecks() {
     }
     const num = (s) => +String(s).replace(/[^0-9.-]/g, "");
 
-    for (const [lang, pre] of [["한국어", ""], ["영어", "/en"]]) {
+    const only = argv.includes("--lang") ? argv[argv.indexOf("--lang") + 1] : ""; // --lang ko|en: 두 언어를 나눠 동시에 돌릴 때
+    for (const [lang, pre] of [["한국어", ""], ["영어", "/en"]].filter((x) => !only || (only === "en") === !!x[1])) {
       await nav(pre + "/");
       await ev(`localStorage.clear()`);
       await flow(`${lang} 관심종목 추가·표시·삭제(NVDA)`, async () => {
@@ -225,6 +232,21 @@ async function flowChecks() {
         if (BAD.test(txt)) return "화면에 '" + txt.match(BAD)[0] + "' 노출";
         await clickOn("toggleWatch('NVDA'"); await sleep(400);
         if (((await LS("watchlist")) || []).length) return "삭제가 안 됨";
+      });
+      await flow(`${lang} 백업·복원: 저장 위치 안내, 잘못된 코드 거부, 합치기, 바꾸기, 되돌리기`, async () => {
+        await ev(`localStorage.setItem("watchlist",'[{"ticker":"AAPL","name":"Apple"}]');localStorage.setItem("portfolio",'[{"ticker":"AAPL","qty":10,"price":180}]')`);
+        await nav(pre + "/#my"); if (!(await waitFor(`!!document.getElementById("bkPanel")`))) return "백업 칸이 안 보임";
+        if (!/이 기기에만 저장|Saved on this device only/.test(await appText())) return "저장 위치 안내가 없음";
+        const code = await ev(`backupCode()`), tk = async () => ((await LS("watchlist")) || []).map((x) => x.ticker).sort().join(",");
+        const load = async (v) => { await ev(`document.getElementById("bkRestore").hidden&&toggleRestore()`); await setIn("bkIn", v); await clickOn("previewBackup"); await sleep(200); };
+        await load("AIRON1:zzz"); if (!(await ev(`!!document.querySelector(".bk-err")`)) || (await tk()) !== "AAPL") return "잘못된 코드를 거부하지 않음";
+        await ev(`localStorage.setItem("watchlist",'[{"ticker":"KO","name":"Coca-Cola"}]');localStorage.setItem("portfolio",'[{"ticker":"AAPL","qty":99,"price":1}]');render()`);
+        await load(code); if (BAD.test(await appText())) return "미리보기에 깨진 값"; await clickOn("importBackup('merge')"); await sleep(400);
+        if ((await tk()) !== "AAPL,KO" || (await LS("portfolio"))[0].qty !== 99) return "합치기 결과가 다름: " + (await tk());
+        await ev(`window.confirm=()=>true`); await load(code); await clickOn("importBackup('replace')"); await sleep(400);
+        if ((await tk()) !== "AAPL" || (await LS("portfolio"))[0].qty !== 10) return "바꾸기 결과가 다름: " + (await tk());
+        if (!(await clickOn("undoRestore"))) return "되돌리기 버튼이 없음"; await sleep(400); if ((await tk()) !== "AAPL,KO") return "되돌리기가 안 됨: " + (await tk());
+        await ev(`localStorage.clear()`);
       });
       await flow(`${lang} 이름에 작은따옴표가 있는 종목 관심 추가(MCD)`, async () => {
         await nav(pre + "/stock/MCD");

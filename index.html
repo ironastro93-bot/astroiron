@@ -49,12 +49,12 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Noto+Sans+KR:wght@400..700&display=swap"/></noscript>
 <meta name="google-adsense-account" content="ca-pub-9617531470345660"/>
 <link rel="stylesheet" href="/ds.css">
-<link rel="stylesheet" href="/app.css?v=5de045861a">
+<link rel="stylesheet" href="/app.css?v=f6ff21906e">
 <!-- Vercel Web Analytics + Speed Insights (정적 HTML용 · npm 설치 불필요, 대시보드에서 기능 켜면 자동 동작) -->
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
-<link rel="preload" href="/js/app-ko.js?v=4f0c41e9b4" as="script"/>
+<link rel="preload" href="/js/app-ko.js?v=ea77434c0c" as="script"/>
 <link rel="alternate" type="application/rss+xml" title="ASTRO IRON 미국주식 가이드" href="https://astroiron.com/rss.xml"></head>
 <body>
 <div id="sky"><div class="neb"></div><svg id="stars" style="position:absolute;top:0;left:0;width:100%;height:400px" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"></svg><div id="particles"></div></div>
@@ -124,7 +124,7 @@
   </div>
 </div>
 
-<script src="/js/app-ko.js?v=4f0c41e9b4"></script>
+<script src="/js/app-ko.js?v=ea77434c0c"></script>
 <script>
 /* ═══ 계정·Premium 서버 동기화 + Lemon Squeezy(MoR) 결제 — 설정 시 활성, 미설정 시 기존 방식 유지 ═══ */
 /* 운영자: Lemon Squeezy에서 상품 생성 후 'Buy link'를 아래에 붙여넣으면 계정 화면에 결제 버튼이 생깁니다. 비우면 Premium 소개로 폴백. */
@@ -208,7 +208,7 @@ function openAcct(){
     +'<div style="font-size:12px;font-weight:800;color:var(--steel);letter-spacing:.1em;margin-bottom:8px">내 계정</div>'
     +'<div style="font-size:15px;font-weight:700;margin-bottom:2px">'+(email?email.replace(/[<>]/g,""):"로그인됨")+'</div>'
     +'<div style="font-size:13px;color:var(--sub);margin-bottom:14px">'+pm+'</div>'
-    +'<div style="background:var(--soft);border-radius:10px;padding:12px 14px;font-size:12.5px;color:var(--sub);line-height:1.6;margin-bottom:14px">관심종목·포트폴리오·알림이 이 계정으로 기기 간 동기화됩니다. Premium 상태는 서버에서 확인됩니다.</div>'
+    +'<div style="background:var(--soft);border-radius:10px;padding:12px 14px;font-size:12.5px;color:var(--sub);line-height:1.6;margin-bottom:14px">관심종목·포트폴리오·알림·일정은 이 계정으로 기기 간에 이어집니다. 모의투자와 메모는 이 기기에만 남습니다. Premium 상태는 서버에서 확인됩니다.</div>'
     +((_acct.premium||!PREMIUM_SALES_OPEN)?'':(buy?('<a href="'+buy+'" target="_blank" rel="noopener" style="display:block;text-align:center;padding:12px 0;border-radius:10px;background:var(--charcoal);color:var(--bg);font-weight:700;text-decoration:none;margin-bottom:8px">Premium 결제하기 · 4,900원/30일</a>'):('<button onclick="closeAcct();showPro()" style="display:block;width:100%;padding:12px 0;border-radius:10px;background:var(--charcoal);color:var(--bg);font-weight:700;border:0;margin-bottom:8px">Premium 보기</button>')))
     +'<button onclick="fbLogout();closeAcct()" style="display:block;width:100%;padding:11px 0;border-radius:10px;background:none;border:1px solid var(--line);color:var(--ink);font-weight:600">로그아웃</button>'
     +'<button onclick="closeAcct()" style="margin-top:10px;background:none;border:none;color:var(--faint);font-size:13px;width:100%">닫기</button>'
@@ -266,8 +266,8 @@ window.openAcct=openAcct; window.closeAcct=closeAcct; window.syncPremiumFromServ
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
 </script>
-<script src="/home.js?v=b7c469260c"></script>
-<script src="/account.js?v=b42a309104"></script>
+<script src="/home.js?v=48bc6b713e"></script>
+<script src="/account.js?v=822157864f"></script>
 <script src="/consent.js"></script>
 <script src="/track.js?v=192e57b3b6"></script>
 </body>

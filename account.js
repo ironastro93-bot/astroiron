@@ -72,7 +72,7 @@
         (up ? "" : '<button type="button" class="ax-link" onclick="axMode(\'reset\')">' + T("비밀번호를 잊으셨나요?", "Forgot password?") + '</button>') + '</form>';
     return '<div class="ax-brand"><span class="ax-logo">AI</span></div>' +
       '<h2 class="ax-h">' + (reset ? T("비밀번호 재설정", "Reset password") : up ? T("ASTRO IRON 시작하기", "Join ASTRO IRON") : T("다시 만나 반가워요", "Welcome back")) + '</h2>' +
-      '<p class="ax-sub">' + T("관심종목·포트폴리오·알림이 모든 기기에서 동기화돼요.", "Your watchlist, portfolio and alerts sync across devices.") + '</p>' +
+      '<p class="ax-sub">' + T("관심종목·포트폴리오·알림·일정이 모든 기기에서 이어져요. 모의투자와 메모는 이 기기에만 남아요.", "Your watchlist, portfolio, alerts and events sync across devices. Paper trading and memos stay on this device.") + '</p>' +
       (reset ? "" : '<div class="ax-ssos">' + k + n + g + '</div><div class="ax-or"><span>' + T("또는 이메일로", "or with email") + '</span></div>') +
       form + '<div id="axMsg" class="ax-msg" role="alert"></div>' +
       '<p class="ax-terms">' + T('계속하면 <a href="/terms.html" target="_blank">이용약관</a>과 <a href="/privacy.html" target="_blank">개인정보처리방침</a>에 동의하는 것으로 간주돼요.', 'By continuing you agree to the <a href="/terms.html" target="_blank">Terms</a> and <a href="/privacy.html" target="_blank">Privacy Policy</a>.') + '</p>';

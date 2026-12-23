@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 0799de385e)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 4d39d7632e)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -86,8 +86,8 @@ const PRIVATE={SPACEX:{name:"SpaceX",industry:"Space · Launch vehicles (Private
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const jsq=s=>esc(String(s??"").replace(/\\/g,"\\\\").replace(/'/g,"\\'")); // onclick="f('…')" 안에 넣는 글자: JS 따옴표 → HTML 순으로 이스케이프
 const fmt=(n,d=2)=>n==null||isNaN(n)?"—":Number(n).toLocaleString(undefined,{maximumFractionDigits:d});
-const getList=k=>{try{return JSON.parse(localStorage.getItem(k)||"[]")}catch{return[]}};
-const setListLocal=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const getList=k=>{try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v:[]}catch{return[]}};
+const setListLocal=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){try{toast("Couldn't save: storage is full or blocked")}catch(_){}return false}};
 const setList=(k,v)=>{setListLocal(k,v);try{cloudPushDebounced()}catch(e){}};
 async function sha256(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 const tUsageKey=()=>"usage_"+new Date().toISOString().slice(0,10);
@@ -1040,22 +1040,44 @@ function renderMarket(){document.getElementById("app").innerHTML=`<h1>Market</h1
 window.loadMarket=async()=>{const b=document.getElementById("mBtn"),body=document.getElementById("mBody");b.disabled=true;b.textContent="Loading···";try{const d=cGet("indices")||await finApi("indices");cSet("indices",d);body.innerHTML=`<div class="card"><div style="display:flex;flex-wrap:wrap">${d.indices.map(it=>{const cc=it.changePercent>=0?"var(--up)":"var(--down)";return `<div style="flex:1 1 180px;padding:16px 20px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:160px"><div style="font-size:12.5px;color:var(--faint)">${esc(it.name)} <span style="font-size:10.5px">(${it.symbol})</span></div><div style="font-size:19px;font-weight:700;margin-top:4px;font-family:Inter">${it.price!=null?"$"+fmt(it.price):"—"}</div><div style="font-size:13px;font-weight:700;color:${cc};font-family:Inter">${it.changePercent!=null?(it.changePercent>=0?"▲":"▼")+" "+fmt(Math.abs(it.changePercent))+"%":"—"}</div></div>`}).join("")}</div></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Indexes use real-time quotes for representative ETFs (SPY·QQQ·DIA·IWM) (Finnhub).</p>`;b.style.display="none"}catch(e){body.innerHTML=`<div class="err">${esc(e.message)}</div>`;b.disabled=false;b.textContent="Try again"}};
 
 // ═══ 뷰: 관심종목 ═══
-function backupData(){return {v:1,watchlist:getList("watchlist"),portfolio:getList("portfolio"),alerts:getList("alerts"),econRemind:getList("econRemind"),mycal:getList("mycal")}}
-window.quickBackup=()=>{try{const code="AIRON1:"+btoa(unescape(encodeURIComponent(JSON.stringify(backupData()))));const done=()=>toast("Backup code copied");if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(code).then(done,()=>window.prompt("Copy and save the code below",code))}else{window.prompt("Copy and save the code below",code)}}catch(e){toast("Backup failed")}};
-window.toggleRestore=()=>{const el=document.getElementById("bkRestore");if(el)el.style.display=(el.style.display==="none"?"block":"none")};
-window.importBackup=(mode)=>{mode=mode||"merge";const ta=document.getElementById("bkIn");if(!ta)return;let code=(ta.value||"").trim();if(!code){toast("Paste your code");return}if(code.indexOf("AIRON1:")===0)code=code.slice(7);let obj;try{obj=JSON.parse(decodeURIComponent(escape(atob(code))))}catch(e){toast("Invalid code");return}if(!obj||typeof obj!=="object"){toast("Invalid code");return}const mergeObj=(k,key)=>{const inc=Array.isArray(obj[k])?obj[k]:[];if(mode==="replace"){setList(k,inc);return}const mm={};[...getList(k),...inc].forEach(it=>{const kk=(it&&it[key]!=null)?String(it[key]):JSON.stringify(it);mm[kk]=it});setList(k,Object.values(mm))};mergeObj("watchlist","ticker");mergeObj("portfolio","ticker");mergeObj("alerts","id");mergeObj("mycal","id");{const inc=Array.isArray(obj.econRemind)?obj.econRemind:[];setList("econRemind",mode==="replace"?inc:Array.from(new Set([...getList("econRemind"),...inc])))}toast("Restore complete!");render()};
+// 백업·복원 화면 (규칙은 아래 '사용자 데이터' 부분)
+function udLine(d){var n=udCount(d);return [["Watchlist",n.watchlist],["Holdings",n.portfolio],["Price alerts",n.alerts],["Events",n.mycal+n.econRemind],["Memos",n.memos]].map(function(x){return x[0]+" "+x[1]}).join(" · ")+" · Paper trading "+(n.paper?"yes":"none")}
+function backupCode(){return "AIRON1:"+btoa(unescape(encodeURIComponent(JSON.stringify(udCollect()))))}
+window.quickBackup=()=>{try{const code=backupCode(),ask=()=>window.prompt("Copy and save the code below",code);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(()=>toast("Backup code copied"),ask);else ask()}catch(e){toast("Backup failed")}};
+window.fileBackup=()=>{try{const a=document.createElement("a"),d=new Date(),u=URL.createObjectURL(new Blob([JSON.stringify(udCollect())],{type:"application/json"}));a.href=u;a.download="astroiron-backup-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast("Backup file saved")}catch(e){toast("Backup failed")}};
+window.toggleRestore=()=>{const el=document.getElementById("bkRestore"),b=document.getElementById("bkOpen");if(!el)return;const on=el.hidden;el.hidden=!on;if(b)b.setAttribute("aria-expanded",String(on))};
+window.openBackup=()=>{const go=()=>{const el=document.getElementById("bkPanel");if(el)el.scrollIntoView({behavior:"instant",block:"center"});return !!el};if(!go()){switchView("my");setTimeout(go,150)}};
+window.readBackupFile=(inp)=>{const f=inp.files&&inp.files[0];if(!f)return;if(f.size>3e6){toast("File is too large");return}const r=new FileReader();r.onload=()=>{document.getElementById("bkIn").value=String(r.result||"");previewBackup()};r.onerror=()=>toast("Couldn't read the file");r.readAsText(f);inp.value=""};
+const BK_ERR={empty:"Choose a backup file or paste your code",bad:"This backup can't be read. Your data is unchanged",none:"This backup is empty. Your data is unchanged"};
+window.previewBackup=()=>{
+  const ta=document.getElementById("bkIn"),box=document.getElementById("bkPrev");if(!ta||!box)return;const r=udParse(ta.value);
+  if(r.err){box.innerHTML='<p class="bk-err">'+BK_ERR[r.err]+"</p>";return}
+  box.innerHTML='<div class="bk-prev"><p><b>In this backup</b>'+(r.data.at?" · "+new Date(r.data.at).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"}):"")+"<br>"+udLine(r.data)+(r.drop?"<br>Invalid items skipped: "+r.drop+"":"")+"</p><p><b>On this device now</b><br>"+udLine(udCollect())+'</p><div class="bk-row"><button type="button" class="btn-sm" onclick="importBackup(\'merge\')">Merge (recommended)</button><button type="button" class="btn-g bk-b" onclick="importBackup(\'replace\')">Replace with backup</button></div><small>Merge adds what is missing and keeps current values for duplicates. Paper trading is brought in only if this device has none.</small></div>';
+};
+window.importBackup=(mode)=>{
+  const ta=document.getElementById("bkIn");if(!ta)return;const r=udParse(ta.value);if(r.err){toast(BK_ERR[r.err]);return}
+  if(mode==="replace"&&!window.confirm("Replace the lists on this device with the backup? If you're signed in, your account changes too. You can undo this afterwards."))return;
+  const cur=udCollect();
+  if(!setListLocal("udUndo",cur))return;
+  if(!udWrite(udRestore(cur,r.data,mode==="replace"?"replace":"merge"))){udWrite(cur);localStorage.removeItem("udUndo");render();toast("Not enough storage to restore. Your data is unchanged");return}
+  cloudPushDebounced();toast("Restored");render();
+};
+window.undoRestore=()=>{let u=null;try{u=JSON.parse(localStorage.getItem("udUndo")||"null")}catch(e){}if(!u)return;if(udWrite(u)){localStorage.removeItem("udUndo");cloudPushDebounced();toast("Restore undone");render()}};
 function backupPanel(){
-  return `<div class="card" style="margin-top:16px;padding:18px 20px">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="font-size:16px">🔐</span><b style="font-size:14.5px">Data backup · restore</b></div>
-    <div style="font-size:12px;color:var(--faint);line-height:1.6;margin-bottom:14px">Move your watchlist, portfolio, alerts, and calendar to another device with a single code. (Backup recommended before clearing cache)</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-sm" onclick="quickBackup()">Copy backup code</button><button class="btn-g" style="border:1.5px solid var(--line-d);border-radius:9px;padding:8px 14px" onclick="toggleRestore()">Restore from code</button></div>
-    <div id="bkRestore" style="display:none;margin-top:12px"><textarea id="bkIn" placeholder="Paste backup code (AIRON1:...)" style="width:100%;height:54px;font-size:11px;font-family:monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink);resize:vertical"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn-sm" onclick="importBackup('merge')">Merge (recommended)</button><button class="btn-g" style="color:var(--faint)" onclick="importBackup('replace')">Overwrite</button></div></div>
-  </div>`;
+  let u=null;try{u=JSON.parse(localStorage.getItem("udUndo")||"null");if(u&&Date.now()-u.at>7*86400e3){localStorage.removeItem("udUndo");u=null}}catch(e){}
+  return `<section class="card bk" id="bkPanel"><h2>Data backup · restore</h2>
+    <p>On this device: ${udLine(udCollect())}</p>
+    ${u?'<p class="bk-undo">You can undo the last restore for 7 days. <button type="button" class="btn-g bk-b" onclick="undoRestore()">Undo</button></p>':""}
+    <div class="bk-row"><button type="button" class="btn-sm" onclick="fileBackup()">Save as file</button><button type="button" class="btn-g bk-b" onclick="quickBackup()">Copy code</button><button type="button" class="btn-g bk-b" id="bkOpen" aria-expanded="false" aria-controls="bkRestore" onclick="toggleRestore()">Restore</button></div>
+    <small>Backups include your share counts and average costs, so don't share them.</small>
+    <div id="bkRestore" hidden><label class="btn-g bk-b bk-file">Choose backup file<input type="file" accept=".json,.txt,application/json,text/plain" onchange="readBackupFile(this)"></label><textarea id="bkIn" aria-label="Backup code" placeholder="or paste backup code (AIRON1:...)"></textarea><button type="button" class="btn-sm" onclick="previewBackup()">Check contents</button><div id="bkPrev" aria-live="polite"></div></div>
+  </section>`;
 }
 function renderWatchlist(){
   const w=getList("watchlist");
   const wo=w.length?sortWatch(w):w;
-  document.getElementById("app").innerHTML=myTabs("watchlist")+`<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px"><h1 style="margin:0">Watchlist</h1>${w.length?'<button class="btn-sm" id="wR" onclick="refreshWatchAll()">Refresh</button>':""}</div><p class="lede">Stocks added with ☆ appear here. (Saved on this device)</p>
+  document.getElementById("app").innerHTML=myTabs("watchlist")+`<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px"><h1 style="margin:0">Watchlist</h1>${w.length?'<button class="btn-sm" id="wR" onclick="refreshWatchAll()">Refresh</button>':""}</div><p class="lede">Stocks added with ☆ appear here.</p>
+  ${storeNote()}
   ${w.length?watchBriefCardHtml():""}
   ${w.length===0?'<div style="border:1px dashed var(--line-d);border-radius:14px;padding:34px 20px;text-align:center"><div style="font-size:14px;color:var(--faint);margin-bottom:6px">No stocks on your watchlist yet.</div><div style="font-size:12px;color:var(--sub);margin-bottom:14px">Start with popular stocks</div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">'+["AAPL","NVDA","TSLA","MSFT","AMZN","META","AMD","GOOGL"].map(t=>`<button class="tk" onclick="loadStock(\'${t}\')"><b>${t}</b></button>`).join("")+'</div></div>':`${w.length>1?watchSortBar():""}<div class="card">${wo.map((x,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:${i<wo.length-1?"1px solid var(--line)":"none"}"><div onclick="loadStock('${x.ticker}')" style="cursor:pointer;flex:1"><b style="font-family:Inter;font-size:14.5px">${x.ticker}</b><span style="font-size:13px;color:var(--faint);margin-left:8px">${esc(showName(x.ticker,x.name))}</span></div><span id="wq_${x.ticker}" style="margin-right:12px"></span><button class="btn-g" onclick="loadStock('${x.ticker}')" style="color:var(--steel);margin-right:8px">Analyze →</button><button onclick="toggleWatch('${x.ticker}','${jsq(x.name)}')" style="font-size:12px;color:var(--faint);background:none;border:none">Remove</button></div>`).join("")}</div>`}`;
   document.getElementById("app").insertAdjacentHTML("beforeend",backupPanel());
@@ -1187,7 +1209,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-en.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=003eb21f06";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=63829f3dca";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load the portfolio. Please refresh.</div>'})}
 // ═══ 뷰: 계산기 ═══
 window.calcExample=(k)=>{const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v};if(k==="r"){set("r_buy",180);set("r_sell",200);set("r_qty",10);calcReturn()}else if(k==="c"){set("c_p",1000);set("c_r",8);set("c_y",10);calcCompound()}else if(k==="d"){set("d_inv",10000);set("d_y",4);calcDiv()}};
@@ -1632,7 +1654,8 @@ window.shareStock=async(sym)=>{
 function renderAlerts(){
   const list=getList("alerts");const active=list.filter(a=>!a.done);const done=list.filter(a=>a.done);
   const needPerm=window.Notification&&Notification.permission!=="granted";const denied=window.Notification&&Notification.permission==="denied";
-  document.getElementById("app").innerHTML=myTabs("alerts")+`<h1>Price alerts</h1><p class="lede">We’ll notify you when your target price is reached. (Saved on this device · Detected while the site is open, every 1 minute)</p>
+  document.getElementById("app").innerHTML=myTabs("alerts")+`<h1>Price alerts</h1><p class="lede">We’ll notify you when your target price is reached. (Checked every minute while the site is open)</p>
+  ${storeNote()}
   ${fbEnabled()&&FCM_VAPID_KEY?`<button class="btn-sm" style="margin-bottom:14px" onclick="enablePush()">🔔 Turn on background push notifications, even when the app is closed</button>`:""}
   ${needPerm?`<div class="aiwarn" style="margin-bottom:16px">Browser notifications are off.${denied?" Change notification permissions using the lock icon in your browser’s address bar.":' <button class="btn-g" onclick="reqNotif()">Allow notifications</button>'} Alerts will still appear as banners on the site.</div>`:""}
   ${active.length===0?'<div style="border:1px dashed var(--line-d);border-radius:14px;padding:40px 20px;text-align:center;color:var(--faint);font-size:14px">No alerts set.<br/>Search for a stock and open the <b>Overview tab</b> to add a target price.</div>':`<div class="card">${active.map((a,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:${i<active.length-1?"1px solid var(--line)":"none"}"><div onclick="loadStock('${a.ticker}')" style="cursor:pointer"><b style="font-family:Inter">${a.ticker}</b> <span style="color:var(--faint);font-size:13px">${esc(showName(a.ticker,a.name))}</span><div style="font-size:12.5px;color:var(--sub);margin-top:2px">${a.dir==="ge"?"≥":"≤"} $${fmt(a.price)}</div></div><button onclick="delAlert(${a.id})" style="font-size:12px;color:var(--faint);background:none;border:none">Delete</button></div>`).join("")}</div>`}
@@ -1829,7 +1852,7 @@ async function loadEarningsCal(){
 // ═══ 모의투자: 본체는 /js/paper-en.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 function ppSession(){var now=new Date();var et=new Date(now.getTime()+now.getTimezoneOffset()*60000-4*3600000);var d=et.getDay(),m=et.getHours()*60+et.getMinutes();if(d===0||d===6)return{k:"closed",t:"Market closed (weekend)"};if(m>=240&&m<570)return{k:"pre",t:"Pre-market"};if(m>=570&&m<960)return{k:"reg",t:"Regular session"};if(m>=960&&m<1200)return{k:"post",t:"After-hours"};return{k:"closed",t:"Market closed"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=35d7b3ccbf";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=80d06eab67";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load paper trading. Please refresh.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){
@@ -1986,7 +2009,7 @@ async function initFirebase(){
     try{
       _fb.auth=firebase.auth();
       try{await _fb.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){}
-      _fb.auth.onAuthStateChanged(function(u){var _pu=_fb.user?_fb.user.uid:null;_fb.user=u||null;if((u?u.uid:null)!==_pu){try{if(state.view==="my")render()}catch(e){}}if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
+      _fb.auth.onAuthStateChanged(function(u){var _pu=_fb.user?_fb.user.uid:null;_fb.user=u||null;if((u?u.uid:null)!==_pu){try{if(state.view==="my")render()}catch(e){}}if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(!u)setSync("off");if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
     }catch(e){}
     try{await _fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
     try{if(state.view==="my")render()}catch(e){}
@@ -2019,7 +2042,8 @@ window.fbLogin=async()=>{
     else toast("Sign-in failed · Try again in a moment");
   }
 };
-window.fbLogout=async()=>{try{if(_fb.auth)await _fb.auth.signOut();_fb.user=null;try{updateAuthUI()}catch(e){}toast("Signed out")}catch(e){}};
+// 로그아웃 전에 한 번 더 맞춤. 못 맞췄으면 out 표시를 하지 않아, 다른 계정이 들어와도 앞 계정의 변경은 따로 보관됨
+window.fbLogout=async()=>{try{if(_fb.user){clearTimeout(_cloudT);const ok=await Promise.race([cloudSync(),new Promise(r=>setTimeout(r,6000,false))]);const st=udState();if(ok&&st&&st.uid===_fb.user.uid){st.out=1;udSaveState(st)}}if(_fb.auth)await _fb.auth.signOut();_fb.user=null;setSync("off");try{updateAuthUI()}catch(e){}toast("Signed out · your lists stay on this device")}catch(e){}};
 window.enablePush=async()=>{
   if(!fbEnabled()||!FCM_VAPID_KEY){toast("Push setup is not ready yet (admin VAPID key required)");return}
   if(!_fb.ready){await initFirebase()}
@@ -2035,13 +2059,164 @@ window.enablePush=async()=>{
   }catch(e){toast("Push setup failed · Check the console (F12) message")}
 };
 
-function mergeLists(k,inc){
-  if(k==="econRemind"){setListLocal(k,Array.from(new Set([...getList(k),...(Array.isArray(inc)?inc:[])])));return}
-  const key=(k==="alerts"||k==="mycal")?"id":"ticker";const m={};[...getList(k),...(Array.isArray(inc)?inc:[])].forEach(it=>{const kk=(it&&it[key]!=null)?String(it[key]):JSON.stringify(it);m[kk]=it});setListLocal(k,Object.values(m));
+// ═══ 사용자 데이터: 저장·동기화·백업 규칙 (시험: node _tools/userdata-check.mjs) ═══
+// 계정에 맞춰지는 목록은 UD_KEYS 다섯 개뿐. 모의투자·투자 메모는 이 기기에만 저장되고 백업 파일로만 옮길 수 있음
+var UD_KEYS=["watchlist","portfolio","alerts","econRemind","mycal"],UD_PAPER=["paperPos","paperOrders","paperPending","paperClosed","paperEquityHist"],UD_NUMS=["paperStart","paperCash","paperRealized"];
+var UD_TK=/^[A-Z0-9][A-Z0-9.\-^=]{0,14}$/i,UD_TXT=/^[^<>"'`\\]{0,80}$/;
+function udKey(k,it){return k==="econRemind"?String(it):String(it&&it[k==="alerts"||k==="mycal"?"id":"ticker"])}
+// 필드 순서와 무관한 비교용 글자(Firestore는 필드 순서를 바꿔 돌려줌)
+function udCanon(v){if(v===undefined)return "null";if(Array.isArray(v))return "["+v.map(udCanon).join(",")+"]";if(v&&typeof v==="object")return "{"+Object.keys(v).filter(function(x){return v[x]!==undefined}).sort().map(function(x){return JSON.stringify(x)+":"+udCanon(v[x])}).join(",")+"}";return JSON.stringify(v)}
+function udSame(k,a,b){var f=function(l){return (Array.isArray(l)?l:[]).map(udCanon).sort().join("\n")};return f(a)===f(b)} // 순서는 무시: 기기마다 순서가 달라도 서로 다시 저장하지 않게
+function udMap(k,l){var m=new Map();(Array.isArray(l)?l:[]).forEach(function(it){if(it!=null)m.set(udKey(k,it),it)});return m}
+// 세 갈래 병합: base(지난번 맞춘 상태)와 견줘 어느 쪽이 추가·수정·삭제했는지 판단. base가 없으면(첫 로그인) 합집합
+// 양쪽이 같은 항목을 다르게 고쳤으면 지금 쓰는 기기 값, 한쪽이 지우고 한쪽이 고쳤으면 고친 쪽을 남김
+function udMerge(k,base,local,cloud){
+  var B=base?udMap(k,base):null,L=udMap(k,local),C=udMap(k,cloud),out=[];
+  L.forEach(function(l,id){var lc=udCanon(l),b=B&&B.has(id)?udCanon(B.get(id)):null;
+    if(C.has(id)){var c=C.get(id);out.push(!B||b===lc?c:l)}
+    else if(b===null||b!==lc)out.push(l)});
+  C.forEach(function(c,id){if(L.has(id))return;if(!B||!B.has(id)||udCanon(B.get(id))!==udCanon(c))out.push(c)});
+  return out;
 }
-async function cloudPull(){try{const doc=await _fb.db.collection("users").doc(_fb.user.uid).get();const d=(doc.exists&&doc.data().data)||{};["watchlist","portfolio","alerts","econRemind","mycal"].forEach(k=>mergeLists(k,d[k]));await cloudPush()}catch(e){}}
-let _cloudT;function cloudPushDebounced(){if(!_fb.ready||!_fb.user)return;clearTimeout(_cloudT);_cloudT=setTimeout(cloudPush,1500)}
-async function cloudPush(){if(!_fb.ready||!_fb.user)return;try{await _fb.db.collection("users").doc(_fb.user.uid).set({data:{watchlist:getList("watchlist"),portfolio:getList("portfolio"),alerts:getList("alerts"),econRemind:getList("econRemind"),mycal:getList("mycal"),updatedAt:firebase.firestore.FieldValue.serverTimestamp()}},{merge:true})}catch(e){}}
+// 밖에서 들어온 목록(백업 코드·계정) 검사: 모양이 틀린 항목은 버림 → 화면이 깨지거나 코드가 실행되지 않게
+function udFields(it){var o={};Object.keys(it).slice(0,20).forEach(function(f){var v=it[f];if(!/^[a-z]\w{0,19}$/i.test(f))return;if(typeof v==="string")o[f]=v.slice(0,500);else if(typeof v==="boolean"||v===null||(typeof v==="number"&&isFinite(v)))o[f]=v});return o}
+function udClean(k,arr){
+  var pos=function(v){return typeof v==="number"&&isFinite(v)&&v>0},src=Array.isArray(arr)?arr:[];
+  var list=src.slice(0,1000).map(function(it){
+    if(k==="econRemind")return typeof it==="string"&&it&&UD_TXT.test(it)?it:null;
+    if(!it||typeof it!=="object"||Array.isArray(it))return null;
+    var o=udFields(it);
+    if(k==="mycal")return pos(o.id)&&/^\d{4}-\d{1,2}-\d{1,2}$/.test(o.d)&&typeof o.title==="string"&&o.title&&(o.t==null||UD_TXT.test(o.t))?o:null;
+    ["id","qty","price"].forEach(function(f){if(typeof o[f]==="string"&&o[f].trim()!==""&&isFinite(o[f]))o[f]=+o[f]}); // 예전에 글자로 저장된 숫자
+    if(k==="alerts"&&o.dir==null)o.dir="ge";
+    if(typeof o.ticker!=="string"||!UD_TK.test(o.ticker))return null;
+    if(k==="portfolio")return pos(o.qty)&&pos(o.price)?o:null;
+    if(k==="alerts")return pos(o.id)&&pos(o.price)&&(o.dir==="ge"||o.dir==="le")?o:null;
+    return o;
+  }).filter(function(x){return x!==null});
+  list=Array.from(udMap(k,list).values());
+  return {list:list,drop:src.length-list.length};
+}
+function udCleanPaper(p){
+  if(!p||typeof p!=="object")return null;var o={};
+  UD_NUMS.forEach(function(n){if(typeof p[n]==="number"&&isFinite(p[n])&&(n==="paperRealized"||p[n]>=0))o[n]=p[n]});
+  UD_PAPER.forEach(function(n){o[n]=(Array.isArray(p[n])?p[n]:[]).slice(0,2000).filter(function(x){return x&&typeof x==="object"&&!Array.isArray(x)}).map(udFields).filter(function(x){
+    if(Object.keys(x).some(function(f){return typeof x[f]==="string"&&!UD_TXT.test(x[f])}))return false;
+    if(n==="paperEquityHist")return typeof x.t==="number"&&typeof x.eq==="number";
+    if(typeof x.ticker!=="string"||!UD_TK.test(x.ticker)||!(x.qty>0))return false;
+    return n!=="paperPos"||x.avg>0})});
+  return udPaperUsed(o)?o:null;
+}
+function udPaperUsed(p){return !!(p&&((p.paperPos||[]).length||(p.paperOrders||[]).length||(p.paperPending||[]).length||(p.paperClosed||[]).length||p.paperStart>0))}
+// 백업 글자 → {data,drop} 또는 {err}. 코드(AIRON1:…)와 파일(JSON) 둘 다, 예전 백업도 읽음
+function udParse(text){
+  var s=String(text||"").trim();if(!s)return {err:"empty"};if(s.length>3e6)return {err:"bad"};var o;
+  try{o=JSON.parse(s.charAt(0)==="{"?s:decodeURIComponent(escape(atob(s.replace(/^AIRON1:/,"").replace(/\s+/g,"")))))}catch(e){return {err:"bad"}}
+  if(!o||typeof o!=="object"||!UD_KEYS.some(function(k){return Array.isArray(o[k])}))return {err:"bad"};
+  var d={},drop=0;UD_KEYS.forEach(function(k){if(!Array.isArray(o[k]))return;var c=udClean(k,o[k]);d[k]=c.list;drop+=c.drop});
+  var p=udCleanPaper(o.paper);if(p)d.paper=p;
+  if(o.memos&&typeof o.memos==="object"){d.memos={};Object.keys(o.memos).slice(0,500).forEach(function(t){if(!UD_TK.test(t)||!Array.isArray(o.memos[t]))return;var l=o.memos[t].slice(0,200).filter(function(m){return m&&typeof m==="object"&&m.id>0&&typeof m.id==="number"&&typeof m.text==="string"}).map(udFields);if(l.length)d.memos[t]=l})}
+  if(typeof o.at==="number"&&o.at>0)d.at=o.at;
+  var n=udCount(d);if(!(n.watchlist+n.portfolio+n.alerts+n.econRemind+n.mycal+n.memos)&&!n.paper)return {err:drop?"bad":"none"};
+  return {data:d,drop:drop};
+}
+function udCount(d){var n={};UD_KEYS.forEach(function(k){n[k]=(d[k]||[]).length});n.memos=Object.keys(d.memos||{}).reduce(function(s,t){return s+d.memos[t].length},0);n.paper=udPaperUsed(d.paper);return n}
+// 복원 결과 계산. merge: 없는 것만 더하고 겹치면 지금 값 유지 / replace: 백업에 들어 있는 종류만 바꿈
+function udRestore(cur,inc,mode){
+  var out={memos:Object.assign({},cur.memos||{}),paper:cur.paper||null};
+  UD_KEYS.forEach(function(k){var c=cur[k]||[];if(!inc[k]){out[k]=c;return}if(mode==="replace"){out[k]=inc[k];return}var m=udMap(k,c);inc[k].forEach(function(it){var id=udKey(k,it);if(!m.has(id))m.set(id,it)});out[k]=Array.from(m.values())});
+  if(inc.memos){if(mode==="replace")out.memos=inc.memos;else Object.keys(inc.memos).forEach(function(t){var have=new Set((out.memos[t]||[]).map(function(m){return m.id}));out.memos[t]=(out.memos[t]||[]).concat(inc.memos[t].filter(function(m){return !have.has(m.id)})).sort(function(a,b){return b.id-a.id})})}
+  if(inc.paper&&(mode==="replace"||!udPaperUsed(out.paper)))out.paper=inc.paper;
+  return out;
+}
+// ── 이 기기 저장소 읽기·쓰기 ──
+function udLists(){var o={};UD_KEYS.forEach(function(k){o[k]=getList(k)});return o}
+function udCollect(){
+  var o=udLists(),p={},memos={};o.v=2;o.at=Date.now();
+  UD_PAPER.forEach(function(k){p[k]=getList(k)});UD_NUMS.forEach(function(k){var v=parseFloat(localStorage.getItem(k));if(!isNaN(v))p[k]=v});if(udPaperUsed(p))o.paper=p;
+  for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf("discuss_")===0){var l=getList(k);if(l.length)memos[k.slice(8)]=l}}
+  o.memos=memos;return o;
+}
+function udWrite(d){
+  var ok=true,put=function(k,v){if(!setListLocal(k,v))ok=false};
+  UD_KEYS.forEach(function(k){put(k,d[k]||[])});
+  var old=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf("discuss_")===0)old.push(k)}
+  old.forEach(function(k){if(!(d.memos||{})[k.slice(8)])localStorage.removeItem(k)});
+  Object.keys(d.memos||{}).forEach(function(t){put("discuss_"+t,d.memos[t])});
+  var p=d.paper||{};UD_PAPER.forEach(function(k){if(p[k])put(k,p[k]);else localStorage.removeItem(k)});
+  UD_NUMS.forEach(function(k){if(p[k]!=null)put(k,p[k]);else localStorage.removeItem(k)});localStorage.removeItem("paperDayBase");
+  return ok;
+}
+// ── 계정 동기화 ── udSync={uid,base,at,out}: 어느 계정과 언제 맞췄고 그때 목록이 무엇이었는지
+var _sync={s:"off"},_syncP=null,_syncAgain=false,_cloudT=null;
+function udState(){try{var s=JSON.parse(localStorage.getItem("udSync")||"null");return s&&s.uid?s:null}catch(e){return null}}
+function udSaveState(s){return setListLocal("udSync",s)}
+// 같은 브라우저에서 다른 계정으로 바뀌면 앞 계정의 목록을 섞지 않음. 아직 못 올린 변경은 그 계정이 다시 로그인할 때까지 따로 보관
+function udSwitch(uid){
+  var st=udState();if(!st||st.uid===uid)return true;
+  var cur=udLists(),mine={},hold=null;
+  if(st.out)UD_KEYS.forEach(function(k){var b=udMap(k,(st.base||{})[k]);mine[k]=cur[k].filter(function(it){return !b.has(udKey(k,it))})}); // 로그아웃 뒤에 담은 것만 이어받음
+  else if(!setListLocal("udHold_"+st.uid,{base:st.base||null,data:cur}))return false;
+  try{hold=JSON.parse(localStorage.getItem("udHold_"+uid)||"null")}catch(e){}
+  UD_KEYS.forEach(function(k){setListLocal(k,udMerge(k,null,mine[k]||[],hold&&hold.data?hold.data[k]:[]))});
+  udSaveState({uid:uid,base:hold?hold.base:null,at:0});localStorage.removeItem("udHold_"+uid);
+  return true;
+}
+function setSync(s){_sync={s:s};try{updateSyncUI()}catch(e){}}
+function cloudSync(){
+  if(!_fb.ready||!_fb.user)return Promise.resolve(false);
+  if(_syncP){_syncAgain=true;return _syncP}
+  _syncP=(async function(){var ok=false,n=0;try{do{_syncAgain=false;ok=await cloudSyncOnce()}while(ok&&_syncAgain&&++n<5)}finally{_syncP=null}return ok})();
+  return _syncP;
+}
+async function cloudSyncOnce(){
+  var uid=_fb.user.uid,same=function(){return !!(_fb.user&&_fb.user.uid===uid)};setSync("saving");
+  try{
+    if(!udSwitch(uid))throw new Error("storage");
+    var st=udState(),base=st&&st.uid===uid?st.base:null,ref=_fb.db.collection("users").doc(uid),seen,merged,tm;
+    // 읽고-합치고-쓰기를 한 번에(트랜잭션): 두 기기가 동시에 저장해도 한쪽이 사라지지 않음
+    var run=_fb.db.runTransaction(async function(tx){
+      var doc=await tx.get(ref),cl=(doc.exists&&doc.data().data)||{},diff=false;seen=udLists();merged={};
+      UD_KEYS.forEach(function(k){merged[k]=udMerge(k,base&&base[k],seen[k],udClean(k,cl[k]).list);if(!udSame(k,merged[k],cl[k]))diff=true});
+      if(!same())throw new Error("user changed");
+      if(diff)tx.set(ref,{data:Object.assign({},merged,{updatedAt:firebase.firestore.FieldValue.serverTimestamp()})},{merge:true});
+    });
+    run.catch(function(){});
+    await Promise.race([run,new Promise(function(_,no){tm=setTimeout(function(){no(new Error("timeout"))},15000)})]).finally(function(){clearTimeout(tm)});
+    if(!same())return false;
+    var now=udLists(),changed=false; // 저장하는 사이 이 기기에서 바뀐 것은 지키고 한 번 더 올림
+    UD_KEYS.forEach(function(k){if(udCanon(now[k])!==udCanon(seen[k]))_syncAgain=true;var next=udMerge(k,seen[k],now[k],merged[k]);if(udCanon(next)!==udCanon(now[k])){changed=true;setListLocal(k,next)}});
+    udSaveState({uid:uid,base:merged,at:Date.now()});setSync("ok");
+    if(changed)udRerender();
+    return true;
+  }catch(e){if(same())setSync("err");return false}
+}
+// 다른 기기에서 바뀐 내용이 들어왔을 때만, 입력 중이 아니면 다시 그림
+function udRerender(){try{var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(/^(my|home|watchlist|portfolio|alerts|cal)$/.test(state.view))render()}catch(e){}}
+function cloudPull(){return cloudSync()}
+function cloudPushDebounced(){if(!_fb.ready||!_fb.user)return;clearTimeout(_cloudT);_cloudT=setTimeout(cloudSync,1500)}
+window.syncNow=function(){return cloudSync().then(function(ok){toast(ok?"Saved to your account":"Not saved yet · check your connection")})};
+try{
+  window.addEventListener("online",function(){if(_sync.s==="err")cloudSync()});
+  document.addEventListener("visibilitychange",function(){var st=udState();if(document.visibilityState==="visible"&&_fb.user&&(_sync.s==="err"||!st||Date.now()-st.at>5*60000))cloudSync()});
+}catch(e){}
+// ═══ 사용자 데이터 규칙 끝 ═══
+// 지금 어디에 저장되는지 한 줄 안내. kind="device"는 로그인해도 이 기기에만 남는 것(모의투자·메모)
+function syncText(kind){
+  var dev="It can be lost if you clear browsing data or stay away for a long time.";
+  if(kind==="device")return ["📱","Saved on this device only","It isn't synced, even when you sign in.",""];
+  if(!_fb.user){
+    if(!_fb.ready&&localStorage.getItem("fbOn")&&!((udState()||{}).out))return ["☁","Checking sign-in…","",""];
+    return ["📱","Saved on this device only",dev,'<button type="button" onclick="fbLogin()">Sign in to sync</button>'];
+  }
+  if(_sync.s==="err")return ["⚠️","Couldn't save to your account","Your changes are safe on this device and will upload when you're back online.",'<button type="button" onclick="syncNow()">Try again</button>'];
+  var st=udState();
+  if(_sync.s==="ok"&&st&&st.at)return ["☁","Saved to your account · "+new Date(st.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}),"Available on any device where you sign in.",""];
+  return ["☁","Saving to your account…","",""];
+}
+function noteInner(kind){var t=syncText(kind);return '<span aria-hidden="true">'+t[0]+'</span><p><b>'+t[1]+'</b>'+(t[2]?" "+t[2]:"")+'</p><span class="ud-act">'+t[3]+'<button type="button" onclick="openBackup()">Back up</button></span>'}
+function storeNote(kind){return '<div class="ud-note" role="status" data-ud="'+(kind||"sync")+'">'+noteInner(kind)+"</div>"}
+function updateSyncUI(){document.querySelectorAll("[data-ud]").forEach(function(el){var h=noteInner(el.getAttribute("data-ud"));if(el._h!==h){el._h=h;el.innerHTML=h}})}
 function updateAuthUI(){var el=document.getElementById("authBtn");if(!el)return;if(_fb&&_fb.user){var nm=_fb.user.displayName||_fb.user.email||"My account";el.textContent="☁ "+String(nm).split(" ")[0].slice(0,10);el.title="Click to log out";}else{el.textContent="Sign in";el.title="Sign in with Google · Sync across devices";}el.style.display=""}
 // ═══ 시작(부트) · 방탄 ═══
 try{window.addEventListener("hashchange",()=>{if(_hashGuard)return;routeFromHash()})}catch(e){}
