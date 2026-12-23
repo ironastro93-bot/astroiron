@@ -29,14 +29,14 @@ const NVIDIA_KEY = process.env.NVIDIA_API_KEY;
 // 고정 후보: 이 순서로 시도해 같은 모델이 일관되게 답하게 함. 라이브 카탈로그 탐색 결과는 이 목록 뒤(모두 사라졌을 때 대비)
 // 2026-12-22 NVIDIA 목록 기준(예전 Llama 6개는 목록에서 모두 사라짐). 목록에 없는 모델은 시도하지 않고 건너뜀
 const NV_DEFAULT_MODELS = [
-  "qwen/qwen4-35b-a3b", // 운영에서 응답이 가장 안정적(12/22 실측)
-  "nvidia/nemotron-3-ultra-550b-a55b", // 500토큰 답변 1.6초(12/22 운영 점검)
-  // 아래 둘은 12/22 점검에서 실패(빈 응답 / 25초 초과) → 마지막 수단. gemma-3-12b는 이 계정에서 쓸 수 없어 제외
-  "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "nvidia/nemotron-3-ultra-550b-a55b", // 12/23 운영 점검 3.9초, 그날 성공한 답변은 모두 이 모델
+  "nvidia/nemotron-3.5-lightning-30b-a3b", // 12/23 6초에 답했지만 500토큰에서 끊김 → 두 번째
+  // 아래 둘은 12/23 점검에서 25초 동안 답이 없었음(qwen은 12/22에는 가장 안정적이었음) → 되살아날 때를 대비한 마지막 수단. gemma-3-12b는 이 계정에서 쓸 수 없어 제외
+  "qwen/qwen4-35b-a3b",
   "z-ai/glm-5.3-flash",
 ];
 // 번역·글 심사처럼 짧고 빨라야 하는 작업용(작은 모델 먼저)
-const NV_FAST_MODELS = ["qwen/qwen4-35b-a3b", "nvidia/nemotron-3-ultra-550b-a55b"];
+const NV_FAST_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-lightning-30b-a3b"];
 let goodNvFast = null;
 const NV_ENV_MODELS = String(process.env.NVIDIA_MODEL || "").split(",").map((s) => s.trim()).filter(Boolean);
 const NV_MODELS = NV_ENV_MODELS.length ? NV_ENV_MODELS : NV_DEFAULT_MODELS;
@@ -51,11 +51,11 @@ let goodModel = null;
 let discovered = null;
 let lastProvider = null;
 const TIMEOUT = 45000;
-const NV_TIMEOUT = 8000;       // 짧은 작업: 빨리 다음 모델로
+const NV_TIMEOUT = 20000;      // 짧은 작업. 8초에 끊었더니 조금 늦은 답을 모두 버리고 실패함(12/23) → 끊지 않고 다음 모델에 함께 물음
 const NV_TIMEOUT_LONG = 25000; // 종목 분석 등 긴 답변: 8초에 끊으면 다 쓴 답을 버리고 처음부터 다시 하게 됨
 const NV_BUDGET = 45000;       // 모델을 바꿔 가며 시도하는 시간 상한
 const NV_TOTAL = 60000;        // 답이 끊기거나 깨져 다시 만드는 것까지 합친 전체 상한(전에는 45초를 새로 줘서 최대 90초)
-const NV_HEDGE = 10000;        // 긴 답변: 이 시간 안에 답이 없으면 다음 모델에도 함께 물어 먼저 온 답을 씀(동시에 최대 2개)
+const NV_HEDGE = 10000, NV_HEDGE_FAST = 6000; // 긴 답변 / 짧은 작업: 이 시간 안에 답이 없으면 다음 모델에도 함께 물어 먼저 온 답을 씀(동시에 최대 2개)
 const NV_SLOW_KEEP = 5 * 60e3; // 늦었던 모델을 뒤 순서로 두는 시간
 const slowNv = new Map();      // "f:모델"(짧은 작업) / "l:모델"(긴 답변) → 언제까지 뒤로 둘지
 
@@ -287,16 +287,28 @@ function rankNvModels(ids) {
   const rest = direct.filter((id) => !small.includes(id));
   return [...small, ...rest];
 }
+// 서버가 새로 켜지면 어떤 모델이 멈췄는지 모름 → 이용 기록(ai:run)에서 최근 6시간 안에 마지막으로 성공한 모델부터 시작. 5분에 한 번만 읽고, 못 읽으면 기본 순서
+let _recent = { t: 0, m: null };
+async function recentGood() {
+  if (!Q_URL || !Q_TOK || Date.now() - _recent.t < 300e3) return _recent.m;
+  _recent = { t: Date.now(), m: null };
+  try {
+    for (const x of (await _tmo(uq(["LRANGE", "ai:run", 0, 19]), 800)) || []) {
+      const r = JSON.parse(x); if (r.ok && Date.now() - r.t < 6 * 3600e3 && [...NV_ENV_MODELS, ...NV_DEFAULT_MODELS].includes(r.model)) { _recent.m = r.model; break; }
+    }
+  } catch (e) {}
+  return _recent.m;
+}
 // Provider: NVIDIA NIM — 라이브 카탈로그 탐색 + 후보 순차 시도(EOL/없음이면 다음), 성공 모델 캐시
 async function nvidiaProvider(prompt, maxTokens, fast, until = Date.now() + NV_BUDGET) {
-  let disc = [], live = null;
+  let disc = [], live = null; const good = (fast ? goodNvFast : goodNvModel) || await recentGood();
   try { const all = await listNvidiaModels(); if (all.length) live = new Set(all); disc = rankNvModels(all); } catch (e) {}
   const seen = new Set();
-  const uniq = [fast ? goodNvFast : goodNvModel, ...NV_ENV_MODELS, ...(fast ? NV_FAST_MODELS : []), ...NV_DEFAULT_MODELS, ...disc].filter((m) => m && !seen.has(m) && seen.add(m));
+  const uniq = [good, ...NV_ENV_MODELS, ...(fast ? NV_FAST_MODELS : []), ...NV_DEFAULT_MODELS, ...disc].filter((m) => m && !seen.has(m) && seen.add(m));
   const alive = uniq.filter((m) => !deadNvModels.has(m) && (!live || live.has(m)));
   const sk = (m) => (fast ? "f:" : "l:") + m, late = (m) => (slowNv.get(sk(m)) || 0) > Date.now(), base = alive.length ? alive : uniq;
   const list = [...base.filter((m) => !late(m)), ...base.filter(late)].slice(0, 6); // 시도 상한(콜드스타트 지연 방지). 방금 늦었던 모델은 뒤로
-  let last = { code: 502, msg: "NVIDIA 사용 가능한 모델 없음" }, next = 0, stop = false;
+  let last = { code: 502, msg: "NVIDIA 사용 가능한 모델 없음" }, next = 0, stop = false, held = null; const hedge = fast ? NV_HEDGE_FAST : NV_HEDGE;
   const live2 = new Map(), slow = (m) => slowNv.set(sk(m), Date.now() + NV_SLOW_KEEP); // live2: 지금 답을 기다리는 모델
   const start = () => {
     const left = until - Date.now(); if (stop || next >= list.length || left < 3000) return false;
@@ -305,12 +317,13 @@ async function nvidiaProvider(prompt, maxTokens, fast, until = Date.now() + NV_B
     return true;
   };
   while (live2.size || start()) {
-    let timer; const wait = !fast && !stop && live2.size < 2 && next < list.length ? new Promise((ok) => { timer = setTimeout(ok, NV_HEDGE, null); }) : null;
+    let timer; const wait = !stop && live2.size < 2 && next < list.length ? new Promise((ok) => { timer = setTimeout(ok, hedge, null); }) : null;
     const got = await Promise.race([...[...live2.values()].map((x) => x.p), ...(wait ? [wait] : [])]); clearTimeout(timer);
     if (!got) { if (!start()) stop = true; continue; }
     const { model, r, e } = got; live2.delete(model);
+    if (r && r.cut && live2.size) { held = held || { text: r.text, model, cut: true }; stop = true; continue; } // 끊긴 답이 먼저 오면 함께 물은 모델의 온전한 답을 기다려 봄
     if (r) {
-      for (const [m, x] of live2) { if (Date.now() - x.at >= NV_HEDGE) slow(m); x.ctrl.abort(); } // 먼저 온 답을 쓰고 나머지는 끊음
+      for (const [m, x] of live2) { if (Date.now() - x.at >= hedge) slow(m); x.ctrl.abort(); } // 먼저 온 답을 쓰고 나머지는 끊음
       slowNv.delete(sk(model));
       if (fast) goodNvFast = model; else if (goodNvModel !== model) { goodNvModel = model; console.error("[ai] NVIDIA 모델 선택:", model); }
       return { text: r.text, model, cut: r.cut };
@@ -319,6 +332,7 @@ async function nvidiaProvider(prompt, maxTokens, fast, until = Date.now() + NV_B
     if (e.gone) { deadNvModels.add(model); if (goodNvModel === model) goodNvModel = null; if (goodNvFast === model) goodNvFast = null; console.error("[ai] NVIDIA 모델 사용 불가(스킵):", model, String(e.msg).slice(0, 90)); }
     else { console.error("[ai] NVIDIA", e.code, model, String(e.msg).slice(0, 120)); if (e.code === 504) slow(model); if (e.code === 429) stop = true; }
   }
+  if (held) return held;
   throw last;
 }
 
