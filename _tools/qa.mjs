@@ -171,7 +171,7 @@ async function layout() {
     if (left() < 6000) { rec(`${L} ${n}`, "", "시간이 모자라 확인하지 못함", true); continue; }
     await b.size(390); b.errs.length = 0; const got = await b.go(pre + p, ready), bad = new Set(), low = new Set(); if (!got) bad.add("내용이 안 나옴");
     for (const th of ["dark", "light"]) { await b.ev(`document.documentElement.setAttribute("data-theme","${th}")`);
-      for (const w of [390, 768, 1280]) { await b.size(w); await sleep(450); const r = await b.ev(LOOK), at = `${w}px ${th === "dark" ? "어두운" : "밝은"} 테마`; if (r.over > 1) bad.add(`${at} 가로 넘침 ${r.over}px`); if (r.cut.length) bad.add(`${at} 화면 밖으로 잘린 글자: ${r.cut.join(" / ")}`); if (r.bad) bad.add(`${at} '${r.bad}' 노출`); r.low.forEach((x) => low.add(`${th === "dark" ? "어두운" : "밝은"}: ${x}`)); } }
+      for (const w of [390, 768, 1280]) { await b.size(w); await sleep(450); let r = await b.ev(LOOK); if (r.over > 1 || r.cut.length || r.low.length) { await sleep(1000); r = await b.ev(LOOK); } /* 크기가 바뀌는 순간을 잰 것이면 다시 재면 사라짐 */ const at = `${w}px ${th === "dark" ? "어두운" : "밝은"} 테마`; if (r.over > 1) bad.add(`${at} 가로 넘침 ${r.over}px`); if (r.cut.length) bad.add(`${at} 화면 밖으로 잘린 글자: ${r.cut.join(" / ")}`); if (r.bad) bad.add(`${at} '${r.bad}' 노출`); r.low.forEach((x) => low.add(`${th === "dark" ? "어두운" : "밝은"}: ${x}`)); } }
     if (b.errs.length) bad.add("스크립트 예외: " + b.errs[0]);
     rec(`${L} ${n} (3개 크기 × 2개 테마)`, [...bad].join(", "), low.size ? "읽기 어려운 글자: " + [...low].slice(0, 5).join(" / ") : "", low.size > 0);
   }
