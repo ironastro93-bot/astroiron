@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 ce5179a210)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 3b55e29beb)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -2057,7 +2057,7 @@ function ppSession(now){
   if(m>=240&&m<570)return{k:"pre",t:"Pre-market"};if(m>=570&&m<end)return{k:"reg",t:kind==="half"?"Regular session (1 p.m. close)":"Regular session"};
   if(m>=end&&m<end+240)return{k:"post",t:"After-hours"};return{k:"closed",t:"Market closed"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=fc7442dafe";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=1fe0851e66";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load paper trading. Please refresh.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){

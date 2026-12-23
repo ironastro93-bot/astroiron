@@ -422,7 +422,7 @@ function ppInjectCSS(){
   .ppOkC svg path{stroke-dasharray:40;stroke-dashoffset:40;animation:ppCheck .5s .1s forwards}
   .sessBadge{font-size:9.5px;font-weight:800;padding:2px 8px;border-radius:20px;display:inline-block}
   .sessBadge.reg{background:color-mix(in srgb,var(--up) 14%,transparent);color:color-mix(in srgb,var(--up) 80%,var(--ink))}[data-theme="dark"] .sessBadge.pre,[data-theme="dark"] .sessBadge.post{color:#FBBF24}
-  .sessBadge.pre,.sessBadge.post{background:color-mix(in srgb,#F59E0B 22%,transparent);color:#B45309}
+  .sessBadge.pre,.sessBadge.post{background:color-mix(in srgb,#F59E0B 22%,transparent);color:#92400E}
   [data-theme="dark"] .sessBadge.pre,[data-theme="dark"] .sessBadge.post{color:#FBBF24}
   .sessBadge.closed{background:var(--soft);color:var(--faint)}
   .obBox{background:var(--soft);border-radius:12px;padding:8px 10px;margin-bottom:12px}
