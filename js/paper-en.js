@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 8308c8d5bc)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 605401c988)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000206; // SEC 매도 수수료 100만 달러당 $20.60(2026-04-04부터). 요율: sec.gov/rules-regulations/fee-rate-advisories
@@ -435,9 +435,9 @@ function ppInjectCSS(){
   @media(max-width:420px){.ppStatG{grid-template-columns:1fr 1fr}}
   .ppStat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px}
   .ppStat span{display:block;font-size:11px;color:var(--faint)}.ppStat b{font-size:17px;font-family:Inter;font-weight:800}
-  .ppFab{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:40;background:linear-gradient(135deg,var(--fill),color-mix(in srgb,var(--fill) 60%,#6C4CE0));color:#fff;border:none;font-size:15px;font-weight:800;padding:14px 40px;border-radius:30px;box-shadow:0 10px 30px rgba(59,91,219,.4);cursor:pointer;transition:.15s}
+  .ppFab{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,calc(var(--ck,0px) + 10px));z-index:40;background:linear-gradient(135deg,var(--fill),color-mix(in srgb,var(--fill) 60%,#6C4CE0));color:#fff;border:none;font-size:15px;font-weight:800;padding:14px 40px;border-radius:30px;box-shadow:0 10px 30px rgba(59,91,219,.4);cursor:pointer;transition:.15s}
   .ppFab:active{transform:translateX(-50%) scale(.96)}
-  @media(max-width:640px){.ppFab{left:16px;transform:none;bottom:calc(76px + env(safe-area-inset-bottom,0px));padding:14px 24px}.ppFab:active{transform:scale(.96)}}
+  @media(max-width:640px){.ppFab{left:16px;transform:none;bottom:max(calc(76px + env(safe-area-inset-bottom,0px)),calc(var(--ck,0px) + 10px));padding:14px 24px}.ppFab:active{transform:scale(.96)}}
   .ppSheetBg{position:fixed;inset:0;z-index:60;background:rgba(15,20,32,.5);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .22s;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
   .ppSheetBg.show{opacity:1}
   .ppCard{width:100%;max-width:480px;background:var(--bg);border-radius:22px 22px 0 0;padding:10px 20px 22px;box-shadow:0 -12px 40px rgba(0,0,0,.28);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.25,1);max-height:92vh;overflow-y:auto}

@@ -18,7 +18,11 @@
       });
     } catch (e) {}
   }
-  function close() { var b = document.getElementById("cookieBar"); if (b) b.remove(); }
+  function lifted() { // 안내가 화면 아래에서 차지한 높이. 아래에 붙는 버튼(모의투자 주문하기)이 이만큼 올라가 가려지지 않게 한다
+    var b = document.getElementById("cookieBar"), r = document.documentElement.style;
+    if (b) r.setProperty("--ck", parseFloat(b.style.bottom) + b.offsetHeight + "px"); else r.removeProperty("--ck");
+  }
+  function close() { var b = document.getElementById("cookieBar"); if (b) b.remove(); lifted(); }
   function choose(v) {
     try { localStorage.setItem(KEY, v); } catch (e) {}
     close();
@@ -35,9 +39,10 @@
       : '방문 통계(Google Analytics)에 쿠키를 써도 될까요? 거부해도 모든 기능을 그대로 쓸 수 있어요. <a href="/privacy.html" style="color:var(--accent,#2563EB);text-decoration:underline">자세히</a>') +
       '</div><div style="display:flex;gap:8px"><button type="button" data-v="denied" style="' + btn + '">' + (EN ? "Decline" : "거부") + '</button><button type="button" data-v="granted" style="' + btn + '">' + (EN ? "Accept" : "동의") + "</button></div>";
     b.addEventListener("click", function (e) { var v = e.target.getAttribute && e.target.getAttribute("data-v"); if (v) choose(v); });
-    document.body.appendChild(b);
+    document.body.appendChild(b); lifted();
   }
   window.cookieSettings = show;
+  window.addEventListener("resize", lifted);
   function start() { var v = get(); if (v === "granted") loadGA(); else if (v !== "denied") (window.requestIdleCallback || setTimeout)(show, window.requestIdleCallback ? { timeout: 1500 } : 300); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
