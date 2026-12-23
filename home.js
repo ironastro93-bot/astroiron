@@ -426,6 +426,7 @@
     var pre = EN ? "/en/" : "/";
     var rows = [
       ["what-if", T("그때 샀다면 지금 얼마일까", "What if you had invested back then?"), T("5년 전 100만원이 지금 얼마인지, 환율까지 반영해 계산", "See what a past investment would be worth today")],
+      ["tax-calculator", T("미국주식 양도소득세 계산기", "Korea tax calculator for US stocks"), T("250만원 공제 뒤 낼 세금과 연말 손실 정리 효과", "Tax due after the ₩2.5M annual deduction")],
       ["screener", T("종목 찾기 · PER·배당·시가총액으로 거르기", "Stock screener"), T("배당주·저PER·신고가 근접 종목을 바로 찾기", "Find dividend, low-P/E and near-high stocks")],
       ["etf", T("ETF 비교 · 총보수·운용자산·분배율", "Compare ETFs"), T("SPY·VOO·QQQ·SCHD 등 인기 ETF 한 표에", "SPY, VOO, QQQ, SCHD and more in one table")],
       ["daily", T("어젯밤 미국 증시 마감 정리", "Latest market close recap"), T("지수·섹터·종목 등락과 그날 실적·지표", "Index, sector and stock moves for the session")],
