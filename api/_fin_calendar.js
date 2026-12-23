@@ -50,7 +50,7 @@ async function earningsPage(en) {
   const upRow = (x) => `<div class="cal-row"><span class="tm">${escH(upDay(x))}</span><span class="nm"><b>${escH(upName(x))}</b> <span class="sub">${escH(x.t)}${x.est ? (en ? " · est." : " · 추정") : ""}</span></span><a class="go" href="${en ? "/en" : ""}/earnings/${x.t.toLowerCase()}">${en ? "Earnings →" : "실적 →"}</a></div>`;
   let body = "", last = "", nReported = 0, nNext = 0, nSet = 0, nEst = 0;
   const thisWeekEnd = iso(new Date(mon.getTime() + 6 * 86400e3));
-  if (failed) body += `<p class="note">${en ? "This week's and next week's schedule could not be loaded right now. The dates by stock below are still available." : "지금 이번 주·다음 주 일정을 불러오지 못했습니다. 아래 종목별 발표일은 그대로 볼 수 있습니다."}</p>`;
+  if (failed) body += `<p class="note">${en ? "This week's and next week's schedule could not be loaded right now."+(up.length ? " The dates by stock below are still available." : "") : "지금 이번 주·다음 주 일정을 불러오지 못했습니다."+(up.length ? " 아래 종목별 발표일은 그대로 볼 수 있습니다." : "")}</p>`;
   else if (none) body += `<p>${en ? "No major US companies have a confirmed earnings date this week or next week." : "이번 주와 다음 주에는 날짜가 확정된 주요 기업 실적 발표가 없습니다."}${soon ? (en ? ` The next one is ${escH(upName(soon))} on ${escH(upDay(soon))}${soon.est ? " (estimated)" : ""}.` : ` 가장 가까운 발표는 ${escH(upDay(soon))} ${escH(upName(soon))}${soon.est ? "(추정)" : ""}입니다.`) : ""}</p>`;
   for (const r of rows) {
     if (r.date !== last) {
@@ -69,6 +69,7 @@ async function earningsPage(en) {
     body += `<div class="cal-row${done ? " done" : ""}"><span class="tm">${escH(r.symbol)}</span><span class="nm">${nm ? `<b>${escH(nm)}</b> ` : ""}<span class="sub">${escH(hourL(r.hour))} · ${escH(r.year + " Q" + r.quarter)}</span><span class="sub">${escH(sub)}${done && sur != null ? (sur >= 0 ? (en ? " ✅ beat" : " ✅ 예상 상회") : (en ? " ⚠️ miss" : " ⚠️ 예상 하회")) : ""}</span></span>`
       + (link ? `<a class="go" href="${link}">${en ? "Stock →" : "종목 →"}</a>` : "") + `</div>`;
   }
+  if (!up.length) body += `<p class="note">${en ? "The dates by stock could not be loaded right now. Please check back in a few minutes." : "지금 종목별 발표일을 불러오지 못했습니다. 몇 분 뒤 다시 확인해 주세요."}</p>`;
   // 종목별 다음 실적 발표일 (달별)
   try {
     nSet = up.filter((x) => !x.est).length; nEst = up.length - nSet;
@@ -98,7 +99,7 @@ async function earningsPage(en) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "US earnings calendar" : "미국 실적 발표 일정", item: url }] },
   ];
-  return { ttl: !failed && !(_upEarn && _upEarn.d.partial) ? 3600 : 120, html: relShell({ en, k: "earnings", title, desc: desc.slice(0, 158), url, ld,
+  return { ttl: !failed && up.length && !(_upEarn && _upEarn.d.partial) ? 3600 : 120, html: relShell({ en, k: "earnings", title, desc: desc.slice(0, 158), url, ld,
     kw: en ? "earnings calendar,earnings this week,earnings dates,EPS estimates,earnings results" : "미국 실적 발표 일정,이번주 실적발표,미국주식 실적,실적 발표일,EPS 예상치,어닝 서프라이즈",
     ogTitle: en ? "US earnings calendar this week" : "이번 주 미국 실적 발표 일정", name: en ? "Earnings calendar" : "실적 발표 일정",
     h1: en ? "US Earnings Calendar — This Week & Next" : "미국 기업 실적 발표 일정 (이번 주·다음 주)",
