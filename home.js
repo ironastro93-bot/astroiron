@@ -160,8 +160,22 @@
   if (_rms) window.renderMarketScore = function (c) {
     _rms(c);
     var sc = document.getElementById("mktScore"), nd = document.getElementById("hNeedle");
-    if (sc && nd) { var v = +sc.textContent; if (!isNaN(v)) { nd.style.transform = "rotate(" + (v / 100 * 180 - 90) + "deg)"; var g = document.getElementById("hGaugeV"); if (g) g.textContent = v; } }
+    if (sc && nd) { var v = parseFloat(sc.textContent); if (!isNaN(v)) { nd.style.transform = "rotate(" + (v / 100 * 180 - 90) + "deg)"; var g = document.getElementById("hGaugeV"); if (g) g.textContent = v; } }
+    paintBreadth(c);
   };
+  // 상승·보합·하락 종목 수 (숫자와 막대). 기준이 되는 종목 범위와 날짜를 함께 적음
+  function brRow(name, o) {
+    var w = function (k) { return (o[k] / o.n * 100).toFixed(2) + "%"; }, n = function (k) { return Number(o[k]).toLocaleString("en-US"); };
+    return '<div class="br-r"><div class="br-h"><span>' + name + '</span><b class="num">' + T("상승 ", "") + Math.round(o.up / o.n * 100) + "%" + T("", " up") + "</b></div>" +
+      '<div class="br-bar" aria-hidden="true"><i class="u" style="width:' + w("up") + '"></i><i class="f" style="width:' + w("flat") + '"></i><i class="d" style="width:' + w("down") + '"></i></div>' +
+      '<div class="br-n num"><span class="up">' + T("상승 ", "Up ") + n("up") + "</span><span>" + T("보합 ", "Flat ") + n("flat") + '</span><span class="down">' + T("하락 ", "Down ") + n("down") + "</span></div></div>";
+  }
+  function paintBreadth(c) {
+    var el = document.getElementById("hBreadth"), src = document.getElementById("hBrSrc"), b = mktBase(c); if (!el || !b) return;
+    el.innerHTML = b.all ? brRow(T("시총 20억 달러 이상", "Market cap $2B+"), b) + brRow(T("대형주 (100억 달러 이상)", "Large caps ($10B+)"), b.large) : brRow(T("주요 대형주 " + b.n + "개", b.n + " major large caps"), b);
+    if (src) src.innerHTML = b.all ? "<span>" + T("NYSE·나스닥·아메리칸 상장", "NYSE, Nasdaq, NYSE American") + "</span><span>" + SRC_Y + "</span><span>" + mdOf(b.day) + T(" 거래 기준", " session") + "</span><span data-delay>" + delayTxt() + "</span>"
+      : "<span>" + T("전체 집계를 못 받아 일부 종목만 셈", "Full count unavailable; partial list") + "</span><span>" + SRC_Y + "</span>";
+  }
   function gauge() {
     var segs = ["var(--down)", "color-mix(in srgb,var(--down) 55%,var(--hold))", "var(--hold)", "color-mix(in srgb,var(--up) 55%,var(--hold))", "var(--up)"];
     var arcs = segs.map(function (c, i) {
@@ -246,7 +260,7 @@
       var k = el.getAttribute("data-asof"), t = 0, txt = "";
       if (k === "fred") { // FRED는 일별 관측치 → 관측 날짜로 표시
         var ds = [];
-        ["dash_tr", "dash_dol", "dash_com"].forEach(function (kk) { var d = cData(kk); ((d && d.items) || []).forEach(function (it) { if (it && it.date && it.latest != null) ds.push(it.date); }); });
+        ["dash_tr"].forEach(function (kk) { var d = cData(kk); ((d && d.items) || []).forEach(function (it) { if (it && it.date && it.latest != null) ds.push(it.date); }); });
         if (ds.length) { ds.sort(); var a = mdOf(ds[0]), b = mdOf(ds[ds.length - 1]), r = a === b ? b : a + "~" + b; txt = EN ? "as of " + r : r + " 기준"; }
       } else {
         if (k === "watch") (getList("watchlist") || []).slice(0, 8).forEach(function (w) { var q = cRaw("hq_" + w.ticker); if (q && q.t > t) t = q.t; });
@@ -268,16 +282,50 @@
     [["US10Y", /^DGS10\b/, T("미 10년물", "US 10Y")], ["US2Y", /^DGS2\b/, T("미 2년물", "US 2Y")]].forEach(function (p) {
       var q = pick(tr, p[1]); if (q && q.latest != null) out.push({ k: p[0], n: p[2], v: Number(q.latest).toFixed(2) + "%", bp: q.change != null ? Math.round(q.change * 100) : null });
     });
-    var dx = pick(grp("dollar", "dash_dol", "items"), /^DTWEX/);
-    if (dx && dx.latest != null) out.push({ k: "USD", n: T("달러지수(광의)", "Broad dollar"), v: Number(dx.latest).toFixed(2), c: dx.changePercent });
+    var dx = pick(grp("dollar", "dash_fxg", "items"), /^DX-Y/);
+    if (dx && dx.latest != null) out.push({ k: "USD", n: T("달러지수", "Dollar index"), v: Number(dx.latest).toFixed(2), c: dx.changePercent });
     var krw = grp("usdkrw", "dash_fx", "usdkrw"), fx = cData("dash_fx");
     if (krw != null) out.push({ k: "KRW", n: T("원/달러", "USD/KRW"), v: "₩" + Number(krw).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }), c: fx && fx.usdkrwChg != null ? fx.usdkrwChg : null });
     var com = grp("commodity", "dash_com", "items");
-    [["GOLD", /^GC=F|^GOLD/, T("금", "Gold")], ["WTI", /^DCOILWTI/, T("WTI 유가", "WTI crude")]].forEach(function (p) { var q = pick(com, p[1]); if (q && q.latest != null) out.push({ k: p[0], n: p[2], v: money(q.latest), c: q.changePercent }); });
+    [["GOLD", /^GC=F|^GOLD/, T("금", "Gold")], ["WTI", /^CL=F/, T("WTI 유가", "WTI crude")]].forEach(function (p) { var q = pick(com, p[1]); if (q && q.latest != null) out.push({ k: p[0], n: p[2], v: money(q.latest), c: q.changePercent }); });
     var cr = grp("crypto", "dash_crypto", "crypto");
     [["BTC", /BTC|비트/i, T("비트코인", "Bitcoin")], ["ETH", /ETH|이더/i, T("이더리움", "Ethereum")]].forEach(function (p) { var q = pick(cr, p[1]); if (q && q.price != null) out.push({ k: p[0], n: p[2], v: money(q.price), c: q.changePercent }); });
     return out;
   }
+  /* ---------- 자산군 묶음: 금리 / 환율 / 원자재 / 변동성·코인 ---------- */
+  function atOf(rows) { var t = 0; rows.forEach(function (r) { if (r.at && r.at > t) t = r.at; }); if (!t) return ""; var d = new Date(t), o = { timeZone: TZ }; return d.toLocaleDateString("en-US", Object.assign({ month: "numeric", day: "numeric" }, o)) + " " + hhmm(t); }
+  function assetGroups() {
+    var tr = grp("treasury", "dash_tr", "items"), fx = grp("dollar", "dash_fxg", "items"), com = grp("commodity", "dash_com", "items"), vol = grp("vol", "dash_vol", "items"), cr = grp("crypto", "dash_crypto", "crypto");
+    var num = function (v, d) { return Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); };
+    var row = function (arr, re, name, f) { var q = pick(arr, re); return q && q.latest != null ? { k: String(q.id), n: name, v: f(q.latest), c: q.changePercent, sp: q.spark, at: q.at, date: q.date, raw: q.latest } : null; };
+    var usd = function (v) { return "$" + num(v, 2); }, ok = function (a) { return a.filter(Boolean); };
+    var rate = function (re, name) { var r = row(tr, re, name, function (v) { return num(v, 2) + "%"; }), q = pick(tr, re); if (r) { r.c = null; r.bp = q.change != null ? Math.round(q.change * 100) : null; } return r; };
+    var r2 = rate(/^DGS2\b/, T("미 국채 2년", "US 2-year")), r10 = rate(/^DGS10\b/, T("미 국채 10년", "US 10-year")), r30 = rate(/^DGS30\b/, T("미 국채 30년", "US 30-year")), rates = ok([r2, r10, r30]);
+    if (r2 && r10 && r2.date === r10.date) { var sp = Math.round((r10.raw - r2.raw) * 100); rates.push({ k: "SPREAD", n: T("10년 − 2년 차이", "10Y − 2Y spread"), v: (sp > 0 ? "+" : "") + sp + "bp", bp: r10.bp != null && r2.bp != null ? r10.bp - r2.bp : null }); }
+    var fxs = ok([row(fx, /^KRW/, T("원/달러", "USD/KRW"), function (v) { return "₩" + num(v, 1); }), row(fx, /^DX-Y/, T("달러지수(DXY)", "Dollar index (DXY)"), function (v) { return num(v, 2); }), row(fx, /^EURUSD/, T("유로/달러", "EUR/USD"), function (v) { return num(v, 4); }), row(fx, /^JPY/, T("엔/달러", "USD/JPY"), function (v) { return "¥" + num(v, 2); })]);
+    var coms = ok([row(com, /^CL=F/, T("WTI 유가 (배럴)", "WTI crude (bbl)"), usd), row(com, /^GC=F/, T("금 (온스)", "Gold (oz)"), usd), row(com, /^SI=F/, T("은 (온스)", "Silver (oz)"), usd), row(com, /^NG=F/, T("천연가스 (MMBtu)", "Natural gas (MMBtu)"), usd)]);
+    var coin = function (re, name) { var q = pick(cr, re); return q && q.price != null ? { k: q.symbol, n: name, v: money(q.price), c: q.changePercent, sp: q.spark } : null; };
+    var risk = ok([row(vol, /^\^VIX/, T("변동성 지수(VIX)", "Volatility (VIX)"), function (v) { return num(v, 2); }), coin(/BTC/, T("비트코인", "Bitcoin")), coin(/ETH/, T("이더리움", "Ethereum")), coin(/SOL/, T("솔라나", "Solana"))]);
+    var ds = rates.map(function (r) { return r.date; }).filter(Boolean).sort(), day = ds.length ? mdOf(ds[ds.length - 1]) : "";
+    return [
+      { id: "rates", t: T("금리", "Rates"), rows: rates, src: T("연준 FRED", "Fed (FRED)") + (day ? " · " + T(day + " 마감", day + " close") : "") },
+      { id: "fx", t: T("환율", "Currencies"), rows: fxs, src: SRC_Y + (atOf(fxs) ? " · " + atOf(fxs) : "") },
+      { id: "com", t: T("원자재 선물", "Commodity futures"), rows: coms, src: SRC_Y + (atOf(coms) ? " · " + atOf(coms) : "") },
+      { id: "risk", t: T("변동성 · 코인", "Volatility & crypto"), rows: risk, src: SRC_Y }
+    ];
+  }
+  window.paintAssets = function () {
+    var el = document.getElementById("dashAssets"); if (!el) return;
+    var gs = assetGroups(), late = Date.now() - (window._astT || 0) > 12000; // 12초가 지나도 비어 있으면 실패로 안내
+    if (!gs.some(function (g) { return g.rows.length; }) && !late) return;
+    var h = gs.map(function (g) {
+      return '<section class="ast-g" data-g="' + g.id + '"><h3>' + g.t + "</h3>" + (g.rows.length ? g.rows.map(function (r) {
+        var ch = tapeChg(r);
+        return '<div class="ast-r"><span class="ast-n">' + e(r.n) + '</span><span class="ast-s">' + (r.sp && r.sp.length ? spark(r.sp, r.sp[r.sp.length - 1] >= r.sp[0]) : "") + '</span><span class="ast-v num">' + e(r.v) + '</span><span class="ast-c num ' + ch.cls + '">' + (ch.t || "—") + "</span></div>";
+      }).join("") + '<p class="ast-src">' + e(g.src) + "</p>" : late ? '<p class="ast-src">' + T("지금은 불러오지 못했어요", "Couldn't load right now") + "</p>" : '<div class="skel" style="height:96px"></div>') + "</section>";
+    }).join("");
+    if (el._h !== h) { el._h = h; el.innerHTML = h; }
+  };
   function tapeChg(it) {
     if (it.bp != null) return { t: (it.bp > 0 ? "▲ " : it.bp < 0 ? "▼ " : "") + Math.abs(it.bp) + "bp", cls: it.bp > 0 ? "up" : it.bp < 0 ? "down" : "" };
     if (it.c == null || isNaN(it.c)) return { t: "", cls: "" };
@@ -360,7 +408,7 @@
     try { if (_pp) _pp.apply(this, arguments); } catch (x) {}
     var c = window._collected; // 시세 칸(pulseStrip)을 상단 띠로 옮겼으니, 지수 선택 칸은 여기서 직접 갱신
     if (c && c.indices && !document.getElementById("pulseStrip") && document.getElementById("idxBoard")) { try { window.paintIdxBoard(c.indices); } catch (x) {} }
-    paintTape(); stampAll(); paintStory();
+    paintTape(); paintAssets(); stampAll(); paintStory();
   };
   var _rr = window.renderRank;
   if (_rr) window.renderRank = function () { var r = _rr.apply(this, arguments); stampAll(); return r; };
@@ -449,15 +497,16 @@
     var hero =
       '<section class="card h-hero" aria-label="' + T("주요 지수", "Major indexes") + '"><div id="homeHero" class="hc"><div class="hc-head"><div class="skel" style="height:14px;width:120px"></div><div class="skel" style="height:40px;width:220px;margin-top:10px"></div></div><div class="hc-plot"><div class="skel" style="height:100%"></div></div></div>' +
       '<div id="idxBoard" class="idxgrid h-idx" role="group" aria-label="' + T("지수 선택", "Choose index") + '">' + skelIdx + "</div>" + stamp([T("지수 추종 ETF", "Index ETFs") + " · " + SRC_Y, "@delay"], "dash_idx") + "</section>";
+    window._astT = Date.now(); setTimeout(function () { paintAssets(); }, 12500);
     var main =
+      '<section class="card h-sec h-ast" data-o="1"><div class="sec-h"><h2>' + T("금리 · 환율 · 원자재", "Rates, currencies & commodities") + '</h2><span class="sec-note">' + T("전일 대비", "vs previous close") + '</span></div><div id="dashAssets" class="ast"><div class="skel" style="height:300px;grid-column:1/-1"></div></div></section>' +
       blk({ o: 10, title: T("섹터 히트맵", "Sector heatmap"), extra: '<span class="sec-note">' + T("SPDR 섹터 ETF", "SPDR sector ETFs") + "</span>", id: "dashSectors", src: Q, key: "dash_sectors" }) +
       blk({ o: 3, pair: 1, title: T("급등락 종목", "Top movers"), extra: '<div class="seg" role="tablist"><button type="button" role="tab" class="mv-tab' + ((window._mvTab || "up") === "up" ? " on" : "") + '" data-t="up" onclick="mvTab(\'up\')">' + T("상승", "Gainers") + '</button><button type="button" role="tab" class="mv-tab' + (window._mvTab === "down" ? " on" : "") + '" data-t="down" onclick="mvTab(\'down\')">' + T("하락", "Losers") + "</button></div>", id: "hMovers", cls: "mv-row", body: '<div class="skel" style="height:150px;flex:1"></div>', src: Q, key: "dash_movers" }) +
       blk({ o: 6, pair: 1, title: T("실시간 인기 종목", "Trending now") + ' <span class="live"><span class="live-dot"></span>LIVE</span>', extra: '<span class="sec-note">' + T("거래량 순", "By volume") + "</span>", id: "dashRank", src: Q, key: "dash_rank" }) +
-      '<section class="card h-sec" data-o="11"><div class="sec-h"><h2>' + T("금리 · 달러 · 원자재", "Rates, dollar & commodities") + '</h2></div><div id="dashTreasury"></div><div id="dashMacro"></div>' + stamp([T("FRED 일별 데이터", "FRED daily data"), T("금·은 COMEX 선물", "Gold & silver: COMEX futures")], "fred") + "</section>" +
       (recent.length ? '<section class="h-recent" data-o="12"><h2>' + T("최근 본 종목", "Recently viewed") + '</h2><div class="wl-row">' + recent.map(function (r) { return '<button type="button" class="wl" onclick="loadStock(\'' + e(r.ticker) + '\')">' + logo(r.ticker, 26) + '<span class="wl-sym">' + e(r.ticker) + "</span></button>"; }).join("") + "</div></section>" : "");
     var side =
       '<section class="card h-sec h-mood h-pair" data-o="2"><div class="sec-h"><h2>' + T("시장 분위기", "Market mood") + '</h2><span class="sec-note">' + T("상승 종목 비율", "Share of stocks up") + "</span></div>" + gauge() +
-      '<div class="mood-l"><span id="mktSentiment">' + T("집계 중", "Calculating") + '</span><span id="mktScore" class="mood-pill">–</span></div><div id="mktSummary" class="mood-s"></div>' + stamp([T("추종 종목 등락 기준", "From tracked stocks"), T("참고용", "For reference")], "dash_idx") + "</section>" +
+      '<div class="mood-l"><span id="mktSentiment">' + T("집계 중", "Calculating") + '</span><span id="mktScore" class="mood-pill">–</span></div><div id="mktSummary" class="mood-s"></div><div id="hBreadth" class="br"></div><div class="h-src" id="hBrSrc"></div></section>' +
       (watch.length ? '<section class="card h-sec" data-o="5"><div class="sec-h"><h2>' + T("내 관심종목", "My watchlist") + '</h2><button class="sec-link" onclick="switchView(\'watchlist\')">' + T("전체 보기", "See all") + ' →</button></div><div class="wl-row">' +
         watch.slice(0, 8).map(function (w) { return '<button type="button" class="wl" onclick="loadStock(\'' + e(w.ticker) + '\')">' + logo(w.ticker, 30) + '<span class="wl-sym">' + e(w.ticker) + '</span><span id="hwq_' + e(w.ticker) + '" class="wl-q">·</span></button>'; }).join("") + "</div>" + stamp(Q, "watch") + "</section>" : "") +
       (brief ? '<div class="h-brief" data-o="4">' + brief + "</div>" : "") +

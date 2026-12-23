@@ -279,6 +279,14 @@ async function flowChecks() {
         if (await ev(ga)) return "거부했는데 GA4를 불러옴";
         if (await ev(`!!document.getElementById("cookieBar")||localStorage.getItem("cookieConsent")!=="denied"`)) return "거부가 저장되지 않음";
       });
+      await flow(`${lang} 홈: 금리·환율·원자재 묶음, 상승·하락 종목 수`, async () => {
+        await nav(pre + "/");
+        if (!(await waitFor(`document.querySelectorAll("#dashAssets .ast-r").length>=15`, 15000))) return "자산 묶음에 빈 줄이 있음: " + (await ev(`document.querySelectorAll("#dashAssets .ast-r").length`));
+        if (!(await waitFor(`document.querySelectorAll("#hBreadth .br-r").length===2`, 15000))) return "시장 전체 상승·하락 집계가 없음";
+        const b = await ev(`(function(){var r=document.querySelector("#hBreadth .br-r"),n=[].map.call(r.querySelectorAll(".br-n span"),function(x){return +x.textContent.replace(/[^0-9]/g,"")});return {n:n,p:parseInt(r.querySelector("b").textContent.replace(/[^0-9]/g,"")),s:parseInt(document.getElementById("mktScore").textContent)}})()`);
+        const t = b.n[0] + b.n[1] + b.n[2], p = Math.round((b.n[0] / t) * 100);
+        if (t < 1000 || p !== b.p || p !== b.s) return "비율이 종목 수와 맞지 않음: " + JSON.stringify(b);
+      });
       await flow(`${lang} 가격 알림 입력 검증·등록·도달 감지(NVDA)`, async () => {
         await nav(pre + "/stock/NVDA");
         if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "개요 탭에 목표가 입력칸이 없음";

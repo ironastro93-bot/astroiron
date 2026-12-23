@@ -262,4 +262,4 @@ async function etfPage(en) {
   return { ttl: rows.every((r) => r.er != null) ? 3600 : 300, html };
 }
 
-export { SECTOR_KO, capFmt, etfPage, fundFor, fundMap, fundOne, hl52One, hl52Page, pctF, screenerPage };
+export { SECTOR_KO, capFmt, etfPage, fundFor, fundMap, fundOne, hl52One, hl52Page, pctF, screenerPage, yCrumb };

@@ -3,6 +3,8 @@
 // [필수] Vercel 환경변수: FRED_API_KEY (https://fred.stlouisfed.org/docs/api/api_key.html)
 // 키 없으면 503 + 안내. 앱은 죽지 않음.
 
+import { yQuotes } from "./_fin_live.js";
+
 const FRED = "https://api.stlouisfed.org/fred/series/observations";
 const KEY = process.env.FRED_API_KEY;
 const TIMEOUT = 8000;
@@ -21,9 +23,17 @@ const SERIES = {
     // FRED의 LBMA 금·은 시세(GOLDAMGBD228NLBM·SLVPRUSD)는 2022년 제공 중단 → COMEX 선물 일봉(Yahoo)
     ["GC=F", "금 ($/oz)", "$", "yahoo"],
     ["SI=F", "은 ($/oz)", "$", "yahoo"],
-    ["DCOILWTICO", "WTI 유가 ($/bbl)", "$"],
-    ["DHHNGSP", "천연가스 ($/MMBtu)", "$"],
+    // FRED의 유가·가스 현물은 일주일쯤 늦게 올라옴 → NYMEX 선물
+    ["CL=F", "WTI 유가 ($/bbl)", "$", "yahoo"],
+    ["NG=F", "천연가스 ($/MMBtu)", "$", "yahoo"],
   ],
+  fx: [
+    ["KRW=X", "원/달러", "", "yahoo"],
+    ["DX-Y.NYB", "달러인덱스", "", "yahoo"],
+    ["EURUSD=X", "유로/달러", "", "yahoo"],
+    ["JPY=X", "엔/달러", "", "yahoo"],
+  ],
+  vol: [["^VIX", "변동성 지수(VIX)", "", "yahoo"]],
 };
 
 async function fetchSeries(id) {
@@ -63,7 +73,7 @@ async function fetchYahoo(sym) {
       const ts = y?.timestamp || [], cl = y?.indicators?.quote?.[0]?.close || [];
       const pts = ts.map((t, i) => [t, cl[i]]).filter((p) => p[1] != null);
       if (pts.length < 2) continue;
-      const vals = pts.map((p) => Math.round(p[1] * 100) / 100);
+      const vals = pts.map((p) => Math.round(p[1] * 1e4) / 1e4);
       const latest = vals[vals.length - 1], prev = vals[vals.length - 2], change = latest - prev;
       const at = y?.meta?.regularMarketTime || pts[pts.length - 1][0];
       const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(at * 1000));
@@ -79,18 +89,24 @@ export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Headers","Content-Type");
   if(req.method==="OPTIONS")return res.status(204).end();
   const { group } = req.query;
-  if (!KEY) return res.status(503).json({ error: "거시 데이터 서버가 설정되지 않았어요. 운영자: FRED_API_KEY를 등록해 주세요.", noKey: true });
+  if (!KEY && !(SERIES[group] || []).every((x) => x[3] === "yahoo")) return res.status(503).json({ error: "거시 데이터 서버가 설정되지 않았어요. 운영자: FRED_API_KEY를 등록해 주세요.", noKey: true });
 
   const list = SERIES[group];
-  if (!list) return res.status(400).json({ error: "지원하지 않는 그룹입니다. (treasury|dollar|commodity)" });
+  if (!list) return res.status(400).json({ error: "지원하지 않는 그룹입니다. (treasury|dollar|commodity|fx|vol)" });
 
   try {
     // 시리즈를 동시에 받아 응답 시간 단축, 일별 데이터라 엣지에서 15분 캐시
+    const ys = list.filter((x) => x[3] === "yahoo").map((x) => x[0]), live = ys.length ? yQuotes(ys).catch(() => ({})) : {};
     const out = await Promise.all(list.map(async ([id, name, unit, src]) => {
-      const d = src === "yahoo" ? await fetchYahoo(id) : await fetchSeries(id);
+      let d = src === "yahoo" ? await fetchYahoo(id) : await fetchSeries(id);
+      if (src === "yahoo") {
+        const q = (await live)[id];
+        if (q) d = { spark: [], ...d, ...q, ...(q.at ? { date: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(q.at)) } : {}) };
+        else if (d && id.endsWith("=F")) d = { ...d, change: null, changePercent: null }; // 월물이 바뀐 날의 가짜 등락률을 보여 주지 않음
+      }
       return { id, name, unit, ...(d || { latest: null, change: null, changePercent: null, spark: [] }) };
     }));
-    if (out.some((x) => x.latest != null)) res.setHeader("Cache-Control", "public, max-age=300, s-maxage=900, stale-while-revalidate=3600");
+    if (out.some((x) => x.latest != null)) res.setHeader("Cache-Control", ys.length ? "public, max-age=60, s-maxage=120, stale-while-revalidate=300" : "public, max-age=300, s-maxage=900, stale-while-revalidate=3600");
     return res.status(200).json({ group, items: out });
   } catch (e) {
     return res.status(500).json({ error: "거시 데이터를 불러오지 못했어요." });

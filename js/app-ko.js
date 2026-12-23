@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 41e4ee98d8)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 38db8027ef)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -744,7 +744,7 @@ async function pollHome(){
     if(cry&&cry.crypto){cSet("dash_crypto",cry);updateQuoteCells(cry.crypto)}
     let rk=null;window._pollN=(window._pollN||0)+1;
     if(window._pollN%4===0){try{rk=await finApi("ranking");if(rk&&rk.ranking){cSet("dash_rank",rk);renderRank(rk.ranking)}}catch{}}
-    if(idx&&idx.indices)renderMarketScore({indices:idx.indices,movers:(rk&&rk.ranking)||(window._collected&&window._collected.movers)||[]});
+    if(idx&&idx.indices){loadBreadth();renderMarketScore(Object.assign({},window._collected,{indices:idx.indices}))}
     if(window._collected){if(idx&&idx.indices)window._collected.indices=idx.indices;if(cry&&cry.crypto)window._collected.crypto=cry.crypto;}paintPulse();updatePulse("live");window._pulseFail=0;
   }catch(e){
     updatePulse("error");
@@ -902,6 +902,8 @@ async function loadDashboard(){
   (async()=>{try{const d=cGet("dash_fx")||await finApi("fx");cSet("dash_fx",d);collected.usdkrw=d.usdkrw;paintPulse()}catch(e){}})();
   // 미국 주식 히트맵 (시장 상세)
   if(state.homeMore)(async()=>{try{const d=cGet("dash_movers")||await finApi("movers");cSet("dash_movers",d);collected.movers=d.movers;renderHeat("dashMovers",d.movers);renderMarketScore(collected)}catch(e){fill("dashMovers",errHtml(e.message))}})();
+  // 시장 전체 상승·하락 종목 수
+  loadBreadth();
   // 인기 종목 랭킹(넓은 유니버스, 더보기)
   (async()=>{try{window._rankShow=6;const d=cGet("dash_rank")||await finApi("ranking");cSet("dash_rank",d);renderRank(d.ranking)}catch(e){renderRank([])}})();
   // 섹터 ETF (시장 상세)
@@ -910,8 +912,10 @@ async function loadDashboard(){
   if(state.homeMore)(async()=>{try{const d=cGet("dash_tr")||await macroApi("treasury");cSet("dash_tr",d);collected.treasury=d.items;
     fill("dashTreasury",`<div style="display:flex;flex-wrap:wrap">${d.items.map(it=>quoteCard(it.name,"",it.latest,it.changePercent,it.spark,"%")).join("")}</div>`);maybeSummary(collected);
   }catch(e){fill("dashTreasury",errHtml(e.noKey?"국채 금리는 FRED_API_KEY 등록 후 표시됩니다.":e.message))}})();
+  // 변동성 지수
+  if(state.homeMore)(async()=>{try{const d=cGet("dash_vol")||await macroApi("vol");cSet("dash_vol",d);collected.vol=d.items;paintPulse()}catch(e){if(window.paintAssets)paintAssets()}})();
   // 달러+원자재 (시장 상세)
-  if(state.homeMore)(async()=>{try{const [dol,com]=await Promise.all([cGet("dash_dol")||macroApi("dollar"),cGet("dash_com")||macroApi("commodity")]);cSet("dash_dol",dol);cSet("dash_com",com);
+  if(state.homeMore)(async()=>{try{const [dol,com]=await Promise.all([cGet("dash_fxg")||macroApi("fx"),cGet("dash_com")||macroApi("commodity")]);cSet("dash_fxg",dol);cSet("dash_com",com);
     collected.dollar=dol.items;collected.commodity=com.items;
     const all=[...dol.items,...com.items];
     fill("dashMacro",`<div style="display:flex;flex-wrap:wrap">${all.map(it=>quoteCard(it.name,"",it.latest,it.changePercent,it.spark,it.unit)).join("")}</div>`);maybeSummary(collected);
@@ -957,13 +961,22 @@ function updatePulse(st){
   else{el.innerHTML=`<span class="live-dot" style="background:#EF4444;animation:none"></span> 재연결 중… 곧 다시 시도합니다${window._pulseAt?" · 최근 "+window._pulseAt:""}`;el.style.color="var(--sub)"}
 }
 // AI 시장 점수(추종 종목 등락 breadth) + 인기 종목 + 네이티브 광고
+// 시장 전체(시총 20억 달러 이상) 집계가 있으면 그것을, 없으면 추종 대형주를 기준으로 씀. 지수 ETF는 종목이 아니므로 세지 않음
+function mktBase(c){
+  const b=window._brd;if(b&&b.mid&&b.mid.n&&Date.now()-(window._brdAt||0)<30*6e4)return Object.assign({all:1},b.mid,{day:b.day,at:b.at,large:b.large});
+  const m=(c&&c.movers||[]).filter(x=>x&&x.changePercent!=null);if(!m.length)return null;
+  const up=m.filter(x=>x.changePercent>0).length,down=m.filter(x=>x.changePercent<0).length;return {all:0,n:m.length,up,down,flat:m.length-up-down};
+}
+async function loadBreadth(){
+  if(window._brd&&Date.now()-window._brdAt<12e4||window._brdBusy)return;window._brdBusy=1;
+  try{const d=await finApi("breadth");if(d&&d.mid){window._brd=d;window._brdAt=Date.now();if(state.view==="home")renderMarketScore(window._collected||{})}}catch(e){}finally{window._brdBusy=0}
+}
 function renderMarketScore(c){
-  const all=[];[...(c.movers||[]),...(c.indices||[])].forEach(x=>{if(x&&x.changePercent!=null)all.push(x)});
-  if(!all.length)return;
-  const ups=all.filter(x=>x.changePercent>=0).length;const score=Math.round(ups/all.length*100);
-  const sen=score>=70?["강세 우세","var(--up)"]:score>=56?["매수 우위","#E86A3A"]:score>=45?["중립 · 관망","#94A3B8"]:score>=30?["매도 우위","#5B7FD0"]:["약세 우세","var(--down)"];
+  const b=mktBase(c);if(!b)return;
+  const score=Math.round(b.up/b.n*100);
+  const sen=score>=70?["대부분 상승","var(--up)"]:score>=56?["상승 종목 우세","#E86A3A"]:score>=45?["비슷하게 갈림","#94A3B8"]:score>=30?["하락 종목 우세","#5B7FD0"]:["대부분 하락","var(--down)"];
   const se=document.getElementById("mktSentiment");if(se)se.textContent=sen[0];
-  const sc=document.getElementById("mktScore");if(sc){sc.textContent=score;sc.style.background="color-mix(in srgb,"+sen[1]+" 66%,#000)"}
+  const sc=document.getElementById("mktScore");if(sc){sc.textContent=score+"%";sc.style.background="color-mix(in srgb,"+sen[1]+" 66%,#000)"}
   try{paintAutoSummary(c)}catch(e){}
 }
 function volFmt(v){if(v==null)return "—";if(v>=1e8)return (v/1e8).toFixed(2)+"억 주";if(v>=1e4)return Math.round(v/1e4).toLocaleString()+"만 주";return Math.round(v).toLocaleString()+" 주"}
@@ -992,8 +1005,7 @@ function mktAutoSummary(c){
   const idx=(c.indices||[]).filter(x=>x&&x.changePercent!=null);
   if(!idx.length)return "";
   // 점수(renderMarketScore)와 '동일한 유니버스·동일한 구간'으로 문구 결정 → 라벨과 요약이 절대 안 어긋남
-  const all=[...(c.movers||[]),...idx].filter(x=>x&&x.changePercent!=null);
-  const upPct=Math.round(all.filter(x=>x.changePercent>=0).length/all.length*100);
+  const bs=mktBase(c);if(!bs)return "";const upPct=Math.round(bs.up/bs.n*100);
   const head=upPct>=70?"상승 종목이 우세한 강세 흐름이에요.":upPct>=56?"상승 종목이 조금 더 많아요.":upPct>=45?"상승·하락이 팽팽한 혼조세예요.":upPct>=30?"하락 종목이 조금 더 많아요.":"하락 종목이 우세한 약세 흐름이에요.";
   const brief=idx.slice(0,3).map(x=>x.name+" "+(x.changePercent>=0?"+":"")+(+x.changePercent).toFixed(1)+"%").join("  ·  ");
   let extra="";

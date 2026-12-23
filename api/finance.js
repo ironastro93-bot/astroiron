@@ -11,6 +11,7 @@ import { dividendsPage, earningsPage } from "./_fin_calendar.js";
 import { compareIndexPage, comparePage } from "./_fin_compare.js";
 import { SNAP_TOK, SNAP_URL, _snapState, addDays, dailyPage, dailySitemap, etDayOf, monthlyPage, pooled, setSnapState, snapCmd, weeklyPage, weeklySitemap } from "./_fin_recap.js";
 import { fundFor, etfPage, hl52Page, screenerPage } from "./_fin_screens.js";
+import { breadth } from "./_fin_live.js";
 import { valuation } from "./_metrics.js";
 import { adrCapUsd, earnPage, fxToUsd, listCurrency, nextDiv, nextEarn, stockPage, usdRange } from "./_fin_stock.js";
 import { compareOgPng, recapOgPng, stockOgPng } from "./_fin_og.js";
@@ -353,6 +354,7 @@ export default async function handler(req, res) {
         return res.status(200).json({ ranking: rows, source: "Yahoo Finance", sortBy: "volume", count: rows.length });
       }
       case "sectors": { const rows = await heatList(SECTORS); rows.sort((a, b) => (b.changePercent ?? -999) - (a.changePercent ?? -999)); if (most(rows, "changePercent")) edge(res, 30, 60); return res.status(200).json({ sectors: rows }); }
+      case "breadth": { const b = await breadth(); if (!b) return res.status(503).json({ error: "상승·하락 종목 수를 불러오지 못했어요." }); edge(res, 60, 120); return res.status(200).json(b); }
       case "crypto": {
         const sparks = await yahooSpark(CRYPTO.map((x) => x[0]));
         if (CRYPTO.every((x) => sparks[x[0]]?.price != null)) edge(res, 10, 20);

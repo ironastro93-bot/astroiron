@@ -3,7 +3,7 @@
 //   node _tools/data-check.mjs --unit              계산식 시험만(인터넷 불필요)
 //   node _tools/data-check.mjs --base http://127.0.0.1:4878 --only KO,TSM
 // 읽기 전용. Finnhub 한도(분당 60회)를 넘지 않게 종목을 두 개씩만 확인. 알림 발송 주소는 부르지 않음
-import { metricIssues, quoteStale, valuation } from "../api/_metrics.js";
+import { countBreadth, metricIssues, quoteStale, valuation } from "../api/_metrics.js";
 import { divTtm } from "../api/_fin_core.js";
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 const BASE = (arg("--base") || "https://astroiron.com").replace(/\/$/, "");
@@ -30,6 +30,12 @@ const near = (a, b, tol) => a != null && b != null && Math.abs(a / b - 1) <= tol
   ok("주말 지난 시세는 정상, 6일 지난 시세는 오래됨", !quoteStale(Date.now() - 3 * 86400e3) && quoteStale(Date.now() - 6 * 86400e3) && quoteStale(null));
   ok("대만 달러 52주 범위를 찾아냄", metricIssues({ price: 358, hi: 2590, lo: 1415 }).length === 1);
   ok("정상 값은 통과", metricIssues({ price: 92.78, hi: 100.56, lo: 67.27, per: 27.37, eps: 3.39, epsCurrency: "USD", dps: 2.12, yld: 2.285 }).length === 0);
+  const T0 = Date.UTC(2026, 11, 22, 21) / 1000, S = (i, p, o = {}) => ({ symbol: "S" + i, regularMarketChangePercent: p, marketCap: i < 400 ? 20e9 : 3e9, regularMarketTime: T0, ...o });
+  const base = Array.from({ length: 1200 }, (_, i) => S(i, i % 4 === 0 ? -1 : i % 4 === 1 ? 0 : 1)), b0 = countBreadth(base);
+  ok("상승·보합·하락을 따로 셈", b0.mid.n === 1200 && b0.mid.up === 600 && b0.mid.flat === 300 && b0.mid.down === 300 && b0.large.n === 400 && b0.day === "2026-12-22");
+  const b1 = countBreadth([...base, base[0], S(0, 5, { symbol: "JPM-PC" }), S(0, 5, { symbol: "OLD", regularMarketTime: T0 - 3 * 86400 }), S(0, null, { symbol: "NUL" }), S(0, 5, { symbol: "NOCAP", marketCap: undefined }), S(0, 5, { symbol: "BRK-B" })]);
+  ok("중복·우선주·거래 멈춘 종목·빈 값은 빼고 BRK-B는 셈", b1.mid.n === 1201 && b1.mid.up === 601);
+  ok("종목이 너무 적으면 집계하지 않음", countBreadth(base.slice(0, 200)) === null && countBreadth([]) === null);
 }
 console.log(`계산식 ${pass}개 통과, ${fails.length}개 실패`);
 
@@ -37,6 +43,14 @@ console.log(`계산식 ${pass}개 통과, ${fails.length}개 실패`);
 if (!process.argv.includes("--unit")) {
   const get = async (u) => { for (let i = 0; i < 2; i++) { try { const r = await fetch(BASE + u, { signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.text(); } catch { /* 한 번 더 */ } await new Promise((s) => setTimeout(s, 1500)); } return null; };
   const json = async (u) => { try { return JSON.parse(await get(u)); } catch { return null; } };
+  {
+    const [b, com, fx, vol, one] = await Promise.all([json("/api/finance?type=breadth"), json("/api/macro?group=commodity"), json("/api/macro?group=fx"), json("/api/macro?group=vol"), json("/api/finance?type=fx")]);
+    ok("상승·하락 종목 수의 합 = 전체", !!b && [b.mid, b.large].every((x) => x.up + x.down + x.flat === x.n) && b.large.n < b.mid.n, JSON.stringify(b || null));
+    ok("상승·하락 집계 날짜가 최근", !!b && !quoteStale(b.at), b && b.day);
+    for (const [g, d] of [["원자재", com], ["환율", fx], ["변동성", vol]]) for (const x of (d && d.items) || [{ name: g + " 응답 없음" }])
+      ok("시장 자료가 최근 값: " + x.name, x.latest > 0 && !quoteStale(x.at) && Math.abs(x.changePercent) < 25, [x.latest, x.date, x.changePercent].join(" "));
+    const k = ((fx && fx.items) || []).find((x) => x.id === "KRW=X"); ok("원/달러가 화면마다 같음", !!k && !!one && near(k.latest, one.usdkrw, 0.005), (k && k.latest) + " vs " + (one && one.usdkrw));
+  }
   const N = (s) => { const m = String(s ?? "").replace(/,/g, "").match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; };
   const [scr, etf, div] = await Promise.all([get("/screener"), get("/etf"), get("/dividends")]);
   const tbl = (h) => { try { return JSON.parse(h.match(/id="tbl-data">([\s\S]*?)<\/script>/)[1]).rows; } catch { return []; } };

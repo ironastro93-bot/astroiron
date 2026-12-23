@@ -34,3 +34,19 @@ export function metricIssues(x) {
   if (x.yld > 60) out.push(`배당수익률 ${x.yld}% 비정상`);
   return out;
 }
+
+// 상승·하락 종목 수. 우선주·워런트와 마지막 거래일에 거래되지 않은 종목은 빼고, 보합은 따로 셈
+export function countBreadth(quotes) {
+  const day = (t) => new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const seen = new Set(), rows = [];
+  for (const q of quotes || []) {
+    if (!q || seen.has(q.symbol) || /-(P[A-Z]?|W[A-Z]?|U|R)$/.test(q.symbol)) continue;
+    if (![q.regularMarketChangePercent, q.marketCap, q.regularMarketTime].every((v) => typeof v === "number" && isFinite(v))) continue;
+    seen.add(q.symbol); rows.push(q);
+  }
+  if (!rows.length) return null;
+  const at = rows.reduce((a, q) => Math.max(a, q.regularMarketTime), 0), d = day(at);
+  const count = (cap) => { const o = { n: 0, up: 0, down: 0, flat: 0 }; for (const q of rows) { if (q.marketCap < cap || day(q.regularMarketTime) !== d) continue; o.n++; const p = q.regularMarketChangePercent; o[p > 0 ? "up" : p < 0 ? "down" : "flat"]++; } return o; };
+  const mid = count(2e9), large = count(10e9);
+  return mid.n < 1000 || large.n < 300 ? null : { day: d, at: at * 1000, mid, large }; // 너무 적으면 자료 이상
+}
