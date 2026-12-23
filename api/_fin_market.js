@@ -33,6 +33,9 @@ async function yahooCandles(sym, period) {
   const ts = res?.timestamp || [];
   const q = res?.indicators?.quote?.[0] || {};
   const op = q.open || [], hi = q.high || [], lo = q.low || [], cl = q.close || [], vol = q.volume || [];
+  // Yahoo는 마감 뒤에도 최근 거래일의 일봉 종가를 한동안 비워 둠 → 같은 날 마감 현재가로 채움(안 그러면 그날 봉이 통째로 빠짐)
+  const k = ts.length - 1, m = res?.meta, dOf = (t) => new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  if (interval === "1d" && k >= 0 && cl[k] == null && m?.regularMarketPrice > 0 && m.regularMarketTime && dOf(ts[k]) === dOf(m.regularMarketTime)) cl[k] = m.regularMarketPrice;
   let rows = ts.map((t, i) => ({ t, o: op[i], h: hi[i], l: lo[i], c: cl[i], v: vol[i] })).filter((x) => x.c != null && !isNaN(x.c));
   if (!rows.length) return [];
   if (rows.length > 500) rows = rows.slice(rows.length - 500); // 지표 정확도 위해 다운샘플 대신 최근 500개
@@ -104,6 +107,28 @@ async function filingsOnce(ticker) {
       }
     }
     return out;
+  } finally { t.done(); }
+}
+
+// 8-K(미국 기업)·6-K(해외 기업) 접수 시각과 항목. 주가가 움직인 날과 맞춰 볼 때 씀
+const ITEM_8K = { "1.01": "주요 계약", "1.02": "계약 종료", "1.03": "파산·회생", "1.05": "사이버 보안 사고", "2.01": "인수·매각 완료", "2.02": "실적 발표", "2.05": "구조조정", "2.06": "자산 손상", "3.01": "상장 규정 관련", "4.02": "재무제표 정정", "5.02": "임원 변동", "7.01": "투자자 설명 자료", "8.01": "기타 주요 사항" };
+const _feCache = new Map();
+async function filingEvents(ticker) {
+  const hit = _feCache.get(ticker); if (hit && Date.now() - hit.t < 1800e3) return hit.d;
+  const cik = (await loadCikMap())[ticker]; if (!cik) return [];
+  const t = withTimeout();
+  try {
+    const r = await fetch(`https://data.sec.gov/submissions/CIK${cik}.json`, { signal: t.signal, headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
+    if (!r.ok) throw new Error("SEC " + r.status);
+    const rec = (await r.json()).filings?.recent, d = [], min = Date.now() - 380 * 86400e3;
+    for (let i = 0; rec && i < rec.form.length; i++) {
+      if (rec.form[i] !== "8-K" && rec.form[i] !== "6-K") continue;
+      const at = Date.parse(rec.acceptanceDateTime?.[i] || ""); if (!at || at < min) continue;
+      const items = String(rec.items?.[i] || "").split(",").map((x) => x.trim()).filter((x) => ITEM_8K[x]);
+      d.push({ at, form: rec.form[i], items, label: items.map((x) => ITEM_8K[x]).join("·") || "수시 공시", url: `https://www.sec.gov/Archives/edgar/data/${parseInt(cik)}/${rec.accessionNumber[i].replace(/-/g, "")}/${rec.primaryDocument[i]}` });
+    }
+    if (_feCache.size > 300) _feCache.clear();
+    _feCache.set(ticker, { t: Date.now(), d }); return d;
   } finally { t.done(); }
 }
 
@@ -236,4 +261,4 @@ async function stockNames() {
   return out;
 }
 
-export { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, earnBook, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };
+export { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, earnBook, filingEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };

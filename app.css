@@ -425,6 +425,19 @@ footer{margin-top:48px;border-radius:16px;background:var(--charcoal-d);color:var
   .g-val{position:absolute;left:0;right:0;bottom:-6px;text-align:center;font-size:28px;font-weight:800;letter-spacing:-.03em;pointer-events:none;display:none}
   .mood-l{display:flex;align-items:center;justify-content:center;gap:var(--s2);margin-top:var(--s3);font-size:20px;font-weight:800;letter-spacing:-.02em}
   .mood-pill{min-width:44px;height:30px;padding:0 10px;border-radius:var(--r-pill);display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#fff;background:var(--hold)}
+  .bm{margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid var(--line)}
+  .bm h2{font-size:16px;margin:0 0 6px}
+  .bm-p{margin:0 0 10px;font-size:12.5px;line-height:1.6;color:var(--sub)}.bm-s{margin:10px 0 0;font-size:11px;line-height:1.6;color:var(--faint)}
+  .bm-i{border-bottom:1px solid var(--line)}
+  .bm-b{display:grid;grid-template-columns:200px minmax(0,1fr) auto;align-items:center;gap:var(--s3);width:100%;min-height:48px;padding:8px 4px;border:0;background:none;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+  .bm-b:hover,.bm-i.on .bm-b{background:var(--soft)}
+  .bm-d em{font-style:normal;font-size:11px;color:var(--faint)}
+  .bm-t{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:11.5px;color:var(--faint)}
+  .bm-t i{font-style:normal;font-weight:700;color:var(--steel);background:color-mix(in srgb,var(--steel) 12%,transparent);padding:2px 8px;border-radius:6px}
+  .bm-c{padding:2px 4px 12px}
+  .bm-l{display:block;padding:9px 0;color:var(--ink);text-decoration:none}.bm-l+.bm-l{border-top:1px solid var(--line)}
+  .bm-l b{display:block;font-size:13.5px;font-weight:600;line-height:1.5}.bm-l span{font-size:11.5px;color:var(--faint)}.bm-l:hover b{text-decoration:underline}
+  @media(max-width:640px){.bm-b{grid-template-columns:minmax(0,1fr) auto;gap:3px var(--s3)}.bm-t{grid-column:1/-1;grid-row:2}}
   .br{display:grid;gap:var(--s4);padding:0 var(--s5) var(--s5)}
   .br-h,.br-n{display:flex;justify-content:space-between;gap:var(--s2);font-size:12.5px}
   .br-h{color:var(--sub)}.br-h b{color:var(--ink)}

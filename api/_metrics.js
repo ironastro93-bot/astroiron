@@ -50,3 +50,34 @@ export function countBreadth(quotes) {
   const mid = count(2e9), large = count(10e9);
   return mid.n < 1000 || large.n < 300 ? null : { day: d, at: at * 1000, mid, large }; // 너무 적으면 자료 이상
 }
+
+// 동부 시간 그날 16:00(정규장 마감)의 UTC 밀리초. 서머타임 반영
+export function closeMs(day) {
+  const t = Date.parse(day + "T20:00:00Z"), h = +new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", hour: "2-digit", hour12: false });
+  return t + (16 - h) * 3600e3;
+}
+// 평소보다 크게 움직인 날: 그 종목의 보통 하루 변동폭(중앙값 기준)의 3배 이상이면서 2% 이상. 큰 순서로 최대 8일 → 최근 날짜부터
+export function bigMoveDays(rows, max = 8) {
+  const r = rows.slice(1).map((x, i) => ({ d: x.d, prev: rows[i].d, pct: x.c && rows[i].c ? (x.c / rows[i].c - 1) * 100 : null })).filter((x) => x.pct != null);
+  const a = r.map((x) => Math.abs(x.pct)).sort((p, q) => p - q), min = Math.max(2, 3 * (a[Math.floor(a.length / 2)] || 0));
+  return { min, days: r.filter((x) => Math.abs(x.pct) >= min).sort((p, q) => Math.abs(q.pct) - Math.abs(p.pct)).slice(0, max).sort((p, q) => (p.d < q.d ? 1 : -1)) };
+}
+// 제목에 회사 이름이나 티커가 있는 기사만. 실적·계약 같은 구체적 소식을 앞에, 추천 목록 기사는 뺌
+const NEWS_ALIAS = { GOOGL: ["Google"], GOOG: ["Google"], META: ["Facebook", "Instagram"], TSM: ["TSMC", "Taiwan Semi"], SPCX: ["SpaceX"], KO: ["Coke"], JNJ: ["J&J"], PG: ["P&G"] };
+export function rankNews(list, sym, name) {
+  const word = String(name || "").replace(/^The /i, "").split(/[\s,]+/)[0].replace(/\.com$/i, ""), rx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const nm = [word, ...(NEWS_ALIAS[sym] || [])].filter((w) => w && w.length > 2).map(rx);
+  const byName = nm.length ? new RegExp("(^|[^A-Za-z])(" + nm.join("|") + ")(?![A-Za-z])", "i") : null, byTk = new RegExp(sym.length > 2 ? "(^|[^A-Za-z])" + rx(sym) + "(?![A-Za-z])" : "\\((NYSE|NASDAQ|Nasdaq): ?" + rx(sym) + "\\)");
+  const junk = /\d+ (\w+ )?(stocks|etfs|reasons|things)|stocks? to (buy|own)|should you (buy|sell)|is (it|now) .*(buy|time)|a buy\b|if you.?d invested|millionaire|\?$/i;
+  const hard = /earnings|results|revenue|guidance|forecast|outlook|profit|sales|upgrade|downgrade|price target|cuts?\b|raises?\b|deal|acqui|merger|lawsuit|probe|antitrust|tariff|ban\b|export|recall|fda|approv|layoff|ceo|dividend|buyback|split|shares (fall|drop|rise|jump|slide|surge|tumble|sink|plunge|soar)|stock (falls|drops|rises|jumps|slides|surges|tumbles|sinks|plunges|soars)/i;
+  const seen = [], out = [];
+  for (const x of list || []) {
+    const t = String(x.headline || "").trim(); if (t.length < 20 || !/^https?:/.test(x.url || "") || junk.test(t) || !((byName && byName.test(t)) || byTk.test(t))) continue;
+    out.push({ title: t, source: x.source || "", url: x.url, datetime: x.datetime, s: hard.test(t) ? 1 : 0 });
+  }
+  return out.sort((a, b) => b.s - a.s || b.datetime - a.datetime).filter((x) => { // 같은 소식을 옮긴 기사는 하나만
+    const w = new Set(x.title.toLowerCase().match(/[a-z0-9]{4,}/g) || []);
+    if (seen.some((v) => [...w].filter((k) => v.has(k)).length >= 0.6 * Math.min(w.size, v.size))) return false;
+    seen.push(w); return true;
+  }).map(({ s, ...x }) => x);
+}

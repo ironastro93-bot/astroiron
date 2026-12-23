@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 6f9e821076)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 a2c947627b)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -305,6 +305,7 @@ function richChart(data,pos){
     const at=day=>{if(day<days[0])return -1;if(state.period==="1d"){const i=days.findIndex(x=>x>=day);return i}let i=-1;for(let k=0;k<n;k++)if(days[k]<=day)i=k;return i};
     (evs.earn||[]).forEach(day=>{const i=at(day);if(i>=0)(mk[i]=mk[i]||[]).push(["E","#7c3aed","Earnings release"])});
     (evs.div||[]).forEach(x=>{const i=at(x.d);if(i>=0)(mk[i]=mk[i]||[]).push(["D","#0d9488","Ex-dividend $"+x.a.toFixed(x.a<0.1?4:2)])});
+    if(state.period==="1d")bmDays(state.data).forEach(m=>{const i=days.indexOf(m.d);if(i>=0)(mk[i]=mk[i]||[]).push([m.pct>0?"▲":"▼",m.pct>0?UP:DN,"Big move",m.d])});
     Object.keys(mk).forEach(i=>{i=+i;mk[i].forEach(([L,col],k)=>{const cy=Math.min(pBot-7,yP(Ll(v[i]))+10+k*15);svg+=`<circle cx="${x(i).toFixed(1)}" cy="${cy.toFixed(1)}" r="6.2" fill="${col}"/><text x="${x(i).toFixed(1)}" y="${(cy+3).toFixed(1)}" font-size="8.5" font-weight="800" fill="#fff" text-anchor="middle" font-family="Inter">${L}</text>`})});
   }
   const last=v[n-1].c,ly=yP(last),lc=pos?UP:DN;
@@ -320,7 +321,7 @@ function richChart(data,pos){
   const zb=[[60,"60"],[90,"90"],[180,"180"],["all","All"]].filter(z=>z[0]==="all"||z[0]<N);
   const cur=state.cw||90;
   const head=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 2px 6px"><div id="chInfo" style="flex:1;min-width:200px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)">${chInfoHtml(n-1)}</div>${zb.length>1?`<div style="display:flex;gap:4px">${zb.map(z=>`<button class="chip ${cur===z[0]||(z[0]==="all"&&cur==="all")?"on":""}" style="padding:3px 8px;font-size:11px" onclick="chZoom(${z[0]==="all"?"'all'":z[0]})">${z[1]}</button>`).join("")}</div>`:""}</div>`;
-  return head+`<svg id="chSvg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:100%;overflow:hidden;touch-action:pan-y" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Candlestick chart" onpointermove="chHover(event)" onpointerdown="chHover(event)" onpointerleave="chHover(null)">${svg}${legend}${lbls}<line id="chX" x1="0" y1="${pTop}" x2="0" y2="${H-labelH}" stroke="var(--sub)" stroke-width="0.7" stroke-dasharray="2 2" visibility="hidden"/></svg>`;
+  return head+`<svg id="chSvg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:100%;overflow:hidden;touch-action:pan-y" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Candlestick chart" onpointermove="chHover(event)" onpointerdown="chHover(event)" onclick="chPick(event)" onpointerleave="chHover(null)">${svg}${legend}${lbls}<line id="chX" x1="0" y1="${pTop}" x2="0" y2="${H-labelH}" stroke="var(--sub)" stroke-width="0.7" stroke-dasharray="2 2" visibility="hidden"/></svg>`;
 }
 function chInfoHtml(i){
   const C=window._ch;if(!C||!C.v[i])return"";const d=C.v[i],pc=i>0?C.v[i-1].c:C.prev,o=d.o!=null?d.o:d.c,f=z=>z==null?"—":Number(z).toFixed(Math.abs(z)<1?4:2);
@@ -334,6 +335,8 @@ function chHover(e){
   const i=Math.max(0,Math.min(C.v.length-1,Math.floor((vx-C.pl)/C.step)));const cx=C.pl+C.step*(i+0.5);
   ln.setAttribute("x1",cx);ln.setAttribute("x2",cx);ln.setAttribute("visibility","visible");info.innerHTML=chInfoHtml(i);
 }
+// 차트에서 ▲▼ 표시가 있는 봉을 누르면 아래 목록에서 그날을 엶
+function chPick(e){const C=window._ch;if(!C||!C.mk)return;const r=e.currentTarget.getBoundingClientRect(),i=Math.floor(((e.clientX-r.left)/r.width*C.W-C.pl)/C.step),m=(C.mk[i]||[]).find(x=>x[3]);if(!m)return;if(state.data.bmOpen!==m[3])openMove(m[3]);const el=document.getElementById("bm_"+m[3]);if(el)el.scrollIntoView({block:"nearest"})}
 function chZoom(z){state.cw=z;render()}
 function lineChart(data,pos){
   if(!data||data.length<2)return '<p style="font-size:13px;color:var(--faint)">No chart data available.</p>';
@@ -486,34 +489,80 @@ function earningsChart(list){
     '<rect x="92" y="'+(H-11)+'" width="10" height="10" rx="2" style="fill:var(--down)"/><text x="106" y="'+(H-2)+'" style="fill:var(--faint)">Below consensus</text></g>';
   return '<div style="overflow-x:auto;margin-bottom:14px"><svg viewBox="0 0 '+W+' '+(H+2)+'" width="100%" style="max-width:'+Math.max(340,W)+'px" role="img" aria-label="Quarterly EPS actual vs. estimate chart">'+zeroLine+bars+legend+'</svg></div>';
 }
-// ═══ 오늘 왜 움직이나 — 최근 뉴스 근거 한글 설명(기존 chat AI 활용) ═══
+// ═══ 크게 움직인 날과 그날의 뉴스·공시 ═══
+const FI={"1.01":"Major agreement","1.02":"Agreement ended","1.03":"Bankruptcy","1.05":"Cybersecurity incident","2.01":"Acquisition or sale closed","2.02":"Earnings release","2.05":"Restructuring","2.06":"Impairment","3.01":"Listing notice","4.02":"Restatement","5.02":"Executive change","7.01":"Investor disclosure","8.01":"Other events"};
+const fiName=f=>(f.items||[]).map(x=>FI[x]).filter(Boolean).join(" · ")||"Company filing";
+const mvPct=v=>(v>0?"+":"")+fmt(v)+"%";
+const mvDay=s=>new Date(s+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",year:"numeric",month:"short",day:"numeric",weekday:"short"});
+const mvTime=t=>new Date(t).toLocaleString("en-US",{timeZone:"America/New_York",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})+" ET";
+// 목록 = 크게 움직인 날 + (2% 이상이면) 가장 최근 거래일
+function bmDays(d){const b=d&&d.bm;if(!b||!b.days)return [];const l=b.last;return l&&l.pct!=null&&Math.abs(l.pct)>=2&&!b.days.some(x=>x.d===l.d)?[l,...b.days]:b.days}
+function loadBigMoves(d){
+  if(d.bm||d.bmBusy)return;d.bmBusy=1;
+  finApi("big_moves",{symbol:d.symbol}).then(r=>{d.bm=r},()=>{d.bm={fail:1}}).then(()=>{d.bmBusy=0;if(state.data===d&&state.tab==="chart")render()});
+}
+function evidenceHtml(d,m,x){
+  const f=(m.filings||[]).map(z=>`<a class="bm-l" href="${esc(z.url)}" target="_blank" rel="noreferrer"><b>${fiName(z)}</b><span>${esc(z.form)} · SEC · ${mvTime(z.at)}</span></a>`).join("");
+  let n="";
+  if(!x)n='<div class="skel" style="height:70px;margin-top:8px"></div>';
+  else if(x.fail)n=`<p class="bm-p">Couldn't load that day's news. <button type="button" class="btn-g" onclick="retryMove('${m.d}')">Try again</button></p>`;
+  else if(!x.news.length)n='<p class="bm-p">No news directly about this company was found for this period.</p>';
+  else n=x.news.map(z=>`<a class="bm-l" href="${esc(z.url)}" target="_blank" rel="noreferrer"><b>${esc(state.newsKo&&z._ko||z.title)}</b><span>${esc(z.source)} · ${mvTime(z.datetime*1000)}</span></a>`).join("");
+  return f+n;
+}
+function bigMovesHtml(d){
+  const b=d.bm,h='<h2>Big moves and that day\'s news</h2>';
+  if(!b)return h+'<div class="skel" style="height:120px"></div>';
+  if(b.fail)return h+'<p class="bm-p">Couldn\'t load right now. <button type="button" class="btn-g" onclick="state.data.bm=null;render()">Try again</button></p>';
+  if(b.few)return h+'<p class="bm-p">Not enough trading history yet.</p>';
+  const L=bmDays(d);
+  return h+`<p class="bm-p">Days in the past year when this stock moved at least three times its usual daily range (±${fmt(b.min,1)}% or more). Select a date to see the news and filings from that time.</p>`+
+    (L.length?L.map(m=>{const on=d.bmOpen===m.d,x=d.dn&&d.dn[m.d],tg=[...new Set((m.filings||[]).map(fiName))].slice(0,2);
+      return `<div class="bm-i${on?" on":""}" id="bm_${m.d}"><button type="button" class="bm-b" aria-expanded="${on}" onclick="openMove('${m.d}')"><span class="bm-d">${mvDay(m.d)}${m.d===b.last.d?' <em>Latest session</em>':""}</span><span class="bm-t">${tg.map(t=>`<i>${t}</i>`).join("")}${m.mkt!=null?`<span>S&P 500 ${mvPct(m.mkt)}</span>`:""}</span><b class="num" style="color:var(--${m.pct>0?"up":"down"})">${mvPct(m.pct)}</b></button>${on?`<div class="bm-c">${evidenceHtml(d,m,x)}</div>`:""}</div>`}).join("")
+    :'<p class="bm-p">No moves that large in the past year.</p>')+
+    '<p class="bm-s">Items published between the previous close and that day\'s close. They may not be why the price moved. · Prices: Yahoo Finance · News: Finnhub · Filings: SEC</p>';
+}
+function paintBig(d){const el=document.getElementById("bmCard");if(el&&state.data===d&&state.tab==="chart")el.innerHTML=bigMovesHtml(d)}
+async function dayNewsFor(d,day){
+  d.dn=d.dn||{};const x=d.dn[day];if(x&&!x.fail)return x;
+  try{d.dn[day]=await finApi("day_news",{symbol:d.symbol,d:day})}catch(e){d.dn[day]={fail:1,news:[]}}
+  return d.dn[day];
+}
+window.openMove=async(day)=>{
+  const d=state.data;if(!d)return;if(d.bmOpen===day){d.bmOpen=null;paintBig(d);return}
+  d.bmOpen=day;paintBig(d);const x=await dayNewsFor(d,day);paintBig(d);
+  if(state.newsKo&&x.news.length&&await translateTitles(x.news))paintBig(d);
+};
+window.retryMove=day=>{const d=state.data;if(!d)return;if(d.dn)delete d.dn[day];d.bmOpen=null;openMove(day)};
+// ═══ 왜 움직였나 — 그날 뉴스·공시를 근거로 한 한글 설명(기존 chat AI 활용) ═══
 function moveReasonCard(d,q){
   if(!q||q.changePercent==null||Math.abs(q.changePercent)<2.5)return "";
   const up=q.changePercent>=0, col=up?"var(--up)":"var(--down)";
   return '<div class="card" style="margin-bottom:16px;border-left:3px solid '+col+'"><div style="padding:15px 18px">'+
-    '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="font-size:14px;font-weight:800">Why did it '+(up?"rise":"fall")+' today?</div><div style="font-size:14px;font-weight:700;color:'+col+';font-family:Inter">'+(up?"+":"")+fmt(q.changePercent)+'%</div></div>'+
-    '<div id="moveWhy"><button class="btn-sm" style="font-size:12px;margin-top:10px" onclick="explainMove()">See why in recent news</button><div style="font-size:11px;color:var(--faint);margin-top:7px">AI explains based on recent news · for reference only</div></div>'+
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="font-size:14px;font-weight:800">Why did it '+(up?"rise":"fall")+'? <span style="font-weight:500;font-size:12px;color:var(--faint)">Latest session</span></div><div style="font-size:14px;font-weight:700;color:'+col+';font-family:Inter">'+(up?"+":"")+fmt(q.changePercent)+'%</div></div>'+
+    '<div id="moveWhy"><button class="btn-sm" style="font-size:12px;margin-top:10px" onclick="explainMove()">See that day\'s news</button><div style="font-size:11px;color:var(--faint);margin-top:7px">AI explains using news and filings from that session · for reference only</div></div>'+
   '</div></div>';
 }
-function moveWhyHtml(ans){
-  return '<div style="font-size:13.5px;line-height:1.75;margin-top:4px">'+esc(ans)+'</div><div style="font-size:10px;color:var(--faint);margin-top:9px">AI interpretation based on recent news · not investment advice</div>';
+function moveWhyHtml(ans,ev){
+  return '<div style="font-size:13.5px;line-height:1.75;margin-top:4px">'+esc(ans)+'</div><div style="font-size:10px;color:var(--faint);margin-top:9px">AI interpretation of that session\'s news · not investment advice</div>'+(ev?'<div class="bm-c" style="margin-top:10px"><div style="font-size:12px;font-weight:700">Sources used</div>'+ev+'</div>':"");
 }
 window.explainMove=async function(){
   const d=state.data;const q=d&&d.quote;const box=document.getElementById("moveWhy");if(!d||!q||!box)return;
   if(getUsage()>=FREE){aiLimitToast();return}
-  const ck="movewhy_"+d.symbol+"_"+new Date().toDateString();
-  const cached=aiCache(ck,180);if(cached){box.innerHTML=moveWhyHtml(cached);return}
-  box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">Reviewing recent news…</div>';
-  let news=d.news;
-  if(!news||!news.length){try{const r=await finApi("news",{symbol:d.symbol});news=r.news||[];d.news=news}catch(e){news=[]}}
-  const heads=(news||[]).slice(0,6).map(n=>n&&n.title).filter(Boolean);
+  box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">Reviewing that session\'s news…</div>';
+  if(!d.bm||d.bm.fail){try{d.bm=await finApi("big_moves",{symbol:d.symbol})}catch(e){}}
+  const m=d.bm&&d.bm.last||{d:"last",filings:[]},x=await dayNewsFor(d,m.d),show=()=>evidenceHtml(d,m,x);
+  const ck="movewhy2_"+d.symbol+"_"+m.d;
+  const cached=aiCache(ck,180);if(cached){box.innerHTML=moveWhyHtml(cached,show());return}
+  const heads=[...(m.filings||[]).map(f=>"SEC "+f.form+": "+fiName(f)),...x.news.map(n=>n.title)].slice(0,7);
+  if(m.mkt!=null)heads.push("S&P 500 the same day "+mvPct(m.mkt));
   const name=(d.profile&&d.profile.name)||d.symbol;
   const chg=(q.changePercent>=0?"+":"")+fmt(q.changePercent)+"%";
-  const ques=name+"("+d.symbol+") stock moved "+chg+" today. Based on the recent headlines above, 'why it moved this way' Explain in 2–3 sentences of plain English for beginner investors. If the news does not point to a clear individual cause, 'say it appears to reflect broader market trends rather than a specific catalyst' . Do not make trading recommendations or state target prices.";
+  const ques=name+"("+d.symbol+") stock moved "+chg+" in the latest session. Based only on that session\'s headlines and filings above, 'why it moved this way' Explain in 2–3 sentences of plain English for beginner investors. If the news does not point to a clear individual cause, 'say it appears to reflect broader market trends rather than a specific catalyst' . Do not make trading recommendations or state target prices.";
   let r;try{r=await aiApi("chat",{ticker:d.symbol,name:name,price:q.price,changePercent:q.changePercent,headlines:heads},ques)}catch(e){r=null}
-  if(!r||r.aiUnavailable||!r.answer){box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">'+(r&&r.limited&&r.error?esc(r.error):"Could not retrieve the reason right now. Check the latest updates in the [News] tab.")+'</div>';return}
+  if(!r||r.aiUnavailable||!r.answer){box.innerHTML='<div style="font-size:12px;color:var(--faint);padding:8px 0">'+(r&&r.limited&&r.error?esc(r.error):"The AI explanation is unavailable right now. That session\'s items are listed below.")+'</div><div class="bm-c">'+show()+'</div>';return}
   addUsage();
-  aiCacheSet(ck,r.answer);box.innerHTML=moveWhyHtml(r.answer);
+  aiCacheSet(ck,r.answer);if(state.data===d)box.innerHTML=moveWhyHtml(r.answer,show());
 };
 // ═══ 무기②: 영문 SEC 공시 한글 AI 요약 ═══
 function filingSumHtml(r){
@@ -579,6 +628,7 @@ function renderStockResult(){
     t=`<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">${PERIODS.map(p=>`<button class="chip ${state.period===p[0]?"on":""}" onclick="changePeriod('${p[0]}')">${p[1]}</button>`).join("")}</div>`;
     t+=`<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">${INDS.map(x=>`<button class="chip ${state.ind[x[0]]?"on":""}" onclick="toggleInd('${x[0]}')">${x[1]}</button>`).join("")}</div>`;
     t+=d.candles===null?'<div class="skel" style="height:260px"></div>':`<div style="background:var(--soft);border-radius:12px;padding:12px 10px 6px;overflow:hidden;touch-action:pan-y">${richChart(d.candles,q.changePercent>=0)}</div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Free Yahoo Finance data · Red candles close higher, blue candles close lower · Tap or hover the chart for open, high, low and close · Indicators are for reference only.</p>`;
+    t+=`<section id="bmCard" class="bm">${bigMovesHtml(d)}</section>`;loadBigMoves(d);
   }
   else if(state.tab==="financials"){
     if(d.financials===null)t='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+Array(8).fill('<div class="skel" style="height:64px"></div>').join("")+'</div>';

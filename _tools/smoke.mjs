@@ -287,6 +287,17 @@ async function flowChecks() {
         const t = b.n[0] + b.n[1] + b.n[2], p = Math.round((b.n[0] / t) * 100);
         if (t < 1000 || p !== b.p || p !== b.s) return "비율이 종목 수와 맞지 않음: " + JSON.stringify(b);
       });
+      await flow(`${lang} 차트 탭: 크게 움직인 날 → 그날 소식(NVDA)`, async () => {
+        await nav(pre + "/stock/NVDA");
+        if (!(await waitFor(`!!document.querySelector(".sd-tabs")`))) return "종목 화면이 열리지 않음";
+        await ev(`stab("chart")`);
+        if (!(await waitFor(`document.querySelectorAll("#bmCard .bm-i").length>=3`, 15000))) return "크게 움직인 날 목록이 없음";
+        await ev(`document.querySelector("#bmCard .bm-b").click()`);
+        if (!(await waitFor(`(function(){var c=document.querySelector("#bmCard .bm-i.on .bm-c");return !!c&&!c.querySelector(".skel")})()`, 15000))) return "그날 소식이 열리지 않음";
+        if (await ev(`/불러오지 못했어요|Couldn't load/.test(document.querySelector("#bmCard .bm-c").textContent)`)) return "그날 뉴스 요청 실패";
+        await ev(`document.querySelector("#bmCard .bm-i.on .bm-b").click()`);
+        if (await ev(`!!document.querySelector("#bmCard .bm-i.on")`)) return "다시 눌러도 닫히지 않음";
+      });
       await flow(`${lang} 가격 알림 입력 검증·등록·도달 감지(NVDA)`, async () => {
         await nav(pre + "/stock/NVDA");
         if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "개요 탭에 목표가 입력칸이 없음";

@@ -12,6 +12,7 @@ import { compareIndexPage, comparePage } from "./_fin_compare.js";
 import { SNAP_TOK, SNAP_URL, _snapState, addDays, dailyPage, dailySitemap, etDayOf, monthlyPage, pooled, setSnapState, snapCmd, weeklyPage, weeklySitemap } from "./_fin_recap.js";
 import { fundFor, etfPage, hl52Page, screenerPage } from "./_fin_screens.js";
 import { breadth } from "./_fin_live.js";
+import { bigMoves, dayNews } from "./_fin_moves.js";
 import { valuation } from "./_metrics.js";
 import { adrCapUsd, earnPage, fxToUsd, listCurrency, nextDiv, nextEarn, stockPage, usdRange } from "./_fin_stock.js";
 import { whatIfJson, whatIfPage } from "./_fin_whatif.js";
@@ -112,6 +113,10 @@ export default async function handler(req, res) {
       case "chart_events":
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
         { const ev = await chartEvents(sym); res.setHeader("Cache-Control", ev.partial ? "public, s-maxage=300" : "public, s-maxage=21600, stale-while-revalidate=86400"); return res.status(200).json(ev); }
+      case "big_moves": {
+        if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
+        const b = await bigMoves(sym); edge(res, b.partial || b.few ? 120 : 900, 1800); return res.status(200).json(b);
+      }
       case "sparkline":
         return res.status(200).json({ spark: (await getCandles(sym, "1M")).map((x) => x.c).slice(-20) });
       case "official_news":
@@ -389,6 +394,11 @@ export default async function handler(req, res) {
         const n = await fh(`/company-news?symbol=${sym}&from=${from}&to=${to}`);
         if (n && n.length) edge(res, 300, 600);
         return res.status(200).json({ news: (n || []).slice(0, 10).map((x) => ({ title: x.headline, source: x.source, url: x.url, datetime: x.datetime, image: x.image || "" })) });
+      }
+      case "day_news": { // 그날(직전 마감~그날 마감) 나온 회사 뉴스
+        const d = String(req.query.d || ""); if (d !== "last" && !/^20\d\d-\d\d-\d\d$/.test(d)) return res.status(400).json({ error: "날짜를 확인해 주세요." });
+        const x = await dayNews(sym, d); if (!x) return res.status(404).json({ error: "거래일이 아니거나 1년보다 오래된 날짜예요." });
+        edge(res, x.old && d !== "last" ? 86400 : 300, 600); return res.status(200).json(x);
       }
       case "financials": {
         const [f, dh, lc, fund] = await Promise.all([fh(`/stock/metric?symbol=${sym}&metric=all`), divHist(sym).catch(() => null), listCurrency(sym).catch(() => null), fundFor(sym)]); const m = f.metric || {}, y1 = dh && divTtm(dh.divs, dh.price);
