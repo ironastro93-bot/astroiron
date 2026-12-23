@@ -46,6 +46,9 @@ const cache = new Map();
 function cGet(k) { return cache.get(k) || ""; }
 function cSet(k, v) { if (!v) return; if (cache.size > 3000) cache.delete(cache.keys().next().value); cache.set(k, v); }
 
+// 마지막 Azure 실패 이유(상태 코드·오류 번호만. 키·번역 내용은 남기지 않음)
+let azFail = null;
+const AZ_WHY = { 401: "키 또는 지역 설정이 맞지 않음", 403: "무료 한도를 다 썼거나 사용이 막힘", 429: "요청이 너무 잦거나 한도 초과" };
 async function azureBatch(texts) {
   const t = withTimeout();
   try {
@@ -54,10 +57,15 @@ async function azureBatch(texts) {
     const r = await fetch("https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=ko", {
       method: "POST", headers: h, signal: t.signal, body: JSON.stringify(texts.map((x) => ({ Text: x }))),
     });
-    if (!r.ok) return texts.map(() => "");
-    const j = await r.json();
+    if (!r.ok) {
+      const code = Number((await r.json().catch(() => null))?.error?.code) || null;
+      azFail = { status: r.status, code, why: AZ_WHY[r.status] || "Azure 오류" };
+      console.error("[translate] azure", r.status, code);
+      return texts.map(() => "");
+    }
+    const j = await r.json(); azFail = null;
     return texts.map((_, i) => { const o = j && j[i] && j[i].translations && j[i].translations[0]; return o && o.text ? String(o.text).trim() : ""; });
-  } catch { return texts.map(() => ""); } finally { t.done(); }
+  } catch (e) { azFail = { status: 0, code: null, why: e?.name === "AbortError" ? "응답 시간 초과" : "연결 실패" }; console.error("[translate] azure", azFail.why); return texts.map(() => ""); } finally { t.done(); }
 }
 
 async function translateMany(list) {
@@ -89,8 +97,9 @@ export default async function handler(req, res) {
     }
     if (req.query && req.query.health) {
       if (!(await allow("tr:h:" + clientIp(req), 5, 600))) return res.status(429).json({ ok: false, limited: true });
-      const sample = await translateOne("Market rallies on Fed decision");
-      return res.status(200).json({ ok: true, provider: AZ_KEY ? "azure" : "legacy(gtx+mymemory)", sample });
+      // 저장된 번역이 장애를 가리지 않게 Azure에 직접 물음
+      const text = "Market rallies on Fed decision", sample = AZ_KEY ? (await azureBatch([text]))[0] : await translateOne(text);
+      return res.status(200).json({ ok: !!sample, ...(AZ_KEY && !sample ? { fail: azFail } : {}), provider: AZ_KEY ? "azure" : "legacy(gtx+mymemory)", sample });
     }
 
     let titles = [];
