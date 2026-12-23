@@ -557,7 +557,12 @@ const mvPct=v=>(v>0?"+":"")+fmt(v)+"%";
 const mvDay=s=>new Date(s+"T12:00:00Z").toLocaleDateString("⟦ko-KR¦en-US⟧",{timeZone:"UTC",year:"numeric",month:"⟦numeric¦short⟧",day:"numeric",weekday:"short"});
 const mvTime=t=>new Date(t).toLocaleString("⟦ko-KR¦en-US⟧",{timeZone:"⟦Asia/Seoul¦America/New_York⟧",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})+"⟦¦ ET⟧";
 // 목록 = 크게 움직인 날 + (2% 이상이면) 가장 최근 거래일
-function bmDays(d){const b=d&&d.bm;if(!b||!b.days)return [];const l=b.last;return l&&l.pct!=null&&Math.abs(l.pct)>=2&&!b.days.some(x=>x.d===l.d)?[l,...b.days]:b.days}
+// 목록 자료는 몇 분 저장되므로, 오늘(동부) 거래분은 화면 위 시세와 같은 실시간 등락률을 씀
+function bmDays(d){
+  const b=d&&d.bm;if(!b||!b.days)return [];const l=b.last,q=d.quote,now=l&&q&&q.changePercent!=null&&l.d===new Date().toLocaleDateString("sv",{timeZone:"America/New_York"})?q.changePercent:null;
+  const fix=x=>now!=null&&x.d===l.d?{...x,pct:now}:x,L=b.days.map(fix),z=l&&l.pct!=null?fix(l):null;
+  return z&&Math.abs(z.pct)>=2&&!L.some(x=>x.d===z.d)?[z,...L]:L;
+}
 function loadBigMoves(d){
   if(d.bm||d.bmBusy)return;d.bmBusy=1;
   finApi("big_moves",{symbol:d.symbol}).then(r=>{d.bm=r},()=>{d.bm={fail:1}}).then(()=>{d.bmBusy=0;if(state.data===d&&state.tab==="chart")render()});

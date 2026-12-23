@@ -61,7 +61,7 @@ if (!process.argv.includes("--unit")) {
     const k = ((fx && fx.items) || []).find((x) => x.id === "KRW=X"); ok("원/달러가 화면마다 같음", !!k && !!one && near(k.latest, one.usdkrw, 0.005), (k && k.latest) + " vs " + (one && one.usdkrw));
   }
   await Promise.all(["NVDA", "KO", "TSM"].map(async (s) => {
-    const [b, c, q] = await Promise.all([json("/api/finance?type=big_moves&symbol=" + s), json("/api/finance?type=candle&resolution=1d&symbol=" + s), json("/api/finance?type=quote&symbol=" + s)]);
+    const [b, c, q] = await Promise.all([json("/api/finance?type=big_moves&symbol=" + s + "&r=" + Math.random()) /* 저장된 답이 아니라 계산 자체를 검사 */, json("/api/finance?type=candle&resolution=1d&symbol=" + s), json("/api/finance?type=quote&symbol=" + s)]);
     ok(s + " 크게 움직인 날 응답", !!b && Array.isArray(b.days) && b.days.length > 0 && b.days.every((x) => Math.abs(x.pct) >= b.min), JSON.stringify(b || null).slice(0, 120)); if (!b || !b.days) return;
     const cs = (c && c.candles) || [], day = (t) => new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
     ok(s + " 등락률이 차트와 같음", b.days.every((x) => { const i = cs.findIndex((k) => day(k.t) === x.d); return i < 1 || day(cs[i - 1].t) !== x.prev || Math.abs((cs[i].c / cs[i - 1].c - 1) * 100 - x.pct) < 0.05; }));

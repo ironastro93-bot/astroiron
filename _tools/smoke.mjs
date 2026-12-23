@@ -164,7 +164,7 @@ async function browserChecks() {
       await c.send("Runtime.enable"); await c.send("Network.enable"); await c.send("Page.enable");
       await c.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 768 });
       const loaded = new Promise((r) => c.on((m) => m.method === "Page.loadEventFired" && r()));
-      await c.send("Page.navigate", { url: BASE + p });
+      const went = await c.send("Page.navigate", { url: BASE + p });
       await Promise.race([loaded, sleep(20000)]); await sleep(4500);
       const { result } = await c.send("Runtime.evaluate", { returnByValue: true, awaitPromise: true, expression: `(async()=>{
         const W=document.documentElement.clientWidth, sW=document.documentElement.scrollWidth;
@@ -175,6 +175,7 @@ async function browserChecks() {
         return {W,sW,over,broken,sw,h1,title:document.title};
       })()` });
       const v = result.value || {}, problems = [];
+      if (went.errorText) problems.push("접속 실패 " + went.errorText); // 오류 페이지를 정상으로 세지 않게
       if (v.sW > v.W + 1) problems.push(`가로 넘침 ${v.sW}>${v.W} ${(v.over || []).join(" ")}`);
       if ((v.broken || []).length) problems.push("깨진 이미지 " + v.broken.join(", "));
       if (errs.length) problems.push(...errs.slice(0, 3));
@@ -294,6 +295,8 @@ async function flowChecks() {
         if (!(await waitFor(`!!document.querySelector(".sd-tabs")`))) return "종목 화면이 열리지 않음";
         await ev(`stab("chart")`);
         if (!(await waitFor(`document.querySelectorAll("#bmCard .bm-i").length>=3`, 15000))) return "크게 움직인 날 목록이 없음";
+        const live = await ev(`(function(){var t=new Date().toLocaleDateString("sv",{timeZone:"America/New_York"}),f=function(d,p,q,n){var m={d:d,pct:p};return bmDays({bm:{days:n?[m]:[],last:m},quote:{changePercent:q}}).map(function(x){return x.pct}).join()};return [f(t,3,4.5,1),f(t,1,4.5,0),f(t,3,0.5,0),f("2026-01-02",3,4.5,1)].join("|")})()`);
+        if (live !== "4.5|4.5||3") return "당일 등락률이 화면 시세와 다르게 나옴: " + live;
         await ev(`document.querySelector("#bmCard .bm-b").click()`);
         if (!(await waitFor(`(function(){var c=document.querySelector("#bmCard .bm-i.on .bm-c");return !!c&&!c.querySelector(".skel")})()`, 15000))) return "그날 소식이 열리지 않음";
         if (await ev(`/불러오지 못했어요|Couldn't load/.test(document.querySelector("#bmCard .bm-c").textContent)`)) return "그날 뉴스 요청 실패";

@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 00ee035c6c)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 c051fbfa3e)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -552,7 +552,12 @@ const mvPct=v=>(v>0?"+":"")+fmt(v)+"%";
 const mvDay=s=>new Date(s+"T12:00:00Z").toLocaleDateString("ko-KR",{timeZone:"UTC",year:"numeric",month:"numeric",day:"numeric",weekday:"short"});
 const mvTime=t=>new Date(t).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})+"";
 // 목록 = 크게 움직인 날 + (2% 이상이면) 가장 최근 거래일
-function bmDays(d){const b=d&&d.bm;if(!b||!b.days)return [];const l=b.last;return l&&l.pct!=null&&Math.abs(l.pct)>=2&&!b.days.some(x=>x.d===l.d)?[l,...b.days]:b.days}
+// 목록 자료는 몇 분 저장되므로, 오늘(동부) 거래분은 화면 위 시세와 같은 실시간 등락률을 씀
+function bmDays(d){
+  const b=d&&d.bm;if(!b||!b.days)return [];const l=b.last,q=d.quote,now=l&&q&&q.changePercent!=null&&l.d===new Date().toLocaleDateString("sv",{timeZone:"America/New_York"})?q.changePercent:null;
+  const fix=x=>now!=null&&x.d===l.d?{...x,pct:now}:x,L=b.days.map(fix),z=l&&l.pct!=null?fix(l):null;
+  return z&&Math.abs(z.pct)>=2&&!L.some(x=>x.d===z.d)?[z,...L]:L;
+}
 function loadBigMoves(d){
   if(d.bm||d.bmBusy)return;d.bmBusy=1;
   finApi("big_moves",{symbol:d.symbol}).then(r=>{d.bm=r},()=>{d.bm={fail:1}}).then(()=>{d.bmBusy=0;if(state.data===d&&state.tab==="chart")render()});

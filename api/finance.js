@@ -117,7 +117,9 @@ export default async function handler(req, res) {
         { const ev = await chartEvents(sym); res.setHeader("Cache-Control", ev.partial ? "public, s-maxage=300" : "public, s-maxage=21600, stale-while-revalidate=86400"); return res.status(200).json(ev); }
       case "big_moves": {
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
-        const b = await bigMoves(sym); edge(res, b.partial || b.few ? 120 : 900, 1800); return res.status(200).json(b);
+        const b = await bigMoves(sym), today = b.last && b.last.d === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+        if (b.partial || b.few) edge(res, 120, 1800); else if (today) edge(res, 300, 600); else edge(res, 900, 1800); // 거래 당일은 값이 계속 바뀜
+        return res.status(200).json(b);
       }
       case "sparkline":
         return res.status(200).json({ spark: (await getCandles(sym, "1M")).map((x) => x.c).slice(-20) });
