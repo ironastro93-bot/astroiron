@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 f71c4fc0ec)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 18b2415a01)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -247,6 +247,8 @@ async function runAiAnalysis(){
   d.aiState="loading";render();
   const ctx={ticker:d.symbol,name:d.profile?.name,price:d.quote.price,changePercent:d.quote.changePercent,high52:d.financials?.high52,low52:d.financials?.low52,per:d.financials?.per,roe:d.financials?.roe,beta:d.financials?.beta,industry:d.profile?.finnhubIndustry};
   const tasks=[aiApi("summary",ctx,null,null,opt),aiApi("risk",ctx,null,null,opt)];
+  // 데이터 지표(AI가 아닌 규칙 계산)는 먼저 받아 보여 줌: AI가 늦거나 멈춰도 내용이 비지 않게
+  if(!over)aiApi("summary",ctx,null,null,{dataOnly:true}).then(r=>{if(!r||!r.indicators)return;d.aiInd=r;if(state.data===d&&(d.aiState==="loading"||d.aiState==="unavailable"))render()});
   const [summary,risk]=await Promise.all(tasks);
   if(over&&summary.cacheMiss&&risk.cacheMiss){d.aiState="idle";render();toast("No free analyses left today, and this stock hasn't been analyzed yet today.");return}
   if(summary.aiUnavailable&&risk.aiUnavailable){d.aiState="unavailable";d.aiError=summary.error||risk.error||"";d.aiLimited=!!(summary.limited||risk.limited);render();return}
@@ -751,7 +753,7 @@ function paywallBox(title,teaser){
 function renderAiTab(d){
   if(d.aiState==="idle")return `<div class="aibox"><p style="font-size:14px;line-height:1.6;margin-bottom:8px">Based on the real-time data above, AI summarizes the risks for you.</p><p style="font-size:12px;color:var(--faint);margin-bottom:12px">${Math.max(0,FREE-getUsage())} free uses remaining · concise analysis</p><div><button class="btn-sm" onclick="runAiAnalysis()">Run AI analysis</button></div></div>`;
   if(d.aiState==="loading")return '<div class="aibox"><div class="skel" style="height:20px;width:55%;margin-bottom:12px"></div><div class="skel" style="height:70px"></div></div>';
-  if(d.aiState==="unavailable")return `<div class="aiwarn">⚠ AI analysis is currently unavailable. You can still use real-time financial data (quotes · charts · news · filings · financials) in the tabs above.${d.aiError?`<div style="font-size:12px;color:var(--faint);margin-top:8px">${d.aiLimited?esc(d.aiError):`Reason: ${esc(d.aiError)} · Add ANTHROPIC_API_KEY and <b>redeploy (Redeploy)</b> and payment method setup may be required.`}</div>`:""}<br/><button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">Try again</button></div>`;
+  if(d.aiState==="unavailable")return `<div class="aiwarn">⚠ AI analysis is currently unavailable. You can still use real-time financial data (quotes · charts · news · filings · financials) in the tabs above.${d.aiError?`<div style="font-size:12px;color:var(--faint);margin-top:8px">${esc(d.aiError)}</div>`:""}<br/><button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">Try again</button></div>`;
   const ai=d.ai,s=ai.summary,r=ai.risk,sc=ai.scenario;let t="";
   if(s&&!s.aiUnavailable){const rc=["","var(--steel)"];t+=(typeof aiIndHtml==="function"?aiIndHtml(s.indicators):"");
     t+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div style="font-size:15px;font-weight:700">AI data read</div></div>`;

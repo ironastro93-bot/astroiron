@@ -553,12 +553,14 @@ export default async function handler(req, res) {
     const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.headers["x-real-ip"] || "?";
     if (rateLimited(ip)) return res.status(429).json({ error: "요청이 많습니다. 잠시 후 다시 시도해 주세요.", aiUnavailable: true });
     { const raw = typeof req.body === "string" ? req.body : JSON.stringify(req.body || ""); if (raw.length > 8000) return res.status(413).json({ error: "요청 본문이 너무 큽니다.", aiUnavailable: true }); }
-    if (!providerOrder().length) return res.status(503).json({ error: "현재 AI 분석을 사용할 수 없습니다. (운영자: NVIDIA_API_KEY 또는 ANTHROPIC_API_KEY 등록 필요) 실시간 금융 데이터는 계속 제공됩니다.", aiUnavailable: true });
 
     let body = req.body;
     if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
     const { task, context, question, premium } = body || {};
     const lang = (body && body.lang === "en") ? "en" : "ko"; // 영어판(/en/)은 lang:"en"
+    // 데이터 지표만 요청(dataOnly): AI를 부르지 않고 횟수도 쓰지 않음. AI를 기다리는 동안이나 AI가 멈췄을 때 화면에 먼저 보여 줌
+    const dataOnly = !!body && body.dataOnly === true && STOCK_TASKS.has(task);
+    if (!dataOnly && !providerOrder().length) return res.status(503).json({ error: "현재 AI 분석을 사용할 수 없습니다.", aiUnavailable: true });
     const FAST_TASK = ["translate_news","news_summary","news_sentiment","market_summary","watch_brief","news_explain"].includes(task);
     const isPremium = false; // 2026-12-22 수익화 합법화: AI·투자 정보는 유료 여부와 관계없이 모두에게 같게(이용자에게서 투자 조언의 대가를 받지 않음) — 같은 내용·같은 한도
     // 종목 분석의 공용 캐시는 무료 횟수 검사보다 먼저 확인: 오늘 이미 만들어진 분석은 비용이 0이라 횟수를 쓰지 않음
@@ -577,7 +579,7 @@ export default async function handler(req, res) {
     if (STOCK_TASKS.has(task) && body && body.cacheOnly === true) return res.status(200).json({ aiUnavailable: true, cacheMiss: true });
     // 화면의 '무료 5회'는 분석 횟수라서, 한 분석이 요약·리스크로 나눠 와도 같은 종목이면 하루 1회로 셈
     const _unit = /^[A-Z0-9.]{1,6}$/.test(stockSym) ? (task === "stock_deep" ? "d:" : "a:") + stockSym : null;
-    const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task, lang, _unit);
+    const _q = dataOnly ? { ok: true } : await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task, lang, _unit);
     if (!_q.ok) return res.status(429).json({ error: _q.msg, aiUnavailable: true, limited: true });
     if (_q.used) { // 이 뒤로 답을 못 주는 모든 경우(AI 실패·공시 원문 못 받음 등)에 횟수를 돌려주고 알림
       const send = res.json.bind(res), en = lang === "en";
@@ -603,6 +605,7 @@ export default async function handler(req, res) {
       }
       if (!base) { base = factsFromClient(context); srcList = [lang === "en" ? "Quote & metrics shown in the app" : "앱 화면의 시세·재무 데이터"]; }
       ind = indicators(base, lang === "en");
+      if (dataOnly) return res.status(200).json({ indicators: ind, _meta: { asOf: asOf || null, sources: srcList } });
     }
     // 소수점 긴 숫자(3.4055, 2.4298635)를 AI가 그대로 옮겨 적지 않도록 반올림: 1 이상은 소수 둘째 자리, 1 미만은 유효숫자 3자리(배당률 등 보존), 정수(시각 등)는 그대로
     const _rn = (k, v) => (typeof v === "number" && isFinite(v) && !Number.isInteger(v)) ? (Math.abs(v) >= 1 ? Math.round(v * 100) / 100 : +v.toPrecision(3)) : v;

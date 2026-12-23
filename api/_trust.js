@@ -4,7 +4,6 @@
 // 3) checkNumbers: AI 답변 속 숫자가 입력 데이터에 실제로 있는지 대조 → 확인 안 되는 문장·항목은 제외
 // 4) prettyModel / etDate: 화면 표시용 모델 이름, 뉴욕 기준 날짜(공용 캐시 키)
 
-const FH = "https://finnhub.io/api/v1";
 const isNum = (v) => typeof v === "number" && isFinite(v);
 const rnd = (v, d = 2) => (isNum(v) ? Math.round(v * 10 ** d) / 10 ** d : null);
 
@@ -14,22 +13,16 @@ export function etDate(ts = Date.now()) {
 
 // 같은 요청은 5분간 인스턴스 메모리에서 재사용(요약·리스크·시나리오가 동시에 와도 Finnhub 호출은 한 번). 실패는 저장 안 함
 const _fh = new Map();
-function fhGet(path, key) {
+function fhGet(path) {
   const hit = _fh.get(path);
   if (hit && Date.now() - hit.t < 300000) return hit.p;
-  const p = fhFetch(path, key).then((v) => { if (v == null) _fh.delete(path); return v; });
+  const p = fhFetch(path).then((v) => { if (v == null) _fh.delete(path); return v; });
   _fh.set(path, { t: Date.now(), p });
   if (_fh.size > 300) _fh.delete(_fh.keys().next().value);
   return p;
 }
-async function fhFetch(path, key, ms = 6000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    const r = await fetch(`${FH}${path}${path.includes("?") ? "&" : "?"}token=${key}`, { signal: ctrl.signal });
-    return r.ok ? await r.json() : null;
-  } catch (e) { return null; } finally { clearTimeout(timer); }
-}
+// 화면과 같은 공용 저장분을 씀: 재무·회사 정보는 이미 받아 둔 것을 재사용하고(무료 한도 1분 60회), 시세는 항상 새로 받음
+async function fhFetch(path) { try { return await fh(path); } catch (e) { return null; } }
 
 // 52주 위치·고점/저점 대비 등 파생값(규칙 지표와 숫자 대조에 함께 씀)
 function derive(f) {
@@ -43,18 +36,18 @@ function derive(f) {
 }
 
 // 서버가 Finnhub에서 직접 모은 데이터. 시세가 없으면 null(호출 측이 공용 캐시를 쓰지 않음)
-import { divHist, divTtm } from "./_fin_core.js";
+import { divHist, divTtm, fh } from "./_fin_core.js";
 import { valuation } from "./_metrics.js";
 export async function stockFacts(sym, withNews) {
   const key = process.env.FINNHUB_API_KEY;
   if (!key || !/^[A-Z0-9.]{1,6}$/.test(sym)) return null;
   const to = etDate(), from = etDate(Date.now() - 7 * 864e5);
   const [q, m, p, rec, nw, dh, fund] = await Promise.all([
-    fhGet(`/quote?symbol=${sym}`, key),
-    fhGet(`/stock/metric?symbol=${sym}&metric=all`, key),
-    fhGet(`/stock/profile2?symbol=${sym}`, key),
-    fhGet(`/stock/recommendation?symbol=${sym}`, key),
-    withNews ? fhGet(`/company-news?symbol=${sym}&from=${from}&to=${to}`, key) : Promise.resolve(null),
+    fhGet(`/quote?symbol=${sym}`),
+    fhGet(`/stock/metric?symbol=${sym}&metric=all`),
+    fhGet(`/stock/profile2?symbol=${sym}`),
+    fhGet(`/stock/recommendation?symbol=${sym}`),
+    withNews ? fhGet(`/company-news?symbol=${sym}&from=${from}&to=${to}`) : Promise.resolve(null),
     Promise.race([divHist(sym).catch(() => null), new Promise((ok) => setTimeout(ok, 4000, null))]), // 배당 때문에 분석이 늦어지지 않게
     import("./_fin_screens.js").then((x) => x.fundFor(sym)).catch(() => null), // 시가총액·PER을 화면과 같은 값으로(최대 3초)
   ]);
@@ -86,7 +79,7 @@ export async function stockFacts(sym, withNews) {
 export async function quotePrice(sym) {
   const key = process.env.FINNHUB_API_KEY;
   if (!key || !/^[A-Z0-9.]{1,6}$/.test(sym)) return null;
-  const q = await fhGet(`/quote?symbol=${sym}`, key);
+  const q = await fhGet(`/quote?symbol=${sym}`);
   return q && isNum(q.c) && q.c > 0 ? q.c : null;
 }
 

@@ -246,6 +246,8 @@ async function runAiAnalysis(){
   d.aiState="loading";render();
   const ctx={ticker:d.symbol,name:d.profile?.name,price:d.quote.price,changePercent:d.quote.changePercent,high52:d.financials?.high52,low52:d.financials?.low52,per:d.financials?.per,roe:d.financials?.roe,beta:d.financials?.beta,industry:d.profile?.finnhubIndustry};
   const tasks=[aiApi("summary",ctx,null,null,opt),aiApi("risk",ctx,null,null,opt)];
+  // 데이터 지표(AI가 아닌 규칙 계산)는 먼저 받아 보여 줌: AI가 늦거나 멈춰도 내용이 비지 않게
+  if(!over)aiApi("summary",ctx,null,null,{dataOnly:true}).then(r=>{if(!r||!r.indicators)return;d.aiInd=r;if(state.data===d&&(d.aiState==="loading"||d.aiState==="unavailable"))render()});
   const [summary,risk]=await Promise.all(tasks);
   if(over&&summary.cacheMiss&&risk.cacheMiss){d.aiState="idle";render();toast("⟦오늘 무료 횟수를 다 썼어요. 이 종목은 오늘 아직 분석된 적이 없어요¦No free analyses left today, and this stock hasn't been analyzed yet today.⟧");return}
   if(summary.aiUnavailable&&risk.aiUnavailable){d.aiState="unavailable";d.aiError=summary.error||risk.error||"";d.aiLimited=!!(summary.limited||risk.limited);render();return}
@@ -754,7 +756,7 @@ function paywallBox(title,teaser){
 function renderAiTab(d){
   if(d.aiState==="idle")return `<div class="aibox"><p style="font-size:14px;line-height:1.6;margin-bottom:8px">⟦위 실시간 데이터를 바탕으로 AI가 요약·리스크를 정리해 드려요.¦Based on the real-time data above, AI summarizes the risks for you.⟧</p><p style="font-size:12px;color:var(--faint);margin-bottom:12px">⟦무료 ¦⟧${Math.max(0,FREE-getUsage())}⟦회 남음 · 간결 분석¦ free uses remaining · concise analysis⟧</p><div><button class="btn-sm" onclick="runAiAnalysis()">⟦AI 분석 실행¦Run AI analysis⟧</button></div></div>`;
   if(d.aiState==="loading")return '<div class="aibox"><div class="skel" style="height:20px;width:55%;margin-bottom:12px"></div><div class="skel" style="height:70px"></div></div>';
-  if(d.aiState==="unavailable")return `<div class="aiwarn">⟦⚠ 현재 AI 분석을 사용할 수 없습니다. 실시간 금융 데이터(시세·차트·뉴스·공시·재무)는 위 탭에서 계속 이용하실 수 있어요.¦⚠ AI analysis is currently unavailable. You can still use real-time financial data (quotes · charts · news · filings · financials) in the tabs above.⟧${d.aiError?`<div style="font-size:12px;color:var(--faint);margin-top:8px">${d.aiLimited?esc(d.aiError):`⟦사유:¦Reason:⟧ ${esc(d.aiError)} ⟦· ANTHROPIC_API_KEY 등록 후¦· Add ANTHROPIC_API_KEY and⟧ <b>⟦재배포(Redeploy)¦redeploy (Redeploy)⟧</b>⟦와 결제수단 등록이 필요할 수 있어요.¦ and payment method setup may be required.⟧`}</div>`:""}<br/><button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">⟦다시 시도¦Try again⟧</button></div>`;
+  if(d.aiState==="unavailable")return `<div class="aiwarn">⟦⚠ 현재 AI 분석을 사용할 수 없습니다. 실시간 금융 데이터(시세·차트·뉴스·공시·재무)는 위 탭에서 계속 이용하실 수 있어요.¦⚠ AI analysis is currently unavailable. You can still use real-time financial data (quotes · charts · news · filings · financials) in the tabs above.⟧${d.aiError?`<div style="font-size:12px;color:var(--faint);margin-top:8px">${esc(d.aiError)}</div>`:""}<br/><button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">⟦다시 시도¦Try again⟧</button></div>`;
   const ai=d.ai,s=ai.summary,r=ai.risk,sc=ai.scenario;let t="";
   if(s&&!s.aiUnavailable){const rc=["","var(--steel)"];t+=(typeof aiIndHtml==="function"?aiIndHtml(s.indicators):"");
     t+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div style="font-size:15px;font-weight:700">⟦AI 데이터 해석¦AI data read⟧</div></div>`;

@@ -579,6 +579,11 @@
     if (p > 0 && c > 0 && Math.abs(c / p - 1) >= 0.005) { var dv = (c / p - 1) * 100; h += '<span class="ai-drift">' + T("분석 시점 가격 ", "Price at analysis ") + "$" + p.toFixed(2) + " → " + T("현재 ", "now ") + "$" + c.toFixed(2) + " (" + (dv > 0 ? "+" : "") + dv.toFixed(1) + "%)</span>"; }
     return h + "</div>";
   };
+  // AI를 기다리는 동안·AI가 멈췄을 때: 규칙으로 계산한 데이터 지표를 먼저 보여 줌
+  function indFirst(d) {
+    var x = d.aiInd, h = x ? aiIndHtml(x.indicators) : "";
+    return h && h + aiMetaHtml([x._meta], d.quote && d.quote.price);
+  }
   window.renderAiTab = function (d) {
     var pro = false; // 2026-12-22 수익화 합법화: AI·투자 정보는 유료 여부와 관계없이 모두에게 같게(이용자에게서 투자 조언의 대가를 받지 않음)
     if (d.aiState === "idle") {
@@ -589,7 +594,11 @@
         (pro ? "PRO · " + T("심층 분석", "In-depth analysis") : left != null ? (left > 0 ? T("무료 " + left + "회 남음 · 오늘 이미 분석된 종목은 차감 없음", left + " free analyses left · free for stocks already analyzed today") : T("오늘 무료 횟수를 다 썼어요 · 오늘 이미 분석된 종목은 계속 볼 수 있어요", "No free analyses left today · stocks already analyzed today are still free")) : "") + "</div></div>";
     }
     if (d.aiState === "loading") {
-      return '<div class="ai-hero ai-loading"><div class="ai-orb spin" aria-hidden="true">✦</div><h3>' + T("AI가 분석하고 있어요…", "AI is analyzing…") + '</h3><div class="ai-steps"><span>' + T("시세·차트 확인", "Reading price & chart") + "</span><span>" + T("재무·뉴스 검토", "Checking financials & news") + "</span><span>" + T("리포트 작성", "Writing the report") + '</span></div><div class="skel" style="height:14px;width:70%;margin:16px auto 8px"></div><div class="skel" style="height:14px;width:50%;margin:0 auto"></div></div>';
+      return '<div class="ai-hero ai-loading"><div class="ai-orb spin" aria-hidden="true">✦</div><h3>' + T("AI가 분석하고 있어요…", "AI is analyzing…") + '</h3><div class="ai-steps"><span>' + T("시세·차트 확인", "Reading price & chart") + "</span><span>" + T("재무·뉴스 검토", "Checking financials & news") + "</span><span>" + T("리포트 작성", "Writing the report") + '</span></div><div class="skel" style="height:14px;width:70%;margin:16px auto 8px"></div><div class="skel" style="height:14px;width:50%;margin:0 auto"></div></div>' + indFirst(d);
+    }
+    if (d.aiState === "unavailable" && indFirst(d)) {
+      return '<div class="aiwarn" role="status" style="margin-bottom:var(--s4)"><b>' + T("AI 해석은 지금 만들 수 없어요", "The AI read is unavailable right now") + "</b><br/>" + T("대신 실제 시세·재무 데이터로 계산한 지표를 보여드려요.", "Here are the indicators computed from live price and financial data instead.") +
+        (d.aiError ? '<div style="font-size:12px;margin-top:6px">' + e(d.aiError) + "</div>" : "") + '<button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">' + T("AI 해석 다시 시도", "Try the AI read again") + "</button></div>" + indFirst(d);
     }
     if (d.aiState === "unavailable" || !d.ai) return _ai ? _ai(d) : "";
     var ai = d.ai, s = ai.summary, r = ai.risk, sc = ai.scenario, t = "";
@@ -600,6 +609,7 @@
       if (s.growth) t += '<div class="ai-note"><b>' + T("성장성", "Growth") + "</b>" + e(s.growth) + "</div>";
       if (s.summary) t += '<blockquote class="ai-quote" style="border-color:var(--steel)">' + e(s.summary) + "</blockquote>";
     }
+    if (s && s.aiUnavailable) t += indFirst(d); // 요약만 실패해도 지표는 보이게
     if (r && !r.aiUnavailable) {
       t += '<h4 class="ai-h">' + T("리스크 분석", "Risk analysis") + '</h4><div class="ai-tiles">' +
         [[T("단기 변동성", "Short-term volatility"), r.shortTermVolatility], [T("성장 가능성", "Growth potential"), r.growthPotential], [T("장기 전망", "Long-term outlook"), r.longTermOutlook], [T("현재 위험", "Current risks"), (r.currentRisks || []).join(", ")]]
