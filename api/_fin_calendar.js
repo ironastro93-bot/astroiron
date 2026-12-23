@@ -31,7 +31,9 @@ async function earningsPage(en) {
   const iso = (d) => d.toISOString().slice(0, 10);
   const names = await stockNames();
   let rows = [];
+  const upP = upcomingEarnList(names).catch((e) => { if (process.env.DEBUG_FIN) console.error(e); return []; });
   if (KEY) { try { const j = await fh(`/calendar/earnings?from=${iso(mon)}&to=${iso(sun2)}`); rows = (j && j.earningsCalendar) || []; } catch { rows = []; } }
+  const gotCal = rows.length > 0, up = await upP;
   const has = (s) => !!names.ko[s];
   rows = rows.filter((r) => r && r.symbol && /^[A-Z.]{1,6}$/.test(r.symbol) && (has(r.symbol) || (r.revenueEstimate || 0) >= 3e9))
     .sort((a, b) => (a.date === b.date ? (has(b.symbol) - has(a.symbol)) || (b.revenueEstimate || 0) - (a.revenueEstimate || 0) : a.date < b.date ? -1 : 1)).slice(0, 120);
@@ -41,9 +43,15 @@ async function earningsPage(en) {
   const money = (v) => (typeof v !== "number" ? "–" : en ? (v >= 1e9 ? "$" + (v / 1e9).toFixed(1) + "B" : "$" + Math.round(v / 1e6) + "M")
     : v >= 1e8 ? Math.round(v / 1e8).toLocaleString("ko-KR") + "억 달러" : Math.round(v / 1e6).toLocaleString("ko-KR") + "백만 달러");
   const eps = (v) => (typeof v === "number" ? usd2(v) : "–");
+  // 주요 기업 발표가 하나도 없을 때: 일정을 실제로 받았는지(이 기간의 소형주나 다른 기간의 확정일이 하나라도 있는지) 보고 '발표 없음'과 '못 불러옴'을 구분
+  const none = !rows.length && (gotCal || up.some((x) => !x.est)), soon = none ? up.find((x) => x.day >= today) : null;
+  const upName = (x) => (en ? names.en[x.t.toUpperCase()] : names.ko[x.t.toUpperCase()]) || x.t;
+  const upDay = (x) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", month: "short", day: "numeric", weekday: "short" }).format(new Date(x.day + "T12:00:00Z"));
+  const upRow = (x) => `<div class="cal-row"><span class="tm">${escH(upDay(x))}</span><span class="nm"><b>${escH(upName(x))}</b> <span class="sub">${escH(x.t)}${x.est ? (en ? " · est." : " · 추정") : ""}</span></span><a class="go" href="${en ? "/en" : ""}/earnings/${x.t.toLowerCase()}">${en ? "Earnings →" : "실적 →"}</a></div>`;
   let body = "", last = "", nReported = 0, nNext = 0;
   const thisWeekEnd = iso(new Date(mon.getTime() + 6 * 86400e3));
-  if (!rows.length) body += `<p class="note">${en ? "The earnings calendar could not be loaded right now. Please check back shortly." : "지금 실적 일정을 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
+  if (none) body += `<p>${en ? "No major US companies have a confirmed earnings date this week or next week." : "이번 주와 다음 주에는 날짜가 확정된 주요 기업 실적 발표가 없습니다."}${soon ? (en ? ` The next one is ${escH(upName(soon))} on ${escH(upDay(soon))}${soon.est ? " (estimated)" : ""}.` : ` 가장 가까운 발표는 ${escH(upDay(soon))} ${escH(upName(soon))}${soon.est ? "(추정)" : ""}입니다.`) : ""}</p>`;
+  else if (!rows.length) body += `<p class="note">${en ? "The earnings calendar could not be loaded right now. Please check back shortly." : "지금 실적 일정을 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
   for (const r of rows) {
     if (r.date !== last) {
       if (last <= thisWeekEnd && r.date > thisWeekEnd) body += `<h2>${en ? "Next week" : "다음 주"}</h2>`;
@@ -63,16 +71,13 @@ async function earningsPage(en) {
   }
   // 종목별 다음 실적 발표일 (달별)
   try {
-    const up = await upcomingEarnList(names);
     if (up.length) {
       const mL = (d) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", year: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z"));
-      const dL = (d) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", month: "short", day: "numeric", weekday: "short" }).format(new Date(d + "T12:00:00Z"));
       body += `<h2 id="by-stock">${en ? `Next earnings date by stock (${up.length})` : `종목별 다음 실적 발표일 (${up.length}개)`}</h2><p class="note">${en ? "“Est.” = estimated from the company's past report dates, not yet confirmed. Tap a stock for its earnings history and how the stock reacted." : "‘추정’은 회사가 아직 확정하지 않아 지난 발표 주기로 계산한 날짜입니다. 종목을 누르면 지난 실적과 발표 후 주가 반응을 볼 수 있습니다."}</p>`;
       let lm = "";
       for (const x of up) {
         const m = x.day.slice(0, 7); if (m !== lm) { body += `<div class="cal-day">${escH(mL(x.day))}</div>`; lm = m; }
-        const nm = (en ? names.en[x.t.toUpperCase()] : names.ko[x.t.toUpperCase()]) || x.t;
-        body += `<div class="cal-row"><span class="tm">${escH(dL(x.day))}</span><span class="nm"><b>${escH(nm)}</b> <span class="sub">${escH(x.t)}${x.est ? (en ? " · est." : " · 추정") : ""}</span></span><a class="go" href="${en ? "/en" : ""}/earnings/${x.t.toLowerCase()}">${en ? "Earnings →" : "실적 →"}</a></div>`;
+        body += upRow(x);
       }
     }
   } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
@@ -83,6 +88,7 @@ async function earningsPage(en) {
   body += `<h2>${en ? "FAQ" : "자주 묻는 질문"}</h2>` + faq.map(([q, a]) => `<details><summary>${escH(q)}</summary><p>${escH(a)}</p></details>`).join("");
   body += `<div class="rel"><div class="rt">${en ? "Related" : "함께 보기"}</div><a href="${en ? "/en/" : "/"}calendar">${en ? "US economic calendar (CPI, jobs, FOMC)" : "미국 경제지표 발표 일정 (CPI·고용·FOMC)"}</a><a href="${en ? "/en" : ""}/stocks/">${en ? "All US stock pages" : "미국주식 종목 전체 보기"}</a><a href="${en ? "/en" : ""}/weekly">${en ? "Last week's market recap" : "지난주 미국 증시 주간 정리"}</a><a href="${en ? "/en/" : "/"}dividends">${en ? "US dividend calendar" : "미국 배당 일정 (배당락일)"}</a></div>`;
   const big = rows.filter((r) => r.date >= today && typeof r.epsActual !== "number" && has(r.symbol)).slice(0, 4).map((r) => (en ? names.en[r.symbol] : names.ko[r.symbol]) || r.symbol);
+  const cnt = rows.length > 0; // 일정이 없거나 못 받았으면 개수는 적지 않음
   const title = (en ? "US Earnings Calendar This Week — Dates, EPS Estimates & Results" : "이번 주 미국 실적 발표 일정 · EPS 예상치와 결과") + " | ASTRO IRON";
   const desc = (big.length ? (en ? `Coming up: ${big.join(", ")}. ` : `발표 예정: ${big.join("·")}. `) : "")
     + (en ? "This week's and next week's US earnings dates with EPS estimates, results and surprises." : "이번 주·다음 주 미국 기업 실적 발표일과 EPS 예상치, 발표 결과와 서프라이즈를 한국어로 정리했습니다.");
@@ -91,11 +97,11 @@ async function earningsPage(en) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "US earnings calendar" : "미국 실적 발표 일정", item: url }] },
   ];
-  return { ttl: rows.length && !(_upEarn && _upEarn.d.partial) ? 3600 : 120, html: relShell({ en, k: "earnings", title, desc: desc.slice(0, 158), url, ld,
+  return { ttl: (rows.length || none) && !(_upEarn && _upEarn.d.partial) ? 3600 : 120, html: relShell({ en, k: "earnings", title, desc: desc.slice(0, 158), url, ld,
     kw: en ? "earnings calendar,earnings this week,earnings dates,EPS estimates,earnings results" : "미국 실적 발표 일정,이번주 실적발표,미국주식 실적,실적 발표일,EPS 예상치,어닝 서프라이즈",
     ogTitle: en ? "US earnings calendar this week" : "이번 주 미국 실적 발표 일정", name: en ? "Earnings calendar" : "실적 발표 일정",
     h1: en ? "US Earnings Calendar — This Week & Next" : "미국 기업 실적 발표 일정 (이번 주·다음 주)",
-    lead: en ? `Dates are US dates. ${nReported ? nReported + (nReported === 1 ? " company has" : " companies have") + " already reported; " : ""}${nNext} more are scheduled. Updated hourly.` : `날짜는 미국 현지 날짜 기준입니다. ${nReported ? "이미 발표한 기업 " + nReported + "곳, " : ""}발표 예정 ${nNext}곳 · 1시간마다 갱신됩니다.`,
+    lead: en ? `Dates are US dates. ${nReported ? nReported + (nReported === 1 ? " company has" : " companies have") + " already reported; " : ""}${cnt ? nNext + " more are scheduled. " : ""}Updated hourly.` : `날짜는 미국 현지 날짜 기준입니다. ${nReported ? "이미 발표한 기업 " + nReported + "곳, " : ""}${cnt ? "발표 예정 " + nNext + "곳 · " : ""}1시간마다 갱신됩니다.`,
     body, disc: en ? "Not investment advice. Dates and estimates come from third-party data and may change." : "투자 권유가 아닙니다. 날짜와 예상치는 외부 데이터 기준이며 바뀔 수 있습니다." }) };
 }
 // ── 미국 배당 일정 (/dividends): 종목 페이지가 있는 종목의 배당 이력(Yahoo)으로 다음 배당락일 추정·배당수익률 정리 ──
