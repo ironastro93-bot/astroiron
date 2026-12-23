@@ -53,8 +53,8 @@ function adBox(en) {
 // HTML 문서에 공통 틀을 입힘 (이미 입혀져 있으면 그대로). 앱 화면(index.html)에는 쓰지 않음.
 // 정보 페이지 제목 뒤 사진: 주소(canonical)로 고름. 목록에 없는 페이지(종목·비교 상세·글)는 그대로
 const PHOTO = [[/^(daily|weekly|monthly)(\/|$)/, "newsmap"], [/^(calendar|fomc|cpi|jobs|ppi|pce|gdp)$/, "fomc"], [/^etf$/, "etf"], [/^dividends$/, "dividend"],
-  [/^earnings$/, "earnings"], [/^screener$/, "screener"], [/^compare$/, "compare"], [/^(52-week-highs|stocks\/)$/, "per"], [/^exchange(\.html)?$/, "fx"], [/^market-hours(\.html)?$/, "seoul"]];
-const PHOTO_Y = { newsmap: 6, earnings: 24, compare: 40 }; // 제목 띠에서 보일 세로 위치(%). 없으면 가운데
+  [/^earnings$/, "earnings"], [/^screener$/, "screener"], [/^compare$/, "compare"], [/^(52-week-highs|stocks\/)$/, "per"], [/^exchange(\.html)?$/, "fx"], [/^market-hours(\.html)?$/, "seoul"], [/^tax-calculator$/, "tax"]];
+const PHOTO_Y = { newsmap: 6, earnings: 24, compare: 40, tax: 20 }; // 제목 띠에서 보일 세로 위치(%). 없으면 가운데
 const PHOTO_CSS = '<style data-ph>.sh-ph{position:relative;display:flex;align-items:flex-end;min-height:176px;margin:8px 0 14px;border-radius:18px;overflow:hidden;isolation:isolate;background:#0B1220}.sh-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.sh-ph::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(7,9,13,.08) 20%,rgba(7,9,13,.62) 62%,rgba(7,9,13,.92) 100%)}.sh-ph h1{margin:0!important;padding:18px 20px;color:#F2F4F7!important;word-break:keep-all}.sh-ph h1 span{color:rgba(242,244,247,.82)!important}@media(max-width:640px){.sh-ph{min-height:148px}.sh-ph h1{padding:14px 16px}}</style>';
 function photoHead(html) {
   const c = (html.match(/rel="canonical" href="https:\/\/[^/"]+\/([^"?#]*)/) || [])[1]; if (c == null) return html;

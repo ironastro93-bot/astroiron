@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미국주식 양도소득세 계산기 — 250만원 공제·22% 자동 계산 | ASTRO IRON</title>
+<meta name="description" content="올해 확정한 미국주식 손익을 넣으면 250만원 공제 뒤 낼 세금(22%)을 바로 계산합니다. 매수·매도 환율로 원화 손익을 구하고, 손실을 함께 확정하면 얼마나 줄어드는지도 보여 줍니다.">
+<link rel="canonical" href="https://astroiron.com/tax-calculator">
+<link rel="alternate" hreflang="ko" href="https://astroiron.com/tax-calculator">
+<link rel="alternate" hreflang="en" href="https://astroiron.com/en/tax-calculator">
+<link rel="alternate" hreflang="x-default" href="https://astroiron.com/en/tax-calculator">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ASTRO IRON">
+<meta property="og:title" content="미국주식 양도소득세 계산기 — 250만원 공제·22% 자동 계산">
+<meta property="og:description" content="올해 확정한 미국주식 손익을 넣으면 250만원 공제 뒤 낼 세금(22%)을 바로 계산합니다. 매수·매도 환율로 원화 손익을 구하고, 손실을 함께 확정하면 얼마나 줄어드는지도 보여 줍니다.">
+<meta property="og:url" content="https://astroiron.com/tax-calculator">
+<meta property="og:image" content="https://astroiron.com/og-v2.png">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon-192.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"미국주식 양도소득세 계산기","url":"https://astroiron.com/tax-calculator","applicationCategory":"FinanceApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"inLanguage":"ko","publisher":{"@type":"Organization","name":"ASTRO IRON","url":"https://astroiron.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"세금은 어떻게 계산하나요?","acceptedAnswer":{"@type":"Answer","text":"1월 1일부터 12월 31일까지 확정한 이익과 손실을 모두 더한 뒤 250만원을 빼고, 남은 금액에 양도소득세 20%와 지방소득세(그 세금의 10%)를 매깁니다. 합치면 22%입니다."}},{"@type":"Question","name":"손실이 난 종목이 있으면 세금이 줄어드나요?","acceptedAnswer":{"@type":"Answer","text":"네. 같은 해에 판 해외주식끼리는 이익과 손실을 합쳐 계산합니다. 다만 남은 손실을 다음 해로 넘길 수는 없습니다."}},{"@type":"Question","name":"환율은 언제 것을 쓰나요?","acceptedAnswer":{"@type":"Answer","text":"주문한 날이 아니라 결제대금이 계좌에서 빠져나간 날(매수)과 들어온 날(매도)의 기준환율을 씁니다."}},{"@type":"Question","name":"신고는 언제 하나요?","acceptedAnswer":{"@type":"Answer","text":"다음 해 5월 1일부터 5월 31일까지입니다. 마지막 날이 주말이나 공휴일이면 다음 영업일까지입니다."}},{"@type":"Question","name":"이익이 250만원 이하면요?","acceptedAnswer":{"@type":"Answer","text":"낼 세금은 없습니다. 신고가 필요한지는 상황에 따라 다를 수 있으니 홈택스나 이용 중인 증권사에서 확인하세요."}}]}</script>
+<link rel="stylesheet" href="/ds.css">
+<style>
+.tc h2{margin:26px 0 8px}.tc .fl{display:block;margin:0 0 14px}.tc .fl>span:first-child{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.tc .in{display:flex;align-items:center;border:1px solid var(--line-d);border-radius:12px;background:var(--bg);padding:0 14px}.tc .in:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.tc .in input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:18px;font-weight:700;height:48px;font-variant-numeric:tabular-nums}.tc .in i{font-style:normal;color:var(--faint);font-size:13px;white-space:nowrap}
+.tc small{display:block;color:var(--sub);font-size:12.5px;line-height:1.55;margin-top:5px}
+.tc .res{border:1px solid var(--line);border-radius:16px;background:var(--soft);padding:18px;margin:6px 0 0}.tc .res .big{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tc .res .k{color:var(--sub);font-size:13.5px}.tc dl{margin:12px 0 0}.tc dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.tc dt{color:var(--sub)}.tc dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.tc .tr{border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}.tc .tr-h{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px;margin-bottom:8px}
+.tc .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tc .g .fl{margin:0}.tc .g .fl>span:first-child{font-size:12.5px;color:var(--sub);font-weight:600}.tc .g .in input{font-size:16px;height:44px}.tc .g .in{padding:0 10px}
+.tc .sg{flex:none;min-width:58px;min-height:36px;margin:0 10px 0 -6px;border:0;border-radius:8px;background:var(--soft);color:var(--ink);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.tc .b{min-height:44px;border:1px solid var(--line-d);background:var(--bg);color:var(--ink);border-radius:12px;padding:0 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}.tc .b:hover{border-color:var(--accent)}.tc .x{min-height:44px;min-width:44px;border:0;background:none;color:var(--sub);cursor:pointer;font:inherit;font-size:13px}
+.tc .tip{margin:12px 0 0;font-size:14.5px;line-height:1.65}
+</style>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9617531470345660" crossorigin="anonymous"></script>
+<style data-ph>.sh-ph{position:relative;display:flex;align-items:flex-end;min-height:176px;margin:8px 0 14px;border-radius:18px;overflow:hidden;isolation:isolate;background:#0B1220}.sh-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.sh-ph::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(7,9,13,.08) 20%,rgba(7,9,13,.62) 62%,rgba(7,9,13,.92) 100%)}.sh-ph h1{margin:0!important;padding:18px 20px;color:#F2F4F7!important;word-break:keep-all}.sh-ph h1 span{color:rgba(242,244,247,.82)!important}@media(max-width:640px){.sh-ph{min-height:148px}.sh-ph h1{padding:14px 16px}}</style><style data-shell>.sh{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg,#fff) 92%,transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line,#E5E8ED)}.sh-in{max-width:1080px;margin:0 auto;padding:10px 16px 4px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}.sh-logo{display:flex;align-items:center;gap:7px;font-weight:900;letter-spacing:.02em;color:var(--ink,#0F172A)!important;text-decoration:none!important;font-size:15px;white-space:nowrap}.sh-logo img{border-radius:6px}.sh-q{flex:1 1 220px;position:relative;display:flex;max-width:520px}.sh-q input{flex:1;min-width:0;height:38px;border:1px solid var(--line-d,#D3D8E0);border-radius:10px 0 0 10px;padding:0 12px;font:500 14px var(--font,system-ui,sans-serif);background:var(--soft,#F5F7FA);color:var(--ink,#0F172A);outline:none}.sh-q input:focus{border-color:var(--accent,#2563EB);background:var(--card,#fff)}.sh-q button{height:38px;border:0;border-radius:0 10px 10px 0;padding:0 14px;background:var(--accent,#2563EB);color:#fff;font:700 13.5px var(--font,system-ui,sans-serif);cursor:pointer}.sh-sug{position:absolute;top:42px;left:0;right:0;background:var(--card,#fff);border:1px solid var(--line,#E5E8ED);border-radius:12px;box-shadow:var(--sh-3,0 8px 28px rgba(15,23,42,.12));list-style:none;margin:0;padding:6px;display:none;max-height:340px;overflow:auto}.sh-sug.on{display:block}.sh-sug a{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink,#0F172A)!important;text-decoration:none!important;font-size:14px}.sh-sug a:hover,.sh-sug a.act{background:var(--accent-soft,#EFF4FF)}.sh-sug b{font-weight:700}.sh-sug span{color:var(--faint,#677284);font-size:12.5px;font-weight:700}.sh-nav{order:4;flex-basis:100%;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;margin:0 -6px}.sh-nav::-webkit-scrollbar{display:none}.sh-nav a{margin:0;padding:7px 10px;border-radius:9px;font-size:13.5px;font-weight:700;color:var(--sub,#4B5565)!important;text-decoration:none!important}.sh-nav a:hover{background:var(--soft,#F5F7FA);color:var(--ink,#0F172A)!important}.sh-cta{margin-left:auto;padding:8px 14px;border-radius:10px;font-size:13.5px;font-weight:800;background:var(--ink,#0F172A);color:var(--bg,#fff)!important;text-decoration:none!important;white-space:nowrap}@media(max-width:720px){.sh-in{gap:8px 10px}.sh-q{order:3;flex-basis:100%;max-width:none}}.sf{margin-top:48px;border-top:1px solid var(--line,#E5E8ED);background:var(--soft,#F5F7FA)}.sf-in{max-width:1080px;margin:0 auto;padding:28px 16px 36px;display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:22px;font-size:13.5px}.sf h4{margin:0 0 8px;font-size:13px;color:var(--ink,#0F172A)}.sf a{display:block;padding:4px 0;color:var(--sub,#4B5565)!important;text-decoration:none!important}.sf a:hover{color:var(--accent,#2563EB)!important}.sf p{margin:6px 0;color:var(--faint,#677284);font-size:12.5px;line-height:1.6}@media(max-width:720px){.sf-in{grid-template-columns:1fr 1fr}.sf-in>div:first-child{grid-column:1/-1}}.ad-box{margin:22px 0;min-height:120px}.ad-box .ad-l{font-size:11px;color:var(--faint,#677284);margin-bottom:4px}</style><script defer src="/consent.js"></script><script data-shell>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","G-9GQYWQ2GEQ");</script></head>
+<body class="ds-page"><header class="sh" data-shell><div class="sh-in"><a class="sh-logo" href="/"><img src="/favicon.svg" alt="" width="22" height="22">ASTRO IRON</a><form class="sh-q" action="/go" method="get" role="search" autocomplete="off"><input name="q" type="search" placeholder="종목 검색 (예: 엔비디아, TSLA)" aria-label="종목 검색" maxlength="40"><button type="submit">검색</button><ul class="sh-sug" role="listbox"></ul></form><a class="sh-cta" href="/">앱 열기</a><nav class="sh-nav" aria-label="주요 메뉴"><a href="/stocks/">종목</a><a href="/screener">종목 찾기</a><a href="/etf">ETF</a><a href="/earnings">실적 일정</a><a href="/calendar">경제지표</a><a href="/daily">마감 시황</a><a href="/compare">비교</a></nav></div></header>
+<div class="wrap tc" role="main">
+<div class="top"><a href="/">ASTRO IRON</a> › 양도소득세 계산기 · <a href="/en/tax-calculator" hreflang="en">English</a></div>
+<div class="sh-ph"><img src="/img/cover/tax.webp" srcset="/img/cover/tax-s.webp 640w, /img/cover/tax.webp 1200w" sizes="(max-width:760px) 100vw, 728px" width="1200" height="800" alt="" style="object-position:50% 20%" fetchpriority="high" decoding="async"><h1>미국주식 양도소득세 계산기</h1></div>
+<p class="lede">올해 판 미국주식의 손익을 넣으면 내년 5월에 낼 세금을 바로 계산합니다. 입력한 값은 저장하거나 전송하지 않습니다.</p>
+<noscript><p>계산하려면 자바스크립트를 켜 주세요.</p></noscript>
+
+<h2>올해 확정한 손익</h2>
+<div class="fl"><label for="net" style="display:block;font-weight:700;font-size:14px;margin-bottom:6px">해외주식 확정 손익 합계</label><span class="in"><button class="sg" id="sign" type="button" aria-label="이익과 손실 바꾸기">이익</button><input id="net" inputmode="numeric" autocomplete="off" placeholder="0" value="10,000,000" aria-describedby="net-h"><i>원</i></span><small id="net-h">증권사 앱의 ‘해외주식 양도소득’이나 ‘실현손익(원화)’ 금액입니다. 손실이면 ‘이익’ 버튼을 눌러 바꾸세요. 처음에는 예시로 1,000만원이 들어 있습니다.</small></div>
+<div id="trs"></div>
+<button class="b" id="add" type="button">+ 거래를 넣어 원화 손익 계산하기</button>
+
+<h2>예상 세금</h2>
+<div class="res" role="status" aria-live="polite"><div class="k">내년 5월에 낼 금액(지방소득세 포함)</div><div class="big" id="tax">–</div>
+<dl><div><dt>손익 합계</dt><dd id="r-net">–</dd></div><div><dt>기본공제</dt><dd id="r-ded">–</dd></div><div><dt>세금을 매기는 금액</dt><dd id="r-base">–</dd></div><div><dt>양도소득세 20%</dt><dd id="r-nat">–</dd></div><div><dt>지방소득세 2%</dt><dd id="r-loc">–</dd></div><div><dt>세금 낸 뒤 남는 이익</dt><dd id="r-left">–</dd></div></dl></div>
+
+<h2>아직 안 판 종목이 있다면</h2>
+<div class="fl"><label for="uloss" style="display:block;font-weight:700;font-size:14px;margin-bottom:6px">평가손실 중인 종목의 손실</label><span class="in"><input id="uloss" inputmode="numeric" autocomplete="off" placeholder="0" value="" aria-describedby="uloss-h"><i>원</i></span><small id="uloss-h">올해 안에 함께 팔아 확정할 손실입니다. - 없이 금액만 넣으세요.</small></div>
+<p class="tip" id="tip" role="status" aria-live="polite"></p>
+<p class="tip"><small>올해 손익에 들어가려면 결제까지 올해 안에 끝나야 할 수 있습니다. 마지막 매도 가능일은 증권사마다 다르니 꼭 확인하세요. 세금만 보고 팔면 이후 주가 상승을 놓칠 수 있고, 다시 살 때 수수료와 환전 비용이 듭니다.</small></p>
+
+<h2>자주 묻는 질문</h2>
+<details><summary>세금은 어떻게 계산하나요?</summary><p>1월 1일부터 12월 31일까지 확정한 이익과 손실을 모두 더한 뒤 250만원을 빼고, 남은 금액에 양도소득세 20%와 지방소득세(그 세금의 10%)를 매깁니다. 합치면 22%입니다.</p></details>
+<details><summary>손실이 난 종목이 있으면 세금이 줄어드나요?</summary><p>네. 같은 해에 판 해외주식끼리는 이익과 손실을 합쳐 계산합니다. 다만 남은 손실을 다음 해로 넘길 수는 없습니다.</p></details>
+<details><summary>환율은 언제 것을 쓰나요?</summary><p>주문한 날이 아니라 결제대금이 계좌에서 빠져나간 날(매수)과 들어온 날(매도)의 기준환율을 씁니다.</p></details>
+<details><summary>신고는 언제 하나요?</summary><p>다음 해 5월 1일부터 5월 31일까지입니다. 마지막 날이 주말이나 공휴일이면 다음 영업일까지입니다.</p></details>
+<details><summary>이익이 250만원 이하면요?</summary><p>낼 세금은 없습니다. 신고가 필요한지는 상황에 따라 다를 수 있으니 홈택스나 이용 중인 증권사에서 확인하세요.</p></details>
+
+<h2>이 계산에 들어가지 않은 것</h2>
+<ul><li>배당소득세(미국에서 보통 15% 원천징수)</li><li>과세 대상인 국내주식(대주주·비상장 등)과의 합산. 250만원 공제는 국내·해외를 합쳐 한 번만 적용됩니다.</li><li>국내시장 복귀계좌(RIA) 같은 한시 감면</li><li>신고하지 않거나 늦게 냈을 때의 가산세</li></ul>
+<p class="muted" style="font-size:13px">일반 정보이며 세무 자문이 아닙니다. 원 단위 처리와 개인 상황에 따라 실제 세금과 다를 수 있으니 신고할 때는 홈택스나 세무 전문가를 통해 확인하세요. 근거: <a href="https://taxlaw.nts.go.kr/downloadPDFFile.do?fleId=300000000001047678&amp;fleSn=923559" target="_blank" rel="noopener">국세청 「해외주식과 세금」 안내서(PDF)</a></p>
+
+<div class="rel"><div class="rt">함께 보기</div><a href="/blog/us-stock-tax-korea.html">미국주식 세금 완벽 정리</a><a href="/exchange">달러 환율 계산기</a><a href="/dividends">미국 배당 일정</a><a href="/what-if">그때 샀다면? 수익 계산기</a></div>
+</div>
+<script>
+(function(){
+  var EN=false, DED=2500000, RATE=0.2, LOCAL=0.1, $=function(i){return document.getElementById(i)}, fx=null, seq=0;
+  function T(k,e){return EN?e:k}
+  function num(v){v=String(v).replace(/[−–]/g,"-").replace(/[^0-9.\-]/g,"");var n=parseFloat(v);return isFinite(n)?n:0}
+  function won(n){n=Math.round(n);if(n===0)n=0;var s=Math.abs(n).toLocaleString("en-US");return (n<0?"-":"")+(EN?"₩"+s:s+"원")}
+  function pretty(el,dec){var raw=el.value;if(/^[-−–]?$/.test(raw.trim()))return;var end=raw.length-(el.selectionStart||0),neg=/^\s*[-−–]/.test(raw),p=raw.replace(/[^0-9.]/g,"").split("."),i=p[0].replace(/^0+(?=\d)/,"").slice(0,15);
+    var s=(neg?"-":"")+i.replace(/\B(?=(\d{3})+$)/g,",")+(dec&&p.length>1?"."+p[1].slice(0,4):"");if(s!==raw){el.value=s;var c=Math.max(0,s.length-end);try{el.setSelectionRange(c,c)}catch(e){}}}
+  function rowGain(r){var v=function(k){return num(r.querySelector("[data-k="+k+"]").value)};var q=v("q"),b=v("b"),s=v("s");if(!(q>0&&b>0&&s>0&&v("bf")>0&&v("sf")>0))return null;return s*q*v("sf")-b*q*v("bf")-Math.abs(v("fee"))}
+  function taxOf(n){var base=Math.max(0,n-DED),nat=Math.floor(base*RATE),loc=Math.floor(nat*LOCAL);return{base:base,nat:nat,loc:loc,all:nat+loc}}
+  function calc(){
+    $("sign").textContent=num($("net").value)<0||/^\s*[-−–]/.test($("net").value)?T("손실","Loss"):T("이익","Gain");
+    var n=num($("net").value);[].forEach.call(document.querySelectorAll(".tr"),function(r){var g=rowGain(r);r.querySelector("[data-g]").textContent=g===null?T("칸을 모두 채우면 계산됩니다","Fill in every box"):T("원화 손익 ","KRW gain ")+won(g);if(g!==null)n+=g});
+    var t=taxOf(n);$("tax").textContent=won(t.all);$("r-net").textContent=won(n);$("r-ded").textContent=won(-Math.min(DED,Math.max(0,n)));$("r-base").textContent=won(t.base);$("r-nat").textContent=won(t.nat);$("r-loc").textContent=won(t.loc);$("r-left").textContent=won(n-t.all);
+    var u=Math.abs(num($("uloss").value)),m;
+    if(n===DED)m=T("250만원 공제를 딱 맞게 다 썼습니다. 낼 세금은 없고, 이익을 더 확정하면 그만큼에 22%가 붙습니다.","You have used exactly the ₩2.5M deduction. No tax is due, and any further gain is taxed at 22%.");
+    else if(n<DED){m=T("지금은 낼 세금이 없습니다. 올해 이익을 "+won(DED-n)+" 더 확정해도 세금이 없습니다.","No tax is due now. You could realize another "+won(DED-n)+" of gains this year with no tax.");if(u&&n>0)m+=T(" 손실을 확정해도 줄어들 세금이 없습니다."," Realizing losses would not lower your tax.")}
+    else if(u>0){var a=taxOf(n-u),use=Math.min(u,n-DED);m=T("이 손실을 올해 함께 확정하면 세금이 "+won(t.all)+"에서 "+won(a.all)+"으로 "+won(t.all-a.all)+" 줄어듭니다.","Realizing this loss this year lowers the tax from "+won(t.all)+" to "+won(a.all)+", saving "+won(t.all-a.all)+".");if(u>use)m+=T(" 세금을 0원으로 만드는 데는 "+won(use)+"이면 충분하고, 남는 손실은 내년으로 넘길 수 없습니다."," "+won(use)+" is enough to bring the tax to zero, and leftover losses do not carry over to next year.")}
+    else m=T("손실 "+won(n-DED)+"을 올해 함께 확정하면 낼 세금이 0원이 됩니다.","Realizing "+won(n-DED)+" of losses this year would bring the tax to zero.");
+    $("tip").textContent=m}
+  function add(){
+    seq++;var d=document.createElement("div");d.className="tr";var f=function(k,l,ph,v,u){return '<label class="fl"><span>'+l+'</span><span class="in"><input data-k="'+k+'" data-d="1" inputmode="decimal" autocomplete="off" placeholder="'+ph+'" value="'+(v||"")+'"><i>'+u+'</i></span></label>'},r=fx?fx.toFixed(1).replace(/\B(?=(\d{3})+\.)/g,","):"";
+    d.innerHTML='<div class="tr-h"><span>'+T("거래 ","Trade ")+seq+'</span><button class="x" type="button" aria-label="'+T("거래 "+seq+" 지우기","Remove trade "+seq)+'">'+T("지우기","Remove")+'</button></div><div class="g">'
+      +f("q",T("수량","Shares"),"10","",T("주","sh"))+f("fee",T("수수료 합계","Total fees"),"0","",T("원","KRW"))+f("b",T("매수가","Buy price"),"100","","$")+f("s",T("매도가","Sell price"),"150","","$")+f("bf",T("매수 환율","Buy FX rate"),"1,300","",T("원","KRW"))+f("sf",T("매도 환율","Sell FX rate"),"1,400",r,T("원","KRW"))
+      +'</div><small data-g></small>'+(r?'<small>'+T("매도 환율에는 지금 환율을 넣어 두었습니다. 결제일 환율로 바꾸면 더 정확합니다.","The sell rate is today's rate. Use the settlement-day rate for a more accurate result.")+'</small>':"");
+    d.querySelector(".x").onclick=function(){d.remove();calc();$("add").focus()};$("trs").appendChild(d);if(/^10,000,000$/.test($("net").value)&&!touched){$("net").value="0"}calc();d.querySelector("input").focus()}
+  var touched=false;
+  document.querySelector(".tc").addEventListener("input",function(e){if(e.target.tagName!=="INPUT")return;if(e.target.id==="net")touched=true;pretty(e.target,!!e.target.dataset.d);calc()});
+  $("sign").onclick=function(){var e=$("net"),v=e.value.replace(/^\s*[-−–]\s*/,"");e.value=(v===e.value?"-":"")+v;touched=true;calc()};
+  $("add").onclick=add;calc();
+  fetch("/api/finance?type=fx").then(function(r){return r.json()}).then(function(j){if(j&&j.usdkrw>500&&j.usdkrw<5000)fx=+j.usdkrw}).catch(function(){});
+})();
+</script>
+<footer class="sf" data-shell><div class="sf-in"><div><a class="sh-logo" href="/"><img src="/favicon.svg" alt="" width="22" height="22">ASTRO IRON</a><p>미국 주식 시세·차트·실적·시황 정리와 AI 요약을 한국어로 제공합니다. 데이터는 지연될 수 있으며, 이 사이트의 어떤 내용도 투자 권유가 아닙니다.</p><p>© ASTRO IRON · <a href="mailto:ironastro93@gmail.com" style="display:inline">ironastro93@gmail.com</a></p></div><div><h4>시장</h4><a href="/daily">마감 시황</a><a href="/weekly">주간 정리</a><a href="/monthly">월간 정리</a><a href="/calendar">경제지표 일정</a><a href="/earnings">실적 발표 일정</a><a href="/dividends">배당 일정</a></div><div><h4>종목</h4><a href="/stocks/">전체 종목</a><a href="/screener">종목 찾기</a><a href="/etf">ETF 비교</a><a href="/compare">종목 비교</a><a href="/52-week-highs">52주 신고가·신저가</a><a href="/market-hours">미국 장 시간</a><a href="/exchange">환율</a></div><div><h4>정보</h4><a href="/about.html">서비스 소개</a><a href="/data-sources.html">데이터 출처·편집 원칙</a><a href="/faq.html">자주 묻는 질문</a><a href="/contact.html">문의</a><a href="/advertise.html">광고·제휴</a><a href="/terms.html">이용약관</a><a href="/privacy.html">개인정보처리방침</a><a href="/en/">English</a></div></div></footer><script data-shell>(function(){var f=document.querySelector(".sh-q");if(!f)return;var i=f.querySelector("input"),u=f.querySelector(".sh-sug"),D=null,en=false,k=-1;function load(){if(D)return Promise.resolve(D);return fetch("/api/finance?type=search_index").then(function(r){return r.json()}).then(function(j){D=j.items||[];return D}).catch(function(){D=[];return D})}function esc(s){return String(s).replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}function show(){var q=i.value.trim().toLowerCase();k=-1;if(!q){u.classList.remove("on");return}load().then(function(d){var a=[],b=[];d.forEach(function(x){var t=x[0].toLowerCase(),n=(en?x[2]:x[1]).toLowerCase(),o=(en?x[1]:x[2]).toLowerCase();if(t===q||n.indexOf(q)===0||t.indexOf(q)===0)a.push(x);else if(n.indexOf(q)>=0||o.indexOf(q)>=0)b.push(x)});var r=a.concat(b).slice(0,8);u.innerHTML=r.map(function(x){return'<li><a href="'+(en?"/en":"")+"/stocks/"+x[0].toLowerCase()+'.html"><b>'+esc(en?x[2]:x[1])+"</b><span>"+x[0]+"</span></a></li>"}).join("");u.classList.toggle("on",r.length>0)})}i.addEventListener("input",show);i.addEventListener("focus",function(){load();show()});i.addEventListener("keydown",function(e){var a=u.querySelectorAll("a");if(!a.length)return;if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();k=(k+(e.key==="ArrowDown"?1:-1)+a.length)%a.length;a.forEach(function(x,j){x.classList.toggle("act",j===k)})}else if(e.key==="Enter"&&k>=0){e.preventDefault();location.href=a[k].href}else if(e.key==="Escape"){u.classList.remove("on")}});document.addEventListener("click",function(e){if(!f.contains(e.target))u.classList.remove("on")})})();</script></body>
+</html>

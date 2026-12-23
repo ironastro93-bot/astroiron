@@ -61,9 +61,11 @@
     { "source": "/en/jobs", "destination": "/api/finance?type=release_page&k=jobs&lang=en" },
     { "source": "/stock/(.*)", "destination": "/index.html" },
     { "source": "/exchange", "destination": "/exchange.html" },
+    { "source": "/tax-calculator", "destination": "/tax-calculator.html" },
     { "source": "/market-hours", "destination": "/market-hours.html" },
     { "source": "/en/stock/(.*)", "destination": "/en/index.html" },
     { "source": "/en/exchange", "destination": "/en/exchange.html" },
+    { "source": "/en/tax-calculator", "destination": "/en/tax-calculator.html" },
     { "source": "/en/market-hours", "destination": "/en/market-hours.html" }
   ],
   "redirects": [
