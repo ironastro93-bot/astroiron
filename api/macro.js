@@ -77,7 +77,7 @@ async function fetchYahoo(sym) {
       const latest = vals[vals.length - 1], prev = vals[vals.length - 2], change = latest - prev;
       const at = y?.meta?.regularMarketTime || pts[pts.length - 1][0];
       const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(at * 1000));
-      return { latest, change, changePercent: prev ? (change / prev) * 100 : 0, spark: vals.slice(-20), date };
+      return { latest, change, changePercent: prev ? (change / prev) * 100 : 0, spark: vals.slice(-20), date, at: at * 1000 };
     } catch { /* 다음 호스트로 */ } finally { clearTimeout(timer); }
   }
   return null;
