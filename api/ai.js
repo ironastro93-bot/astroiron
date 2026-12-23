@@ -54,6 +54,7 @@ const TIMEOUT = 45000;
 const NV_TIMEOUT = 20000;      // 짧은 작업. 8초에 끊었더니 조금 늦은 답을 모두 버리고 실패함(12/23) → 끊지 않고 다음 모델에 함께 물음
 const NV_TIMEOUT_LONG = 25000; // 종목 분석 등 긴 답변: 8초에 끊으면 다 쓴 답을 버리고 처음부터 다시 하게 됨
 const NV_BUDGET = 45000;       // 모델을 바꿔 가며 시도하는 시간 상한
+const NV_SHARE = 15000;        // 다른 무료 AI 키가 등록돼 있을 때 NVIDIA에 주는 시간
 const NV_TOTAL = 60000;        // 답이 끊기거나 깨져 다시 만드는 것까지 합친 전체 상한(전에는 45초를 새로 줘서 최대 90초)
 const NV_HEDGE = 10000, NV_HEDGE_FAST = 6000; // 긴 답변 / 짧은 작업: 이 시간 안에 답이 없으면 다음 모델에도 함께 물어 먼저 온 답을 씀(동시에 최대 2개)
 const NV_SLOW_KEEP = 5 * 60e3; // 늦었던 모델을 뒤 순서로 두는 시간
@@ -445,7 +446,7 @@ async function callModel(prompt, maxTokens, fast, until) {
   let last = { code: 502, msg: "AI 오류" };
   for (const name of order) {
     try {
-      const r = await PROVIDERS[name].call(prompt, maxTokens, fast, until);
+      const r = await PROVIDERS[name].call(prompt, maxTokens, fast, name === "nvidia" && name !== order[order.length - 1] ? Math.min(until || Infinity, Date.now() + NV_SHARE) : until); // 뒤에 다른 무료 AI가 있으면 NVIDIA에서 오래 기다리지 않음
       lastProvider = name;
       return { text: r.text, model: r.model, provider: name, cut: !!r.cut };
     } catch (e) {

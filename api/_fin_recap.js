@@ -37,8 +37,12 @@ async function hourlyClose(sym, day) {
 async function fillClose(sym, r, day) {
   const m = r?.meta || {}, t = (m.regularMarketTime || 0) * 1000;
   if (m.regularMarketPrice > 0 && etDayOf(t) === day && +new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", hour12: false }).format(new Date(t)) >= 13) return { v: m.regularMarketPrice }; // 단축 거래일은 13시 마감
-  if (sym[0] === "^") { const v = await hourlyClose(sym, day); if (v != null) return { v, est: true }; }
-  return null;
+  // 다음 거래일 장이 열리면 현재가는 그날 값으로 바뀜 → 하루짜리 차트의 '전일 종가'가 비어 있는 날의 공식 종가(2026-12-23 확인: 전날 적어 둔 종가 6개와 모두 같음)
+  if (etDayOf(t) > day && prevTradeDay(etDayOf(t)) === day) {
+    const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d`).catch(() => null), q = j?.chart?.result?.[0]?.meta || {};
+    if (q.chartPreviousClose > 0 && q.regularMarketTime && prevTradeDay(etDayOf(q.regularMarketTime * 1000)) === day) return { v: q.chartPreviousClose };
+  }
+  const v = await hourlyClose(sym, day); return v != null ? { v, est: true } : null;
 }
 async function weekMove(sym, mon) { // 그 주 마지막 종가 vs 직전 주 마지막 종가
   const p1 = Math.floor(Date.parse(addDays(mon, -12) + "T00:00:00Z") / 1000), p2 = Math.floor(Date.parse(addDays(mon, 6) + "T00:00:00Z") / 1000);
@@ -69,7 +73,7 @@ async function snapSet(key, d) {
 }
 // 거의 다 받은 자료만 저장: 지수 8개·종목 90% 이상, 실적 일정도 받은 경우
 const recapFull = (d, tks, earn) => d.assets.length >= 8 && d.stocks.length >= Math.max(100, tks.length * 0.9) && (!KEY || !!earn) && ![...d.assets, ...d.sectors, ...d.stocks].some((x) => x.m.est); // 잠정치가 있으면 곧 다시 받음
-const estNote = (d, en) => { const l = d.assets.filter((a) => a.m.est).map((a) => (en ? a.en : a.ko)); return l.length ? `<p class="note">${en ? `Preliminary: the official close for ${escH(l.join(", "))} is not available yet, so the last intraday value is shown.` : `잠정치: ${escH(l.join(", "))}의 공식 종가가 아직 나오지 않아 장중 마지막 값을 표시했습니다.`}</p>` : ""; };
+const estNote = (d, en) => { const l = d.assets.filter((a) => a.m.est).map((a) => (en ? a.en : a.ko)); if ([...d.sectors, ...d.stocks].some((x) => x.m.est)) l.push(en ? "some sectors and stocks" : "일부 섹터·종목"); return l.length ? `<p class="note">${en ? `Preliminary: the official close for ${escH(l.join(", "))} is not available yet, so the last intraday value is shown.` : `잠정치: ${escH(l.join(", "))}의 공식 종가가 아직 나오지 않아 장중 마지막 값을 표시했습니다.`}</p>` : ""; };
 async function weeklyData(mon) {
   const hit = _wkCache.get(mon); if (hit && Date.now() - hit.t < 6 * 3600e3) return hit.d;
   const final = mon < latestWeekMonday(); // 지난 주 = 확정
@@ -288,7 +292,7 @@ async function dayMove(sym, day) { // 그날 종가 vs 직전 거래일 종가
   for (let i = 0; i < ts.length; i++) { if (cl[i] == null) continue; const d = etDayOf(ts[i] * 1000); if (d < day) { prev = cl[i]; prevDay = d; } else if (d === day) last = cl[i]; }
   if (usSession(sym)) {
     if (last == null) { const f = await fillClose(sym, r, day); if (f) { last = f.v; est = f.est; } }
-    if (prevDay && prevDay < prevTradeDay(day)) { const v = await hourlyClose(sym, prevTradeDay(day)); if (v != null) { prev = v; est = true; } } // 직전 거래일이 비면 이틀 치 등락이 하루 등락처럼 나옴
+    if (prevDay && prevDay < prevTradeDay(day)) { const f = await fillClose(sym, r, prevTradeDay(day)); if (f) { prev = f.v; est = est || f.est; } } // 직전 거래일이 비면 이틀 치 등락이 하루 등락처럼 나옴
   }
   if (prev == null || last == null) return null;
   return { prev, last, pct: ((last - prev) / prev) * 100, ...(est && { est }) };
