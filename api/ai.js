@@ -128,6 +128,22 @@ export async function quotaCheck(ip, isPremium, sub, task, lang, unit) {
 async function logCost(task, tokens) { if (!Q_URL || !Q_TOK) return; try { const mo = dayStr().slice(0, 6); await uq(["INCRBY", "cost:tok:" + mo, tokens | 0]); await uq(["INCR", "cost:n:" + mo]); } catch (e) {} }
 async function logErr(task, msg) { if (!Q_URL || !Q_TOK) return; try { await uq(["LPUSH", "ai:err", JSON.stringify({ t: Date.now(), task, msg: String(msg).slice(0, 180) })]); await uq(["LTRIM", "ai:err", 0, 199]); } catch (e) {} }
 
+// 새로 만든 답 한 건의 결과: 작업 종류·성공 여부·걸린 시간·모델만 남김(질문·종목·이용자 정보는 남기지 않음). 저장이 늦어도 답변은 0.8초 넘게 붙잡지 않음
+async function logRun(task, t0, model, e) {
+  if (!Q_URL || !Q_TOK) return;
+  const why = !e ? undefined : e.why || (e.code === 504 ? "slow" : e.code === 429 ? "limit" : e.cut ? "cut" : "error");
+  const row = JSON.stringify({ t: Date.now(), task: String(task).slice(0, 24), ok: !e, ms: Date.now() - t0, model, why });
+  let tm; try { await Promise.race([uq(["LPUSH", "ai:run", row]).then((n) => (n > 240 ? uq(["LTRIM", "ai:run", 0, 199]) : 0)), new Promise((r) => { tm = setTimeout(r, 800); })]); } catch (x) {} finally { clearTimeout(tm); }
+}
+// 최근 24시간 중 마지막 20건의 요약(GET /api/ai?stats=1). AI를 부르지 않음. 이용량이 드러나지 않게 20건까지만 셈
+async function runStats() {
+  if (!Q_URL || !Q_TOK) return null;
+  const rows = (await _tmo(uq(["LRANGE", "ai:run", 0, 19]), 3000) || []).map((x) => { try { return JSON.parse(x); } catch (e) { return null; } }).filter((x) => x && Date.now() - x.t < 86400e3);
+  const sec = rows.filter((x) => x.ok).map((x) => x.ms / 1000).sort((a, b) => a - b), at = (q) => (sec.length ? +sec[Math.min(sec.length - 1, Math.floor(sec.length * q))].toFixed(1) : null);
+  const count = (list, k) => list.reduce((o, x) => { const v = x[k] || "?"; o[v] = (o[v] || 0) + 1; return o; }, {});
+  return { runs: rows.length, ok: sec.length, medianSec: at(0.5), slowestSec: at(1), failed: count(rows.filter((x) => !x.ok), "why"), models: count(rows.filter((x) => x.ok), "model") };
+}
+
 // ── 응답 캐시(동일 프롬프트 중복 호출 절감, 인스턴스 내 베스트에포트) ──
 const _cache = new Map();
 const CACHE_TTL = 600000; // 10분
@@ -484,6 +500,10 @@ function englishErrors(req, res) {
 export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
+      if ((req.query && req.query.stats) || /[?&]stats=/.test(String(req.url || ""))) {
+        try { const s = await runStats(); if (s) res.setHeader("Cache-Control", "public, max-age=0, s-maxage=60"); return res.status(200).json({ stats: s }); }
+        catch (e) { return res.status(503).json({ error: "기록을 읽지 못했어요." }); }
+      }
       const order = providerOrder();
       const wantDiag = !!(req.query && (req.query.diag || req.query.test)) || (typeof req.url === "string" && /[?&](diag|test)=/.test(req.url));
       return res.status(200).json({
@@ -703,9 +723,9 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
         logCost(task, maxTokens).catch(() => {});
         // 한도에 걸려 끊긴 답: 종목 분석은 한도를 늘려 한 번 더, 그래도 끊기면 반쪽 분석을 보여 주거나 저장하지 않음
         if (cut && STOCK_TASKS.has(task)) { wasCut = true; throw { msg: CUT_MSG, code: 0, cut: true }; }
-        if (!wantJson) { const ans = oneLang(cut ? trimCut(text) : String(text || "").trim(), lang); if (!ans) { wasCut = true; throw { msg: CUT_MSG, code: 0, cut: true }; } const out = { answer: ans, provider, _meta: { provider, model, modelName: prettyModel(model), generatedAt: Date.now() } }; return res.status(200).json(out); }
+        if (!wantJson) { const ans = oneLang(cut ? trimCut(text) : String(text || "").trim(), lang); if (!ans) { wasCut = true; throw { msg: CUT_MSG, code: 0, cut: true }; } const out = { answer: ans, provider, _meta: { provider, model, modelName: prettyModel(model), generatedAt: Date.now() } }; await logRun(task, t0, model); return res.status(200).json(out); }
         const parsed = parseJson(String(text || ""));
-        if (!parsed) { if (attempt < 2) continue; return res.status(502).json({ error: "AI 응답을 읽지 못했어요.", aiUnavailable: true }); }
+        if (!parsed) { if (attempt < 2) continue; await logRun(task, t0, model, { why: "format" }); return res.status(502).json({ error: "AI 응답을 읽지 못했어요.", aiUnavailable: true }); }
         if (STOCK_TASKS.has(task)) { delete parsed.signal; delete parsed.score; delete parsed.aiScore; }
         // 답변 속 숫자 대조: 입력 데이터로 확인되지 않는 숫자가 든 문장·항목은 제외하고 개수를 알림
         const check = CHECK_TASKS.has(task) ? checkNumbers(parsed, base || context || {}, ind ? ind.rules : null) : null;
@@ -717,10 +737,11 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
         parsed._meta = { provider, model, modelName: prettyModel(model), generatedAt: Date.now(), asOf: asOf || null, price: base && base.price != null ? base.price : null, sources: srcList || undefined, check: check || undefined, shared: !!(skey && SHARED) };
         if (skey && !gutted) await sharedSet(skey, parsed, 26 * 3600);
         else if (ckey) cacheSet(ckey, parsed);
+        await logRun(task, t0, model, gutted ? { why: "empty" } : null);
         return res.status(200).json(parsed);
       } catch (e) {
         logErr(task, (e && (e.msg || e.message)) || e).catch(() => {});
-        if (attempt >= 2 || e.code === 429 || e.code === 504) return res.status(200).json({ error: userErr(e), aiUnavailable: true });
+        if (attempt >= 2 || e.code === 429 || e.code === 504) { await logRun(task, t0, undefined, e || {}); return res.status(200).json({ error: userErr(e), aiUnavailable: true }); }
       }
     }
     return res.status(200).json({ error: "AI 오류.", aiUnavailable: true });

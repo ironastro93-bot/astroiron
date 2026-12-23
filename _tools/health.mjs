@@ -5,7 +5,7 @@
 //
 // GitHub Actions(.github/workflows/data-health.yml)가 하루 4번 돌리고, 실패하면 GitHub이 저장소 소유자에게 메일을 보낸다.
 // 이상이 있으면 1분 간격으로 3번까지 다시 확인하고, 계속 이상할 때만 실패로 본다. (실적 일정은 다시 열 때마다 빠진 종목을 이어 받으므로 이 과정에서 스스로 채워짐)
-// 지키는 것: 알림 발송 주소(/api/push-*)와 AI 주소는 부르지 않는다. 읽기만 하고, 요청 사이에 간격을 둔다.
+// 지키는 것: 알림 발송 주소(/api/push-*)는 부르지 않는다. AI는 새 답변을 만들지 않고 이용자들이 받은 결과의 기록(/api/ai?stats=1)만 읽는다. 읽기만 하고, 요청 사이에 간격을 둔다.
 import { appendFileSync } from "node:fs";
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const BASE = String(opt("--base", "https://astroiron.com")).replace(/\/$/, ""), WAIT = +opt("--wait", 62) * 1000, TRIES = 3, DAY = 86400e3;
@@ -50,6 +50,8 @@ const CHECKS = [
   ["경제 일정", async () => atLeast(((await api("release_cal")).events || []).filter((e) => e.at > Date.now()).length, 3, "앞으로 남은 일정")],
   ["공식 발표 뉴스", async () => atLeast(((await api("official_news")).news || []).length, 3, "발표")],
   ["미국 국채 금리", async () => { const i = JSON.parse(await get("/api/macro?group=treasury")).items || []; need(i.length >= 2 && i.every((x) => num(x.latest)), "금리 값 없음"); return recent(Math.max(...i.map((x) => Date.parse(x.date))), 7, "금리"); }],
+  ["AI 답변(최근 이용 기록)", async () => { const s = JSON.parse(await get("/api/ai?stats=1")).stats; need(s, "기록 저장소가 연결되지 않음"); const n = `최근 ${s.runs}건 중 ${s.ok}건 성공`, why = Object.entries(s.failed || {}).map(([k, v]) => k + " " + v).join(", ");
+    if (s.runs < 5) return n + " (5건부터 판단)"; need(s.ok / s.runs >= 0.6, `${n} (기준 60% 이상) — 실패: ${why}`); need(s.medianSec <= 40, `${n}, 보통 ${s.medianSec}초 (기준 40초 이하)`); return `${n}, 보통 ${s.medianSec}초` + (why ? ` · 실패: ${why}` : ""); }],
 ];
 
 const res = CHECKS.map(([name]) => ({ name, ok: false, note: "" }));
