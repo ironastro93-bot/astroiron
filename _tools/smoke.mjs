@@ -317,6 +317,7 @@ async function flowChecks() {
         await nav(pre + "/#alerts"); await waitFor(`typeof alEdit==="function"&&!!document.querySelector('[onclick^="alEdit"]')`); await clickOn("alEdit("); await sleep(200);
         await setIn("aeDir", "ge"); await setIn("aePrice", "99999"); await clickOn("alSave("); await sleep(400);
         const b = ((await LS("alerts")) || [])[0]; if (!b || b.id !== a.id || b.price !== 99999 || b.pct) return "수정이 저장되지 않음: " + JSON.stringify(b);
+        await ev(`setList("alerts",[]);setList("watchlist",[]);1`);
       });
       await flow(`${lang} 캘린더: CPI·고용 일정, 목록 검색 / 차트 확대·이동`, async () => {
         await nav(pre + "/#cal"); if (!(await waitFor(`typeof ECON_EVENTS!=="undefined"&&["bls-cpi","bls-jobs","fomc"].every(k=>ECON_EVENTS.some(e=>String(e.rid||"").startsWith(k)&&e.at>Date.now()))`, 15000))) return "앞으로의 CPI·고용·FOMC 일정이 없음";
