@@ -598,7 +598,7 @@
     }
     if (d.aiState === "unavailable" && indFirst(d)) {
       return '<div class="aiwarn" role="status" style="margin-bottom:var(--s4)"><b>' + T("AI 해석은 지금 만들 수 없어요", "The AI read is unavailable right now") + "</b><br/>" + T("대신 실제 시세·재무 데이터로 계산한 지표를 보여드려요.", "Here are the indicators computed from live price and financial data instead.") +
-        (d.aiError ? '<div style="font-size:12px;margin-top:6px">' + e(d.aiError) + "</div>" : "") + '<button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">' + T("AI 해석 다시 시도", "Try the AI read again") + "</button></div>" + indFirst(d);
+        (d.aiError ? '<div style="font-size:12px;margin-top:6px">' + e(d.aiError) + "</div>" : "") + (d.aiLimited ? "" : '<button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">' + T("AI 해석 다시 시도", "Try the AI read again") + "</button>") + "</div>" + indFirst(d);
     }
     if (d.aiState === "unavailable" || !d.ai) return _ai ? _ai(d) : "";
     var ai = d.ai, s = ai.summary, r = ai.risk, sc = ai.scenario, t = "";
