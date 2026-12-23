@@ -34,7 +34,7 @@ const CHECKS = [
   ["ETF 비교 종목 수", async () => atLeast(stocksIn(await get("/etf")), 34, "종목")], // (38)
   ["일간 정리 날짜", async () => { const h = await get("/daily"), d = [...h.matchAll(/\/daily\/(\d{4}-\d{2}-\d{2})/g), ...h.matchAll(/\/og\/daily\/(\d{4}-\d{2}-\d{2})/g)].map((m) => m[1]).sort().pop(); atLeast(stocksIn(h), 8, "종목"); return recent(Date.parse(d + "T21:00:00Z"), 5, "정리"); }],
   ["주간 정리 내용", async () => atLeast(stocksIn(await get("/weekly")), 8, "종목")], // (12)
-  ["세계 뉴스 지도 나라 수", async () => { const h = await api("worldheat"); need(Object.values(h.counts || {}).some((n) => n > 0), "모든 나라가 0건"); return atLeast(Object.keys(h.counts).length, 15, "나라"); }], // (18)
+  ["세계 뉴스 지도 나라 수", async () => { const h = await api("worldheat"); need(Object.values(h.counts || {}).some((n) => n > 0), "모든 나라가 0건"); return atLeast(Object.keys(h.counts).length, 25, "나라"); }], // (31)
   ["나라별 뉴스", async () => { const o = []; for (const c of ["US", "KR", "JP"]) { const n = (await api("worldnews&country=" + c)).news || []; need(n.length >= 5, `${c} 뉴스 ${n.length}건`); recent(Math.max(...n.map((x) => x.datetime)) * 1000, 1, c + " 뉴스"); o.push(c + " " + n.length); } return o.join(", ") + "건"; }],
   ["시장 뉴스", async () => { const n = (await api("market_news")).news || []; need(n.length >= 5, `뉴스 ${n.length}건`); return recent(Math.max(...n.map((x) => x.datetime)) * 1000, 2, "뉴스"); }],
   ["지수·섹터 시세", async () => priced((await api("indices")).indices, 5, "지수") + ", " + priced((await api("sectors")).sectors, 9, "섹터")],

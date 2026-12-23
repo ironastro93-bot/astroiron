@@ -24,18 +24,35 @@ function latestWeekMonday() { // 직전에 끝난 주의 월요일 (토·일이�
   const thisMon = addDays(today, -((dow + 6) % 7));
   return dow === 0 || dow === 6 ? thisMon : addDays(thisMon, -7);
 }
+// Yahoo가 최근 거래일 종가를 몇 시간씩 비워 두는 일이 있음(2026-12-22: 전 종목). 그대로 두면 전날 값이 그날 값처럼 나오거나 휴장일로 오해함
+// → 그날 마감 현재가(meta), 지수는 그것도 없으면 시간별 자료의 마지막 값(잠정치, est)으로 채움. 24시간 거래되는 환율·선물·코인·달러지수는 대상 아님
+const usSession = (sym) => !/=|^BTC-|^DX-/.test(sym);
+async function hourlyClose(sym, day) {
+  if (day < addDays(etDayOf(Date.now()), -6)) return null;
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5d&interval=1h`).catch(() => null);
+  const r = j?.chart?.result?.[0], ts = r?.timestamp || [], cl = r?.indicators?.quote?.[0]?.close || []; let v = null;
+  for (let i = 0; i < ts.length; i++) if (cl[i] != null && etDayOf(ts[i] * 1000) === day) v = cl[i];
+  return v;
+}
+async function fillClose(sym, r, day) {
+  const m = r?.meta || {}, t = (m.regularMarketTime || 0) * 1000;
+  if (m.regularMarketPrice > 0 && etDayOf(t) === day && +new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", hour12: false }).format(new Date(t)) >= 13) return { v: m.regularMarketPrice }; // 단축 거래일은 13시 마감
+  if (sym[0] === "^") { const v = await hourlyClose(sym, day); if (v != null) return { v, est: true }; }
+  return null;
+}
 async function weekMove(sym, mon) { // 그 주 마지막 종가 vs 직전 주 마지막 종가
   const p1 = Math.floor(Date.parse(addDays(mon, -12) + "T00:00:00Z") / 1000), p2 = Math.floor(Date.parse(addDays(mon, 6) + "T00:00:00Z") / 1000);
   const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?period1=${p1}&period2=${p2}&interval=1d`);
   const r = j?.chart?.result?.[0], ts = r?.timestamp || [], cl = r?.indicators?.quote?.[0]?.close || [];
-  let prev = null, last = null; const fri = addDays(mon, 4), sun = addDays(mon, 6);
+  let prev = null, last = null, lastDay = "", est; const fri = addDays(mon, 4), sun = addDays(mon, 6), want = isTradeDay(fri) ? fri : prevTradeDay(fri);
   for (let i = 0; i < ts.length; i++) {
     if (cl[i] == null) continue;
     const d = etDayOf(ts[i] * 1000);
-    if (d < mon) prev = cl[i]; else if (d <= (sym === "BTC-USD" ? sun : fri)) last = cl[i];
+    if (d < mon) prev = cl[i]; else if (d <= (sym === "BTC-USD" ? sun : fri)) { last = cl[i]; lastDay = d; }
   }
+  if (usSession(sym) && lastDay < want) { const f = await fillClose(sym, r, want); if (f) { last = f.v; est = f.est; } else if (sym !== "^TNX") return null; } // 채권 휴장일은 국채 금리만 하루 빠질 수 있음
   if (prev == null || last == null) return null;
-  return { prev, last, pct: ((last - prev) / prev) * 100 };
+  return { prev, last, pct: ((last - prev) / prev) * 100, ...(est && { est }) };
 }
 async function pooled(items, n, fn) { const out = new Array(items.length); let k = 0; await Promise.all(Array.from({ length: n }, async () => { while (k < items.length) { const i = k++; out[i] = await fn(items[i]).catch(() => null); } })); return out; }
 // ── 지난 마감·주간 정리 스냅샷 (Upstash Redis): 확정된 날의 데이터는 한 번 만들면 저장해 두고 다시 씀 ──
@@ -51,7 +68,8 @@ async function snapSet(key, d) {
   try { await snapCmd(["SET", key, JSON.stringify(rest)], 3000); _snapState = "saved"; } catch { /* 저장 실패는 무시 */ }
 }
 // 거의 다 받은 자료만 저장: 지수 8개·종목 90% 이상, 실적 일정도 받은 경우
-const recapFull = (d, tks, earn) => d.assets.length >= 8 && d.stocks.length >= Math.max(100, tks.length * 0.9) && (!KEY || !!earn);
+const recapFull = (d, tks, earn) => d.assets.length >= 8 && d.stocks.length >= Math.max(100, tks.length * 0.9) && (!KEY || !!earn) && ![...d.assets, ...d.sectors, ...d.stocks].some((x) => x.m.est); // 잠정치가 있으면 곧 다시 받음
+const estNote = (d, en) => { const l = d.assets.filter((a) => a.m.est).map((a) => (en ? a.en : a.ko)); return l.length ? `<p class="note">${en ? `Preliminary: the official close for ${escH(l.join(", "))} is not available yet, so the last intraday value is shown.` : `잠정치: ${escH(l.join(", "))}의 공식 종가가 아직 나오지 않아 장중 마지막 값을 표시했습니다.`}</p>` : ""; };
 async function weeklyData(mon) {
   const hit = _wkCache.get(mon); if (hit && Date.now() - hit.t < 6 * 3600e3) return hit.d;
   const final = mon < latestWeekMonday(); // 지난 주 = 확정
@@ -107,6 +125,7 @@ async function weeklyPage(en, monArg) {
     S.push(en ? `${beat} of ${d.earn.length} major companies that reported beat EPS estimates.` : `실적을 발표한 주요 기업 ${d.earn.length}곳 중 ${beat}곳이 EPS 예상치를 웃돌았습니다.`); }
   let body = `<style>.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}.wt td,.wt th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.wt td:first-child,.wt th:first-child{text-align:left}.up{color:var(--up);font-weight:700}.dn{color:var(--down);font-weight:700}.bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13.5px}.bar .l{flex:0 0 118px}.bar .t{flex:1;height:10px;background:var(--soft);border-radius:6px;position:relative;overflow:hidden}.bar .t i{position:absolute;top:0;bottom:0;border-radius:6px}.bar .v{flex:0 0 64px;text-align:right;font-variant-numeric:tabular-nums}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.two{grid-template-columns:1fr}}.arch a{display:inline-block;margin:4px 10px 4px 0;font-weight:600}</style>`;
   if (!d.assets.length) body += `<p class="note">${en ? "Market data could not be loaded right now. Please check back shortly." : "지금 시장 데이터를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
+  body += estNote(d, en);
   if (S.length) body += `<div class="card"><p style="margin:0;line-height:1.8">${escH(S.join(" "))}</p></div>`;
   if (d.assets.length) body += `<h2>${en ? "Indexes & assets" : "주요 지수·자산"}</h2><table class="wt"><tr><th>${en ? "Asset" : "구분"}</th><th>${en ? "Close" : "종가"}</th><th>${en ? "Week" : "주간"}</th></tr>`
     + d.assets.map((a) => `<tr><td>${escH(nm(a))}</td><td>${escH(level(a))}</td><td class="${cls(a.m.last - a.m.prev)}">${escH(chg(a))}</td></tr>`).join("") + `</table>`;
@@ -162,14 +181,15 @@ async function monthMove(sym, ym) {
   const p1 = Math.floor(Date.parse(addDays(first, -12) + "T00:00:00Z") / 1000), p2 = Math.floor(Date.parse(addDays(nextFirst, 1) + "T00:00:00Z") / 1000);
   const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?period1=${p1}&period2=${p2}&interval=1d`);
   const r = j?.chart?.result?.[0], ts = r?.timestamp || [], cl = r?.indicators?.quote?.[0]?.close || [];
-  let prev = null, last = null, hi = -Infinity, lo = Infinity;
+  let prev = null, last = null, lastDay = "", est, hi = -Infinity, lo = Infinity; const want = prevTradeDay(nextFirst);
   for (let i = 0; i < ts.length; i++) {
     if (cl[i] == null) continue;
     const d = etDayOf(ts[i] * 1000);
-    if (d < first) prev = cl[i]; else if (d < nextFirst) { last = cl[i]; hi = Math.max(hi, cl[i]); lo = Math.min(lo, cl[i]); }
+    if (d < first) prev = cl[i]; else if (d < nextFirst) { last = cl[i]; lastDay = d; hi = Math.max(hi, cl[i]); lo = Math.min(lo, cl[i]); }
   }
+  if (usSession(sym) && lastDay < want) { const f = await fillClose(sym, r, want); if (f) { last = f.v; est = f.est; hi = Math.max(hi, last); lo = Math.min(lo, last); } else if (sym !== "^TNX") return null; }
   if (prev == null || last == null) return null;
-  return { prev, last, hi, lo, pct: ((last - prev) / prev) * 100 };
+  return { prev, last, hi, lo, pct: ((last - prev) / prev) * 100, ...(est && { est }) };
 }
 async function monthlyData(ym) {
   const hit = _moCache.get(ym); if (hit && Date.now() - hit.t < 6 * 3600e3) return hit.d;
@@ -186,8 +206,9 @@ async function monthlyData(ym) {
     stocks: tks.map((t, i) => ({ sym: t, ko: names.ko[t], en: names.en[t] || t, m: stocks[i] })).filter((x) => x.m).sort((a, b) => b.m.pct - a.m.pct),
     names,
   };
-  if (d.assets.length) { if (_moCache.size > 30) _moCache.clear(); _moCache.set(ym, { t: Date.now(), d }); }
-  if (d.assets.length >= 8 && d.stocks.length >= 100) await snapSet("snap:mo:" + ym, d);
+  const full = recapFull(d, tks, true); if (!full) d.partial = true;
+  if (d.assets.length) { if (_moCache.size > 30) _moCache.clear(); _moCache.set(ym, { t: full ? Date.now() : Date.now() - 6 * 3600e3 + 300e3, d }); }
+  if (full) await snapSet("snap:mo:" + ym, d);
   return d;
 }
 async function monthlyPage(en, ymArg) {
@@ -209,6 +230,7 @@ async function monthlyPage(en, ymArg) {
     S.push(en ? `${ups} of the ${d.stocks.length} stocks we track rose; ${t.en} gained the most (${sgn(t.m.pct, 1)}) and ${b.en} fell the most (${sgn(b.m.pct, 1)}).` : `ASTRO IRON 종목 ${d.stocks.length}개 중 ${ups}개가 올랐고, ${t.ko}(${sgn(t.m.pct, 1)})${josa(t.ko, "이", "가").slice(t.ko.length)} 가장 많이 올랐으며 ${b.ko}(${sgn(b.m.pct, 1)})${josa(b.ko, "이", "가").slice(b.ko.length)} 가장 많이 내렸습니다.`); }
   let body = `<style>.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}.wt td,.wt th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.wt td:first-child,.wt th:first-child{text-align:left}.up{color:var(--up);font-weight:700}.dn{color:var(--down);font-weight:700}.bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13.5px}.bar .l{flex:0 0 118px}.bar .t{flex:1;height:10px;background:var(--soft);border-radius:6px;position:relative;overflow:hidden}.bar .t i{position:absolute;top:0;bottom:0;border-radius:6px}.bar .v{flex:0 0 64px;text-align:right;font-variant-numeric:tabular-nums}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.two{grid-template-columns:1fr}}.arch a{display:inline-block;margin:4px 10px 4px 0;font-weight:600}</style>`;
   if (!d.assets.length) body += `<p class="note">${en ? "Market data could not be loaded right now. Please check back shortly." : "지금 시장 데이터를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
+  body += estNote(d, en);
   if (S.length) body += `<div class="card"><p style="margin:0;line-height:1.8">${escH(S.join(" "))}</p></div>`;
   if (d.assets.length) body += `<h2>${en ? "Indexes & assets" : "주요 지수·자산"}</h2><table class="wt"><tr><th>${en ? "Asset" : "구분"}</th><th>${en ? "Month-end" : "월말 종가"}</th><th>${en ? "Month" : "월간"}</th></tr>`
     + d.assets.map((a) => `<tr><td>${escH(nm(a))}</td><td>${escH(level(a))}</td><td class="${cls(a.m.last - a.m.prev)}">${escH(chg(a))}</td></tr>`).join("") + `</table>`;
@@ -242,7 +264,7 @@ async function monthlyPage(en, ymArg) {
     lead: en ? "Index, sector and stock moves for the month, built automatically from market data." : "한 달 동안의 지수·섹터·종목 등락을 시장 데이터로 자동 정리했습니다.",
     body, disc: en ? "Not investment advice. Monthly changes compare the month's last close with the previous month's last close; data may be delayed or revised." : "투자 권유가 아닙니다. 월간 등락은 그달 마지막 종가와 전달 마지막 종가를 비교한 값이며, 데이터는 지연·수정될 수 있습니다." });
   const complete = d.assets.length >= 8 && d.stocks.length >= 100;
-  return { ttl: !complete ? 600 : ym === latest ? 86400 : 2592000, html, ym, empty: !d.assets.length };
+  return { ttl: !complete || d.partial ? 600 : ym === latest ? 86400 : 2592000, html, ym, empty: !d.assets.length };
 }
 // ── 미국 증시 일일 마감 정리 (/daily = 가장 최근 마감일, /daily/YYYY-MM-DD) ──
 // 그날 종가 vs 직전 거래일 종가. 휴장일·주말은 페이지 없음(404). 주간 정리와 같은 데이터·문장 규칙.
@@ -262,10 +284,14 @@ async function dayMove(sym, day) { // 그날 종가 vs 직전 거래일 종가
   const p1 = Math.floor(Date.parse(addDays(day, -10) + "T00:00:00Z") / 1000), p2 = Math.floor(Date.parse(addDays(day, 2) + "T00:00:00Z") / 1000);
   const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?period1=${p1}&period2=${p2}&interval=1d`);
   const r = j?.chart?.result?.[0], ts = r?.timestamp || [], cl = r?.indicators?.quote?.[0]?.close || [];
-  let prev = null, last = null;
-  for (let i = 0; i < ts.length; i++) { if (cl[i] == null) continue; const d = etDayOf(ts[i] * 1000); if (d < day) prev = cl[i]; else if (d === day) last = cl[i]; }
+  let prev = null, last = null, prevDay = "", est;
+  for (let i = 0; i < ts.length; i++) { if (cl[i] == null) continue; const d = etDayOf(ts[i] * 1000); if (d < day) { prev = cl[i]; prevDay = d; } else if (d === day) last = cl[i]; }
+  if (usSession(sym)) {
+    if (last == null) { const f = await fillClose(sym, r, day); if (f) { last = f.v; est = f.est; } }
+    if (prevDay && prevDay < prevTradeDay(day)) { const v = await hourlyClose(sym, prevTradeDay(day)); if (v != null) { prev = v; est = true; } } // 직전 거래일이 비면 이틀 치 등락이 하루 등락처럼 나옴
+  }
   if (prev == null || last == null) return null;
-  return { prev, last, pct: ((last - prev) / prev) * 100 };
+  return { prev, last, pct: ((last - prev) / prev) * 100, ...(est && { est }) };
 }
 const _dyCache = new Map();
 async function dailyData(day) {
@@ -299,7 +325,7 @@ async function dailyPage(en, dayArg, late = "") { // late: 종가가 아직 안 
   const latest = latestTradeDay(), day = dayArg || latest;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isTradeDay(day) || day < DAILY_START || day > latest) return null;
   const d = await dailyData(day);
-  if (!d.assets.some((a) => a.sym === "^GSPC") && d.assets.length) return day === latest && !late ? dailyPage(en, prevTradeDay(day), day) : null; // 최신 거래일이면 종가가 늦는 것 → 직전 거래일 표시, 지난 날이면 휴장
+  if (!d.assets.some((a) => a.sym === "^GSPC") && d.assets.length && d.stocks.length < 100) return day === latest && !late ? dailyPage(en, prevTradeDay(day), day) : null; // 최신 거래일이면 종가가 늦는 것 → 직전 거래일 표시, 지난 날이면 휴장
   const sgn = (v, digits = 2) => (v >= 0 ? "+" : "") + v.toFixed(digits) + "%";
   const cls = (v) => (v >= 0 ? "up" : "dn");
   const dt = new Date(day + "T12:00:00Z");
@@ -326,6 +352,7 @@ async function dailyPage(en, dayArg, late = "") { // late: 종가가 아직 안 
   if (late) { const n = (x) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", month: en ? "short" : "long", day: "numeric" }).format(new Date(x + "T12:00:00Z"));
     body += `<p class="note" role="status">${en ? `Closing prices for ${n(late)} are not in yet, so this is the recap for ${n(day)}. It will update once they arrive.` : `${n(late)} 종가가 아직 들어오지 않아 ${n(day)} 정리를 보여 드려요. 종가가 들어오면 바뀝니다.`}</p>`; }
   if (!d.assets.length) body += `<p class="note">${en ? "Market data could not be loaded right now. Please check back shortly." : "지금 시장 데이터를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
+  body += estNote(d, en);
   if (S.length) body += `<div class="card"><p style="margin:0;line-height:1.8">${escH(S.join(" "))}</p></div>`;
   if (d.assets.length) body += `<h2>${en ? "Indexes & assets" : "주요 지수·자산"}</h2><table class="wt"><tr><th>${en ? "Asset" : "구분"}</th><th>${en ? "Close" : "종가"}</th><th>${en ? "Day" : "전일 대비"}</th></tr>`
     + d.assets.map((a) => `<tr><td>${escH(nm(a))}</td><td>${escH(level(a))}</td><td class="${cls(a.m.last - a.m.prev)}">${escH(chg(a))}</td></tr>`).join("") + `</table>`;
