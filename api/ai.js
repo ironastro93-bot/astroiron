@@ -414,6 +414,18 @@ async function callModel(prompt, maxTokens, fast) {
 }
 
 // 토큰 한도로 끊긴 글: 마지막으로 끝난 문장까지만 남김(소수점은 문장 끝으로 보지 않음). 끝난 문장이 없으면 빈 문자열
+// 같은 답을 다른 언어로 한 번 더 붙이는 모델이 있어, 답변 앞뒤에 이어진 다른 언어 문장을 뺌(문장 속 영어 이름·가운데 인용은 그대로)
+function oneLang(text, lang) {
+  const parts = String(text || "").split(/(?<=[.!?。])(?=\s)|(?=\n)/), ko = (s) => /[가-힣]/.test(s), words = (s) => (s.match(/[A-Za-z]{2,}/g) || []).length;
+  const other = (s) => (lang === "en" ? ko(s) : !ko(s) && words(s) >= 4), own = (s) => (lang === "en" ? !ko(s) && words(s) >= 4 : ko(s));
+  if (!parts.some(own) || !parts.some(other)) return text;
+  const skip = (s) => other(s) || !own(s);
+  let a = 0, b = parts.length;
+  while (b > a && skip(parts[b - 1])) b--;
+  while (a < b && skip(parts[a])) a++;
+  const kept = [...parts.slice(0, a).filter((s) => !other(s)), ...parts.slice(a, b), ...parts.slice(b).filter((s) => !other(s))];
+  return kept.join("").trim();
+}
 function trimCut(text) {
   const m = String(text || "").match(/^[\s\S]*[.!?。](?=["'”’)\]]*(?:\s|$))["'”’)\]]*/);
   return m ? m[0].trim() : "";
@@ -615,7 +627,7 @@ ONLY raw JSON, 한국어: {"tone":"positive|neutral|negative","headline":"밤사
 근거: 오늘 주가가 왜 움직였는지는 참고 데이터의 headlines에 관련 내용이 있을 때만 "뉴스 제목에 따르면"처럼 출처를 붙여 말하고, 없으면 이유가 자료에 없다고 밝히기. 애널리스트·전문가 의견, 수요, 실적, 전망도 참고 데이터에 없으면 사실처럼 쓰지 말기. 가격·등락률 같은 현재 수치는 참고 데이터의 값만 사용. 용어 뜻이나 회사가 하는 일 같은 일반 상식은 설명 가능.
 참고 데이터: ${ctxStr}
 ${history ? "이전 대화:\n" + history + "\n" : ""}질문: ${String(question || "").slice(0, 500)}
-${isPremium ? "4~6문장" : "2~3문장"} 한국어. 일반 텍스트.`;
+${isPremium ? "4~6문장" : "2~3문장"} 한국어. 일반 텍스트.${lang === "en" ? "" : " 처음부터 끝까지 한국어로만 쓰고, 같은 내용을 영어로 다시 쓰지 말기."}`;
       wantJson = false; maxTokens = isPremium ? 900 : 500;
     } else if (task === "earnings_brief") {
       prompt = `다음은 ${(context && context.company) || "한 미국 기업"}의 최근 분기별 EPS 실적(실제 vs 예상, 서프라이즈%)입니다. 이 데이터만 근거로 서학개미(미국주식 투자 한국인)에게 실적 흐름을 한국어로 쉽게 설명하세요. 수치 날조 금지, 투자권유·목표가 단정 금지, 중립적으로.
@@ -675,7 +687,7 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
         logCost(task, maxTokens).catch(() => {});
         // 한도에 걸려 끊긴 답: 종목 분석은 한도를 늘려 한 번 더, 그래도 끊기면 반쪽 분석을 보여 주거나 저장하지 않음
         if (cut && STOCK_TASKS.has(task)) { wasCut = true; throw { msg: CUT_MSG, code: 0, cut: true }; }
-        if (!wantJson) { const ans = cut ? trimCut(text) : String(text || "").trim(); if (!ans) { wasCut = true; throw { msg: CUT_MSG, code: 0, cut: true }; } const out = { answer: ans, provider, _meta: { provider, model, modelName: prettyModel(model), generatedAt: Date.now() } }; return res.status(200).json(out); }
+        if (!wantJson) { const ans = oneLang(cut ? trimCut(text) : String(text || "").trim(), lang); if (!ans) { wasCut = true; throw { msg: CUT_MSG, code: 0, cut: true }; } const out = { answer: ans, provider, _meta: { provider, model, modelName: prettyModel(model), generatedAt: Date.now() } }; return res.status(200).json(out); }
         const parsed = parseJson(String(text || ""));
         if (!parsed) { if (attempt < 2) continue; return res.status(502).json({ error: "AI 응답을 읽지 못했어요.", aiUnavailable: true }); }
         if (STOCK_TASKS.has(task)) { delete parsed.signal; delete parsed.score; delete parsed.aiScore; }
