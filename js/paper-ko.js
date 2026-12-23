@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 b6aa68cca1)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 6021d9f209)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000206; // SEC 매도 수수료 100만 달러당 $20.60(2026-04-04부터). 요율: sec.gov/rules-regulations/fee-rate-advisories
@@ -251,7 +251,7 @@ function paintSheet(){
    +ppAIHTML()
    +'<div class="ppRows"><div><span>주문가능금액</span><b id="pp_bp">$'+fmt(paperFree(),0)+'</b></div><div><span>'+(buy?"구매가능수량":"매도가능수량")+'</span><b id="pp_max">'+ppN(ppMaxQty())+'주</b></div><div><span>예상 체결금액</span><b id="pp_fill">$0</b></div><div><span>예상 수수료</span><b id="pp_fee">$0</b></div></div>'
    +'<div id="ppWhy" class="ppWhy" role="status"></div>'
-   +'<button id="ppSubmit" class="ppBig" style="background:'+accent+'" disabled onclick="ppConfirm()">'+(buy?"매수 주문":"매도 주문")+'</button>'
+   +'<button id="ppSubmit" class="ppBig" style="background:color-mix(in srgb,'+accent+' 66%,#000)" disabled onclick="ppConfirm()">'+(buy?"매수 주문":"매도 주문")+'</button>'
    +'<div style="font-size:11px;color:var(--faint);text-align:center;margin-top:8px">'+(PP.otype==="market"?(ss.k==="reg"?"현재 시세로 바로 체결(시뮬레이션)":"정규장이 아니어서 마지막 시세로 바로 체결해요"):"조건에 닿으면 체결 · 모의투자 화면을 열어 둔 동안만 확인해요")+' · 가상거래</div>'
    +'</div>';
   requestAnimationFrame(()=>{var c=document.getElementById("ppSheetCard");if(c)c.classList.add("up")});
@@ -266,7 +266,7 @@ window.ppConfirm=()=>{
   m.className="ppSheetBg show";m.style.zIndex="70";m.style.alignItems="center";m.setAttribute("onclick","if(event.target===this)this.classList.remove('show')");
   m.innerHTML='<div class="modal" style="max-width:360px" onclick="event.stopPropagation()"><div style="font-size:15px;font-weight:800;margin-bottom:14px">주문 확인</div>'
    +'<div class="ppRows" style="margin:0 0 16px"><div><span>구분</span><b style="color:'+(buy?"var(--up)":"var(--down)")+'">'+PP.ticker+' '+(buy?"매수":"매도")+'</b></div><div><span>주문유형</span><b>'+tl+'</b></div><div><span>수량</span><b>'+ppN(q)+'주</b></div><div><span>'+(PP.otype==="market"?"예상 단가":"주문가")+'</span><b>$'+fmt(px)+'</b></div><div><span>예상 '+(buy?"매수금액":"매도금액")+'</span><b>$'+fmt(fill,2)+'</b></div><div><span>예상 수수료</span><b>$'+fmt(fee,2)+'</b></div></div>'
-   +'<div style="display:flex;gap:8px"><button onclick="document.getElementById(\'ppConfirmBg\').classList.remove(\'show\')" style="flex:1;padding:12px;border-radius:11px;border:1px solid var(--line-d);background:var(--card);color:var(--ink);font-weight:700">취소</button><button onclick="ppSubmit()" style="flex:1.4;padding:12px;border-radius:11px;border:none;background:'+(buy?"var(--up)":"var(--down)")+';color:#fff;font-weight:800">'+(buy?"매수 확정":"매도 확정")+'</button></div></div>';
+   +'<div style="display:flex;gap:8px"><button onclick="document.getElementById(\'ppConfirmBg\').classList.remove(\'show\')" style="flex:1;padding:12px;border-radius:11px;border:1px solid var(--line-d);background:var(--card);color:var(--ink);font-weight:700">취소</button><button onclick="ppSubmit()" style="flex:1.4;padding:12px;border-radius:11px;border:none;background:color-mix(in srgb,'+(buy?"var(--up)":"var(--down)")+' 66%,#000);color:#fff;font-weight:800">'+(buy?"매수 확정":"매도 확정")+'</button></div></div>';
 };
 window.ppSubmit=async()=>{
   if(PP.busy)return;PP.busy=true;
@@ -414,8 +414,8 @@ function ppInjectCSS(){
   .ppSeg{display:flex;gap:4px;background:var(--soft);border-radius:11px;padding:4px}
   .ppSeg>button{flex:1;border:none;background:transparent;color:var(--faint);font-weight:700;font-size:13px;padding:8px 6px;border-radius:8px;cursor:pointer;transition:.18s;display:flex;align-items:center;justify-content:center;gap:5px}
   .ppSeg>button.on{background:var(--card);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08)}
-  .ppSeg>button i{font-style:normal;background:var(--steel);color:#fff;font-size:10px;font-weight:800;padding:0 6px;border-radius:9px;line-height:16px}
-  .ppSeg>button i.pend{background:#F59E0B}
+  .ppSeg>button i{font-style:normal;background:var(--fill);color:#fff;font-size:10px;font-weight:800;padding:0 6px;border-radius:9px;line-height:16px}
+  .ppSeg>button i.pend{background:#B45309}
   .ppSeg2{display:flex;gap:6px}
   .ppSeg2>button{flex:1;border:1.5px solid var(--line-d);background:var(--card);color:var(--faint);font-weight:800;font-size:15px;padding:11px;border-radius:12px;cursor:pointer;transition:.15s}
   .ppSeg2>button.on.buy{background:color-mix(in srgb,var(--up) 66%,#000);border-color:transparent;color:#fff}
@@ -435,8 +435,9 @@ function ppInjectCSS(){
   @media(max-width:420px){.ppStatG{grid-template-columns:1fr 1fr}}
   .ppStat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px}
   .ppStat span{display:block;font-size:11px;color:var(--faint)}.ppStat b{font-size:17px;font-family:Inter;font-weight:800}
-  .ppFab{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:40;background:linear-gradient(135deg,var(--steel),color-mix(in srgb,var(--steel) 60%,#6C4CE0));color:#fff;border:none;font-size:15px;font-weight:800;padding:14px 40px;border-radius:30px;box-shadow:0 10px 30px rgba(59,91,219,.4);cursor:pointer;transition:.15s}
+  .ppFab{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:40;background:linear-gradient(135deg,var(--fill),color-mix(in srgb,var(--fill) 60%,#6C4CE0));color:#fff;border:none;font-size:15px;font-weight:800;padding:14px 40px;border-radius:30px;box-shadow:0 10px 30px rgba(59,91,219,.4);cursor:pointer;transition:.15s}
   .ppFab:active{transform:translateX(-50%) scale(.96)}
+  @media(max-width:640px){.ppFab{left:16px;transform:none;bottom:calc(76px + env(safe-area-inset-bottom,0px));padding:14px 24px}.ppFab:active{transform:scale(.96)}}
   .ppSheetBg{position:fixed;inset:0;z-index:60;background:rgba(15,20,32,.5);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .22s;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
   .ppSheetBg.show{opacity:1}
   .ppCard{width:100%;max-width:480px;background:var(--bg);border-radius:22px 22px 0 0;padding:10px 20px 22px;box-shadow:0 -12px 40px rgba(0,0,0,.28);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.25,1);max-height:92vh;overflow-y:auto}
@@ -491,7 +492,7 @@ function ppInjectCSS(){
   @keyframes ppSpin{to{transform:rotate(360deg)}}
   .rangeBtns{display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap}
   .rangeBtns>button{border:1px solid var(--line-d);background:var(--card);color:var(--faint);font-size:11.5px;font-weight:700;padding:5px 11px;border-radius:16px;cursor:pointer}
-  .rangeBtns>button.on{background:var(--steel);color:#fff;border-color:var(--steel)}
+  .rangeBtns>button.on{background:var(--fill);color:#fff;border-color:var(--fill)}
   @keyframes ppCheck{to{stroke-dashoffset:0}}
   `;
   document.head.appendChild(s);

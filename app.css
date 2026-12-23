@@ -659,8 +659,8 @@ footer{margin-top:48px;border-radius:16px;background:var(--charcoal-d);color:var
   #app .ppRow{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);border:1px solid var(--line);border-radius:var(--r);background:var(--card);margin-bottom:var(--s2);transition:border-color .15s}
   #app .ppRow:hover{border-color:var(--line-d)}
   #app .ppMini2{min-height:30px;padding:0 12px;border-radius:var(--r-sm);font-weight:700;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--sub)}
-  #app .ppMini2.buy{background:color-mix(in srgb,var(--up) 14%,transparent);color:var(--up);border-color:transparent}
-  #app .ppMini2.sell{background:color-mix(in srgb,var(--down) 14%,transparent);color:var(--down);border-color:transparent}
+  #app .ppMini2.buy{background:color-mix(in srgb,var(--up) 14%,transparent);color:color-mix(in srgb,var(--up) 80%,var(--ink));border-color:transparent}
+  #app .ppMini2.sell{background:color-mix(in srgb,var(--down) 14%,transparent);color:color-mix(in srgb,var(--down) 80%,var(--ink));border-color:transparent}
   #app .ppSeg{background:var(--soft);border-radius:var(--r);padding:4px;border:none}
   #app .ppSeg button{border-radius:var(--r-sm);font-weight:700}
   #app .ppSeg button.on{background:var(--card);color:var(--ink);box-shadow:var(--sh-1)}

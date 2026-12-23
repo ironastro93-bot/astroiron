@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 2481a5d463)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 af615a6e8b)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -1376,7 +1376,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-en.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=3c5a8310ff";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=e1cf6fd702";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load the portfolio. Please refresh.</div>'})}
 // ═══ 뷰: 계산기 ═══
 window.calcExample=(k)=>{const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v};if(k==="r"){set("r_buy",180);set("r_sell",200);set("r_qty",10);calcReturn()}else if(k==="c"){set("c_p",1000);set("c_r",8);set("c_y",10);calcCompound()}else if(k==="d"){set("d_inv",10000);set("d_y",4);calcDiv()}};
@@ -1860,7 +1860,6 @@ function renderAlerts(){
   ${done.length?`<div class="wl-top" style="margin:22px 0 10px"><h2 style="margin:0;font-size:14.5px">Triggered alerts</h2><button class="al-x" onclick="alClear()">Clear history</button></div><ul class="card wll">${done.sort((x,y)=>(y.hitAt||0)-(x.hitAt||0)).map(a=>alRow(a,true)).join("")}</ul>`:""}`;
 }
 // 딥링크(해시 라우팅)
-let _hashGuard=false;
 function setDocMeta(){
   try{
     var t="ASTRO IRON · Real-Time US Stock Quotes and AI Analysis";
@@ -1888,11 +1887,11 @@ function setDocMeta(){
     try{gaPage()}catch(e){}
   }catch(e){}
 }
-function syncHash(){_hashGuard=true;try{
+function syncHash(){try{
   if(state.view==="stock"&&state.symbol){var p="/en/stock/"+state.symbol;if(location.pathname!==p||location.hash)history.replaceState(null,"",p);}
   else if(state.view&&state.view!=="home"){var h="#"+state.view;if(location.hash!==h||location.pathname!=="/en/")history.replaceState(null,"","/en/"+h);}
   else{if(location.pathname!=="/en/"||location.hash)history.replaceState(null,"","/en/");}
-}catch(e){}setTimeout(function(){_hashGuard=false},60);}
+}catch(e){}}
 function routeFromHash(){
   const h=decodeURIComponent((location.hash||"").replace(/^#/,"")).trim();
   if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}if(h==="market"){switchView("home");return}const vs=["home","watchlist","portfolio","paper","calc","alerts","my","cal","compare","news","map"];if(h==="board"){switchView("my");return}if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
@@ -2064,7 +2063,7 @@ function ppSession(now){
   if(m>=240&&m<570)return{k:"pre",t:"Pre-market"};if(m>=570&&m<end)return{k:"reg",t:kind==="half"?"Regular session (1 p.m. close)":"Regular session"};
   if(m>=end&&m<end+240)return{k:"post",t:"After-hours"};return{k:"closed",t:"Market closed"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=dce6a958d5";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=d8338a995f";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load paper trading. Please refresh.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){
@@ -2431,8 +2430,8 @@ function storeNote(kind){return '<div class="ud-note" role="status" data-ud="'+(
 function updateSyncUI(){document.querySelectorAll("[data-ud]").forEach(function(el){var h=noteInner(el.getAttribute("data-ud"));if(el._h!==h){el._h=h;el.innerHTML=h}})}
 function updateAuthUI(){var el=document.getElementById("authBtn");if(!el)return;if(_fb&&_fb.user){var nm=_fb.user.displayName||_fb.user.email||"My account";el.textContent="☁ "+String(nm).split(" ")[0].slice(0,10);el.title="Click to log out";}else{el.textContent="Sign in";el.title="Sign in with Google · Sync across devices";}el.style.display=""}
 // ═══ 시작(부트) · 방탄 ═══
-try{window.addEventListener("hashchange",()=>{if(_hashGuard)return;routeFromHash()})}catch(e){}
-try{window.addEventListener("popstate",()=>{if(_hashGuard)return;routeFromHash()})}catch(e){}
+try{window.addEventListener("hashchange",()=>routeFromHash())}catch(e){}
+try{window.addEventListener("popstate",()=>routeFromHash())}catch(e){}
 window._deferredPrompt=null;
 try{window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window._deferredPrompt=e;var b=document.getElementById("installBtn");if(b)b.style.display=""})}catch(e){}
 window.pwaInstall=async function(){var e=window._deferredPrompt;if(!e){toast("Use “Add to Home Screen/Install app” in your browser menu");return}try{e.prompt();await e.userChoice}catch(_){}window._deferredPrompt=null;var b=document.getElementById("installBtn");if(b)b.style.display="none"};

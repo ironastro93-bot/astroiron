@@ -1863,7 +1863,6 @@ function renderAlerts(){
   ${done.length?`<div class="wl-top" style="margin:22px 0 10px"><h2 style="margin:0;font-size:14.5px">⟦도달한 알림¦Triggered alerts⟧</h2><button class="al-x" onclick="alClear()">⟦기록 비우기¦Clear history⟧</button></div><ul class="card wll">${done.sort((x,y)=>(y.hitAt||0)-(x.hitAt||0)).map(a=>alRow(a,true)).join("")}</ul>`:""}`;
 }
 // 딥링크(해시 라우팅)
-let _hashGuard=false;
 function setDocMeta(){
   try{
     var t="⟦ASTRO IRON · 미국주식 실시간 시세·AI 분석¦ASTRO IRON · Real-Time US Stock Quotes and AI Analysis⟧";
@@ -1891,11 +1890,11 @@ function setDocMeta(){
     try{gaPage()}catch(e){}
   }catch(e){}
 }
-function syncHash(){_hashGuard=true;try{
+function syncHash(){try{
   if(state.view==="stock"&&state.symbol){var p="⟦/stock/¦/en/stock/⟧"+state.symbol;if(location.pathname!==p||location.hash)history.replaceState(null,"",p);}
   else if(state.view&&state.view!=="home"){var h="#"+state.view;if(location.hash!==h||location.pathname!=="⟦/¦/en/⟧")history.replaceState(null,"","⟦/¦/en/⟧"+h);}
   else{if(location.pathname!=="⟦/¦/en/⟧"||location.hash)history.replaceState(null,"","⟦/¦/en/⟧");}
-}catch(e){}setTimeout(function(){_hashGuard=false},60);}
+}catch(e){}}
 function routeFromHash(){
   const h=decodeURIComponent((location.hash||"").replace(/^#/,"")).trim();
   if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}if(h==="market"){switchView("home");return}const vs=["home","watchlist","portfolio","paper","calc","alerts","my","cal","compare","news","map"];if(h==="board"){switchView("my");return}if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
@@ -2434,8 +2433,8 @@ function storeNote(kind){return '<div class="ud-note" role="status" data-ud="'+(
 function updateSyncUI(){document.querySelectorAll("[data-ud]").forEach(function(el){var h=noteInner(el.getAttribute("data-ud"));if(el._h!==h){el._h=h;el.innerHTML=h}})}
 function updateAuthUI(){var el=document.getElementById("authBtn");if(!el)return;if(_fb&&_fb.user){var nm=_fb.user.displayName||_fb.user.email||"⟦내 계정¦My account⟧";el.textContent="☁ "+String(nm).split(" ")[0].slice(0,10);el.title="⟦클릭하면 로그아웃¦Click to log out⟧";}else{el.textContent="⟦로그인¦Sign in⟧";el.title="⟦Google로 로그인 · 기기 간 동기화¦Sign in with Google · Sync across devices⟧";}el.style.display=""}
 // ═══ 시작(부트) · 방탄 ═══
-try{window.addEventListener("hashchange",()=>{if(_hashGuard)return;routeFromHash()})}catch(e){}
-try{window.addEventListener("popstate",()=>{if(_hashGuard)return;routeFromHash()})}catch(e){}
+try{window.addEventListener("hashchange",()=>routeFromHash())}catch(e){}
+try{window.addEventListener("popstate",()=>routeFromHash())}catch(e){}
 window._deferredPrompt=null;
 try{window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window._deferredPrompt=e;var b=document.getElementById("installBtn");if(b)b.style.display=""})}catch(e){}
 window.pwaInstall=async function(){var e=window._deferredPrompt;if(!e){toast("⟦브라우저 메뉴의 ‘홈 화면에 추가/앱 설치’를 사용해 주세요¦Use “Add to Home Screen/Install app” in your browser menu⟧");return}try{e.prompt();await e.userChoice}catch(_){}window._deferredPrompt=null;var b=document.getElementById("installBtn");if(b)b.style.display="none"};
