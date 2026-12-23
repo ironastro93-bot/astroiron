@@ -126,7 +126,7 @@ async function journey() {
   const LS = (k) => b.ev(`JSON.parse(localStorage.getItem("${k}")||"[]")`);
   for (const [lang, L, pre] of LANGS) {
     await step(`${L} 종목 검색 → 상세 → 관심 추가 → 새로고침 뒤 유지`, async () => {
-      if (!(await b.go(pre + "/", "!!document.getElementById('tin')&&document.readyState==='complete'"))) return "첫 화면 검색창이 안 나옴";
+      if (!(await b.go(pre + "/", "!!document.getElementById('tin')&&document.readyState==='complete'"))) return "첫 화면 검색창이 안 나옴"; await b.ev(`localStorage.removeItem("watchlist")`);
       const word = lang === "ko" ? "코카콜라" : "coca";
       await b.ev(`(()=>{const i=document.getElementById("tin");i.focus();i.value=${JSON.stringify(word)};i.dispatchEvent(new Event("input",{bubbles:true}))})()`);
       if (!(await b.until(`/\\bKO\\b/.test((document.getElementById("acBox")||{}).innerText||"")`))) return `'${word}' 검색 결과에 KO가 없음`;
@@ -140,7 +140,7 @@ async function journey() {
     await step(`${L} 포트폴리오 새로고침 유지 · 백업 코드로 복원`, async () => {
       await b.ev(`localStorage.setItem("portfolio",JSON.stringify([{ticker:"AAPL",qty:10,price:180}]))`);
       if (!(await b.go(pre + "/#portfolio", "/AAPL/.test((document.getElementById('app')||{}).innerText||'')"))) return "새로고침 뒤 보유 종목이 안 보임";
-      const code = await b.ev(`"AIRON1:"+btoa(unescape(encodeURIComponent(JSON.stringify(backupData()))))`);
+      const code = await b.ev("backupCode()");
       await b.ev(`localStorage.removeItem("portfolio");localStorage.removeItem("watchlist")`);
       await b.go(pre + "/#watchlist", "typeof importBackup==='function'&&!!document.getElementById('bkIn')"); if (!(await b.ev("!!document.getElementById('bkIn')"))) return "복원 입력칸이 안 나옴";
       await b.ev(`document.getElementById("bkIn").value=${JSON.stringify(code)};importBackup("merge")`); await sleep(400);

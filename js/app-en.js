@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 d96fdb7f42)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 6f9e821076)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -621,7 +621,7 @@ function renderStockResult(){
 
   return `<div class="card sd">
     <div class="sd-head">
-      <div class="sd-id"><div class="sd-sym">${esc(d.symbol)}</div><h1 class="sd-name">${esc(name)}</h1></div>
+      <div class="sd-id">${window.aiLogo?aiLogo(d.symbol,44):""}<div class="sd-nm"><div class="sd-sym">${esc(d.symbol)}</div><h1 class="sd-name">${esc(name)}</h1></div></div>
       <div class="sd-quote"><div id="hdrPx" class="sd-px">$${fmt(q.price)}</div>${window._usdkrw&&q.price!=null?`<div id="hdrKrw" style="font-size:11.5px;color:var(--faint);font-family:Inter;margin-top:1px">≈ ₩${fmt(q.price*window._usdkrw,0)}</div>`:`<div id="hdrKrw" style="display:none"></div>`}<div id="hdrCh" class="sd-ch" style="color:${cc}">${q.changePercent>=0?"▲":"▼"} ${fmt(Math.abs(q.changePercent))}%</div>
       <div class="sd-actions"><button class="sbtn${wl?" on":""}" onclick="toggleWatch('${d.symbol}','${jsq(name)}')">${wl?"★ Watchlist":"☆ Add to watchlist"}</button> <button class="sbtn" onclick="shareStock('${d.symbol}')">Share</button> <button class="sbtn pri" onclick="paperTradeFrom('${d.symbol}')">Paper trade</button></div></div>
     </div>
@@ -1272,13 +1272,19 @@ function newsAiArea(it,idx){
   if(it._ai&&it._ai.err)return '<div style="font-size:11.5px;color:var(--faint)">AI summary is unavailable.</div>';
   return `<button class="btn-g" onclick="event.stopPropagation();aiNews(${idx})">AI summary · analysis</button>`;
 }
+// 뉴스 이미지: 언론사 로고뿐인 그림은 쓰지 않고, 기사와 관련된 회사가 있으면 그 회사 로고를 보인다
+const NW_LOGO=/finnhub\/logo\/|cloudinary\.com\/whirlpooldata\/|cnbc_\w*share\.|yahoo_finance_en/i;
+const NW_CO=[["NVDA",/\bNvidia\b/i],["AAPL",/\bApple\b/],["MSFT",/\bMicrosoft\b/i],["GOOGL",/\b(Google|Alphabet)\b/],["AMZN",/\bAmazon\b(?! (rain|river|basin|forest|jungle))/],["META",/\bMeta\b(?!-)/],["TSLA",/\bTesla\b/],["INTC",/\bIntel\b/],["AMD",/\bAMD\b/],["AVGO",/\bBroadcom\b/i],["TSM",/\bTSMC\b/],["MU",/\bMicron\b/],["QCOM",/\bQualcomm\b/i],["PLTR",/\bPalantir\b/i],["NFLX",/\bNetflix\b/i],["DIS",/\bDisney\b/],["BA",/\bBoeing\b/],["NKE",/\bNike\b/],["PFE",/\bPfizer\b/i],["LLY",/\bEli Lilly\b/i],["MRNA",/\bModerna\b/],["JPM",/\bJP ?Morgan\b/i],["GS",/\bGoldman Sachs\b/i],["COIN",/\bCoinbase\b/i],["WMT",/\bWalmart\b/i],["COST",/\bCostco\b/i],["SBUX",/\bStarbucks\b/i],["CVX",/\bChevron\b/],["XOM",/\bExxon/],["ORCL",/\bOracle\b/],["CRM",/\bSalesforce\b/i],["UBER",/\bUber\b/],["ABNB",/\bAirbnb\b/i],["CMCSA",/\bComcast\b/i]];
+function newsPhoto(it){const u=String(it&&it.image||"");return /^https?:/.test(u)&&!NW_LOGO.test(u)?u:""}
+function newsCo(it){if(it&&it.related&&it.related[0])return it.related[0];let s="",at=1e9;for(const [k,r] of NW_CO){const m=r.exec(String(it&&it.title||""));if(m&&m.index<at){at=m.index;s=k}}return s}
+function newsMark(it,px){const s=newsCo(it);return s&&window.aiLogo?aiLogo(s,px):""}
 function newsCard(it,idx,big){
   const rel=(it.related||[]).map(t=>`<button class="tkchip" onclick="event.stopPropagation();loadStock('${esc(t)}')">${esc(t)}</button>`).join(" ");
   const meta=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--faint);margin-top:7px"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel)">${esc(it.category)}</span>${(it._sent||it.sentiment)?newsSentBadge(it._sent||it.sentiment):""}${it._impact?newsImpactBadge(it._impact):""}<span style="font-weight:600;color:var(--sub)">${esc(it.source||"")}</span><span>·</span><span>${relTime(it.datetime)}</span></div>`;
-  const thumb=it.image?`<img src="${esc(it.image)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" class="${big?"nthumb-big":"nthumb"}"/>`:"";
+  const photo=newsPhoto(it);const mark=photo?"":newsMark(it,44);const thumb=photo?`<img src="${esc(photo)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" class="${big?"nthumb-big":"nthumb"}"/>`:mark;
   const titleHtml=(state.newsKo&&it._ko)?`<div style="font-size:${big?"16.5px":"14.5px"};font-weight:700;line-height:1.4">${esc(it._ko)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:3px;line-height:1.4" class="clamp3">${esc(it.title)}</div>`:`<div style="font-size:${big?"17px":"14.5px"};font-weight:700;line-height:1.4" class="${big?"":"clamp3"}">${esc(it.title)}</div>`;
-  const inner=`${big&&thumb?thumb:""}${titleHtml}${meta}`;
-  const bodyHtml=big?inner:`<div class="nrow"><div style="flex:1;min-width:0">${inner}</div>${thumb}</div>`;
+  const inner=`${big&&photo?thumb:""}${titleHtml}${meta}`;
+  const bodyHtml=big&&!mark?inner:`<div class="nrow"><div style="flex:1;min-width:0">${inner}</div>${thumb}</div>`;
   const foot=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;flex-wrap:wrap"><div style="display:flex;gap:6px;flex-wrap:wrap;min-width:0">${rel}</div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap"><span style="font-size:11px;font-weight:800;color:var(--steel)">AI recap</span><a href="${esc(it.url)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()" style="font-size:11px;color:var(--faint)">Original →</a></div></div>`;
   return `<div class="card ncard${big?" ncard-top":""}" role="link" tabindex="0" onkeydown="if(event.key==='Enter')openNewsReader(${idx})" onclick="openNewsReader(${idx})"><div class="ncard-in">${big?'<div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--steel);margin-bottom:6px">TOP NEWS</div>':""}${bodyHtml}${foot}</div></div>`;
 }

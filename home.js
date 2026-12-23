@@ -226,6 +226,7 @@
 
   /* ---------- home news ---------- */
   function rel(t) { return typeof relTime === "function" ? relTime(t) : ""; }
+  function pic(x) { return typeof newsPhoto === "function" ? newsPhoto(x) : x.image || ""; }
   function loadHomeNews() {
     var el = document.getElementById("hNews"); if (!el) return;
     var c = typeof cGet === "function" ? cGet("h_news") : null;
@@ -235,8 +236,8 @@
       if (!document.getElementById("hNews")) return;
       if (!n.length) { el.innerHTML = '<div class="h-empty">' + T("뉴스를 불러오지 못했어요", "Couldn't load news") + "</div>"; return; }
       var top = n[0];
-      el.innerHTML = '<a class="nw-top" href="' + e(top.url) + '" target="_blank" rel="noreferrer">' + (top.image ? '<img src="' + e(top.image) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : "") + '<span class="nw-meta">' + e(top.source || "") + " · " + rel(top.datetime) + '</span><span class="nw-t">' + e(top.title) + "</span></a>" +
-        n.slice(1).map(function (x) { return '<a class="nw-row" href="' + e(x.url) + '" target="_blank" rel="noreferrer"><span class="nw-txt"><span class="nw-t2">' + e(x.title) + '</span><span class="nw-meta">' + e(x.source || "") + " · " + rel(x.datetime) + "</span></span>" + (x.image ? '<img src="' + e(x.image) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : "") + "</a>"; }).join("");
+      el.innerHTML = '<a class="nw-top" href="' + e(top.url) + '" target="_blank" rel="noreferrer">' + (pic(top) ? '<img src="' + e(pic(top)) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : "") + '<span class="nw-meta">' + e(top.source || "") + " · " + rel(top.datetime) + '</span><span class="nw-t">' + e(top.title) + "</span></a>" +
+        n.slice(1).map(function (x) { return '<a class="nw-row" href="' + e(x.url) + '" target="_blank" rel="noreferrer"><span class="nw-txt"><span class="nw-t2">' + e(x.title) + '</span><span class="nw-meta">' + e(x.source || "") + " · " + rel(x.datetime) + "</span></span>" + (pic(x) ? '<img src="' + e(pic(x)) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : typeof newsMark === "function" ? newsMark(x, 40) : "") + "</a>"; }).join("");
       stampAll();
     }).catch(function () { el.innerHTML = '<div class="h-empty">' + T("뉴스를 불러오지 못했어요", "Couldn't load news") + "</div>"; });
   }

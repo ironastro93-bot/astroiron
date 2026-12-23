@@ -279,6 +279,7 @@ footer{margin-top:48px;border-radius:16px;background:var(--charcoal-d);color:var
   /* Stock detail */
   .card.sd{margin-bottom:var(--s6);overflow:visible;box-shadow:var(--sh-2)}
   .sd-head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:var(--s4);padding:var(--s5) var(--s5) var(--s4);border-bottom:1px solid var(--line);position:sticky;top:var(--navh,90px);z-index:6;background:var(--card);border-radius:var(--r-lg) var(--r-lg) 0 0}
+  .sd-id{display:flex;align-items:center;gap:var(--s3);min-width:0}.sd-nm{min-width:0}.sd-id .lg{font-size:17px}
   .sd-sym{font-size:12px;font-weight:700;color:var(--faint);letter-spacing:.04em}
   .sd-name{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:2px 0 0;line-height:1.25}
   .sd-quote{text-align:right}
@@ -314,6 +315,7 @@ footer{margin-top:48px;border-radius:16px;background:var(--charcoal-d);color:var
   .nrow{display:flex;gap:var(--s4);align-items:flex-start}
   .nthumb{width:88px;height:64px;object-fit:cover;border-radius:var(--r-sm);flex-shrink:0;background:var(--soft)}
   .nthumb-big{display:block;width:100%;aspect-ratio:16/9;max-height:240px;object-fit:cover;border-radius:var(--r);margin-bottom:var(--s3);background:var(--soft)}
+  .nrow>.lg,.nw-row>.lg{border:1px solid var(--line)}
   .tkchip{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border:none;border-radius:6px;padding:2px 8px;cursor:pointer;font-variant-numeric:tabular-nums}
   .tkchip:hover{filter:brightness(.95)}
   .sel{flex:1;min-width:0;max-width:240px;min-height:38px;padding:0 var(--s3);font-size:13.5px;font-weight:700;border-radius:var(--r-sm);border:1px solid var(--line-d);background:var(--card);color:var(--ink);cursor:pointer}
@@ -958,6 +960,7 @@ html[lang=en] .st-l .up{color:#3DDC84}html[lang=en] .st-l .down{color:#FF6B76}
 .st-top .st-g::-webkit-scrollbar{display:none}
 .st-top .st-r{display:contents}
 .st-top .st-l{flex:0 0 74%;max-width:340px;height:196px;min-height:0;scroll-snap-align:start}
+.st-top .st-l::before{background:linear-gradient(180deg,rgba(7,9,13,0) 0%,rgba(7,9,13,.66) 38%,rgba(7,9,13,.88) 68%,rgba(7,9,13,.95) 100%)}
 .st-top .st-lb{gap:6px;padding:14px 16px}
 .st-top .st-l b{font-size:19px}
 .st-top .st-q{font-size:12.5px;gap:2px 10px}
