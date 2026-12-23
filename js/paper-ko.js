@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 2b87a44f7d)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 a4ae7b785d)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000278;
@@ -15,8 +15,8 @@ function ppPending(){return getList("paperPending")}
 function ppClosed(){return getList("paperClosed")}
 function estFee(side,notional){return side==="sell"?Math.max(0,notional*FEE_RATE_SELL):0}
 function ppTick(px){if(px<1)return 0.001;if(px<10)return 0.01;if(px<100)return 0.05;if(px<1000)return 0.1;return 0.5}
-function ppOrderBook(px){var tick=ppTick(px),asks=[],bids=[];function vol(i){return Math.round(120+Math.abs(Math.sin((px*7.3)+i*1.7))*860)}for(var i=3;i>=1;i--)asks.push({p:+(px+tick*i).toFixed(3),v:vol(i)});for(var i=1;i<=3;i++)bids.push({p:+(px-tick*i).toFixed(3),v:vol(i+7)});return{asks:asks,bids:bids}}
-function ppBookHTML(px){var ob=ppOrderBook(px);var mxv=Math.max.apply(null,ob.asks.concat(ob.bids).map(x=>x.v))||1;var row=(x,side)=>'<div class="obRow '+side+'" onclick="ppBook('+x.p+')"><div class="obBar" style="width:'+(x.v/mxv*100).toFixed(0)+'%"></div><span class="obP">'+fmt(x.p)+'</span><span class="obV">'+fmt(x.v,0)+'</span></div>';return '<div class="obBox"><div class="obHd">호가 <span style="color:var(--faint);font-weight:500">· 모의(현재가 기준)</span></div>'+ob.asks.map(a=>row(a,"ask")).join("")+'<div class="obCur">현재가 <b>$'+fmt(px)+'</b></div>'+ob.bids.map(b=>row(b,"bid")).join("")+'</div>'}
+// 지정가 빠른 선택: 현재가에서 몇 % 떨어진 가격인지만 보여 줌. 실제 호가·잔량 자료가 없으므로 호가창처럼 꾸미지 않음
+function ppBookHTML(px){var tick=px<1?0.0001:0.01,r=v=>Math.max(tick,+(Math.round(v/tick)*tick).toFixed(4));return '<div class="obBox"><div class="obHd">지정가 빠른 선택 <span style="color:var(--faint);font-weight:500">· 현재가 기준, 실제 호가 아님</span></div><div class="obPick">'+[-3,-1,-0.5,0.5,1,3].map(p=>'<button type="button" class="'+(p<0?"dn":"up")+'" onclick="ppBook('+r(px*(1+p/100))+')"><b>$'+fmt(r(px*(1+p/100)))+'</b><span>'+(p>0?"+":"")+p+'%</span></button>').join("")+'</div></div>'}
 window.ppBook=(pr)=>{if(PP.otype==="market")PP.otype="limit";PP.limit=String(pr);paintSheet()};
 window.ppField=(k,v)=>{PP[k]=v};
 function ppAIScore(q){if(!q||q.price==null)return null;var chg=q.changePercent||0;var rng=(q.high!=null&&q.low!=null&&q.price)?(q.high-q.low)/q.price*100:null;var pos=(q.high!=null&&q.low!=null&&q.high>q.low)?(q.price-q.low)/(q.high-q.low):null;var score=50+Math.max(-22,Math.min(22,chg*4));if(pos!=null)score+=(pos-0.5)*16;score=Math.round(Math.max(1,Math.min(99,score)));var risk=rng==null?"—":(rng>6?"높음":rng>3?"중간":"낮음");return{score:score,risk:risk,rng:rng,pos:pos,chg:chg}}
@@ -428,13 +428,8 @@ function ppInjectCSS(){
   .sessBadge.closed{background:var(--soft);color:var(--faint)}
   .obBox{background:var(--soft);border-radius:12px;padding:8px 10px;margin-bottom:12px}
   .obHd{font-size:11px;font-weight:800;color:var(--faint);margin-bottom:4px}
-  .obRow{position:relative;display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font-family:Inter;font-size:12px;cursor:pointer;border-radius:6px;overflow:hidden}
-  .obRow:active{background:color-mix(in srgb,var(--ink) 8%,transparent)}
-  .obBar{position:absolute;top:0;bottom:0;right:0;opacity:.14}
-  .obRow.ask .obBar{background:var(--down)}.obRow.bid .obBar{background:var(--up)}
-  .obRow .obP{position:relative;font-weight:700}.obRow.ask .obP{color:var(--down)}.obRow.bid .obP{color:var(--up)}
-  .obRow .obV{position:relative;color:var(--faint)}
-  .obCur{text-align:center;font-size:12px;font-weight:800;padding:4px 0;border-top:1px dashed var(--line-d);border-bottom:1px dashed var(--line-d);margin:3px 0}
+  .obPick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}@media(max-width:520px){.obPick{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .obPick button{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:44px;justify-content:center;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font-size:12.5px;font-variant-numeric:tabular-nums;cursor:pointer}.obPick .up span{color:var(--up)}.obPick .dn span{color:var(--down)}.obPick span{font-size:11px;font-weight:700}
   .aiPanel{background:linear-gradient(135deg,color-mix(in srgb,var(--steel) 10%,var(--card)),var(--card));border:1px solid color-mix(in srgb,var(--steel) 30%,var(--line));border-radius:12px;padding:11px 13px;margin-bottom:12px}
   .aiG{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-top:8px}
   .aiG>div{background:color-mix(in srgb,var(--card) 70%,transparent);border-radius:8px;padding:6px 5px;text-align:center}

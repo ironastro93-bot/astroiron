@@ -4,7 +4,7 @@
 //   node _tools/smoke.mjs --browser            + 실제 Chrome(헤드리스)으로 375px·1440px 화면 점검
 //   node _tools/smoke.mjs --flows              + 관심종목·알림·포트폴리오·모의투자 실제 조작(한·영, 새 프로필, 로그인 없음)
 //   node _tools/smoke.mjs --no-http --flows    기능 흐름만
-//   node _tools/smoke.mjs --no-http --flows --lang ko   한 언어만(en과 동시에 돌리면 절반 시간)
+//   node _tools/smoke.mjs --no-http --flows --lang ko   한 언어만(en과 동시에 돌리면 절반 시간). --part 1/2 · 2/2로 더 나눌 수 있음
 //   node _tools/smoke.mjs --base http://localhost:5174 --sample 0
 //
 // 지키는 것
@@ -209,7 +209,9 @@ async function flowChecks() {
     const appText = () => ev(`(document.getElementById("app")||document.body).innerText`);
     const quote = (s) => ev(`fetch("/api/finance?type=quote&symbol=${s}").then(r=>r.json()).then(j=>j.price)`);
     const BAD = /\bNaN\b|undefined|\[object Object\]/;
+    const [pi, pn] = opt("--part", "1/1").split("/").map(Number); let fi = 0; // --part 1/2: 나눠서 동시에 돌릴 때
     async function flow(name, fn) {
+      if (fi++ % pn !== pi - 1) return;
       errs.length = 0; let why = "";
       try { why = (await fn()) || ""; } catch (e) { why = "실행 오류: " + e.message; }
       if (!why && errs.length) why = "스크립트 예외: " + errs.slice(0, 2).join(" | ");
@@ -297,6 +299,30 @@ async function flowChecks() {
         if (await ev(`/불러오지 못했어요|Couldn't load/.test(document.querySelector("#bmCard .bm-c").textContent)`)) return "그날 뉴스 요청 실패";
         await ev(`document.querySelector("#bmCard .bm-i.on .bm-b").click()`);
         if (await ev(`!!document.querySelector("#bmCard .bm-i.on")`)) return "다시 눌러도 닫히지 않음";
+      });
+      await flow(`${lang} 검색: 이름·초성으로 찾기, 현재가, 결과 없음 안내`, async () => {
+        await nav(pre + "/"); if (!(await waitFor(`!!document.getElementById("tin")`))) return "검색칸이 없음";
+        const type = (q) => ev(`(()=>{const i=document.getElementById("tin");i.focus();i.value=${JSON.stringify(q)};i.dispatchEvent(new Event("input",{bubbles:true}));return 1})()`);
+        for (const [q, s] of lang === "한국어" ? [["ㅌㅅㄹ", "TSLA"], ["캐터필러", "CAT"]] : [["caterpillar", "CAT"]]) { await type(q); if (!(await waitFor(`(document.querySelector("#acBox [data-px]")||{dataset:{}}).dataset.px==="${s}"`, 9000))) return `'${q}' 검색에 ${s}가 맨 위에 안 나옴`; }
+        if (!(await waitFor(`/\\$[0-9]/.test((document.querySelector("#acBox .ac-px")||{}).innerText||"")`, 9000))) return "추천에 현재가가 안 나옴";
+        await type("zqxjkv"); if (!(await waitFor(`!!document.querySelector("#acBox .ac-none")`, 9000))) return "결과 없음 안내가 없음";
+      });
+      await flow(`${lang} 관심종목 순서·그룹, % 알림 계산·수정`, async () => {
+        await nav(pre + "/#watchlist");
+        const r = await ev(`(async()=>{setList("watchlist",[{ticker:"AAPL",name:"Apple"},{ticker:"KO",name:"Coca-Cola"}]);wlEdit();wlMove("KO",-1);wlSetGroup("KO","A<b>");wlEdit();wlPick("Ab");const n=document.querySelectorAll("#wlList li").length;wlPick("");return [getList("watchlist").map(x=>x.ticker+(x.g||"")).join(),n]})()`);
+        if (r[0] !== "KOAb,AAPL" || r[1] !== 1) return "순서·그룹이 맞지 않음: " + JSON.stringify(r);
+        await nav(pre + "/stock/NVDA"); if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "알림 입력칸이 없음";
+        await setIn("alDir", "dn"); await setIn("alPrice", "10"); await clickOn("addAlert('NVDA'"); await sleep(300);
+        const a = ((await LS("alerts")) || [])[0]; if (!a || a.pct !== 10 || a.dir !== "le" || Math.abs(a.price / a.from - 0.9) > 0.001) return "10% 하락 목표가가 맞지 않음: " + JSON.stringify(a);
+        await nav(pre + "/#alerts"); await waitFor(`typeof alEdit==="function"&&!!document.querySelector('[onclick^="alEdit"]')`); await clickOn("alEdit("); await sleep(200);
+        await setIn("aeDir", "ge"); await setIn("aePrice", "99999"); await clickOn("alSave("); await sleep(400);
+        const b = ((await LS("alerts")) || [])[0]; if (!b || b.id !== a.id || b.price !== 99999 || b.pct) return "수정이 저장되지 않음: " + JSON.stringify(b);
+      });
+      await flow(`${lang} 캘린더: CPI·고용 일정, 목록 검색 / 차트 확대·이동`, async () => {
+        await nav(pre + "/#cal"); if (!(await waitFor(`typeof ECON_EVENTS!=="undefined"&&["bls-cpi","bls-jobs","fomc"].every(k=>ECON_EVENTS.some(e=>String(e.rid||"").startsWith(k)&&e.at>Date.now()))`, 15000))) return "앞으로의 CPI·고용·FOMC 일정이 없음";
+        const n = await ev(`(()=>{calView("list");calFind("CPI");const n=document.querySelectorAll("#cvUp .cv-it").length;calView("month");return n})()`); if (!n) return "CPI로 찾은 일정이 없음";
+        await nav(pre + "/stock/NVDA"); if (!(await waitFor(`!!(window.state||state).data&&!!((state.data.candles||[]).length)`, 20000))) return "차트 자료가 없음";
+        const z = await ev(`(()=>{stab("chart");const a=_ch.v.length;chStep("in");const b=_ch.v.length;chStep("old");return [a,b,state.co]})()`); if (!(z[1] < z[0] && z[2] > 0)) return "확대·이동이 안 됨: " + JSON.stringify(z);
       });
       await flow(`${lang} 가격 알림 입력 검증·등록·도달 감지(NVDA)`, async () => {
         await nav(pre + "/stock/NVDA");

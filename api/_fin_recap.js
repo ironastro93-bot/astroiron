@@ -1,5 +1,5 @@
 // 일일·주간·월간 시황 페이지와 저장 (api/finance.js에서 분리)
-import { KEY, SNAP_TOK, SNAP_URL, fh, shareGet, shareSet, snapCmd, yahooJson } from "./_fin_core.js";
+import { KEY, SNAP_TOK, SNAP_URL, earnCal, shareGet, shareSet, snapCmd, yahooJson } from "./_fin_core.js";
 import { releaseCalendar, usd2 } from "./_fin_official.js";
 import { escH, fmtWhen, padDesc, relShell } from "./_fin_html.js";
 import { CAL_KIND } from "./_fin_release.js";
@@ -84,14 +84,14 @@ async function weeklyData(mon) {
     pooled(WK_ASSETS, 11, (a) => weekMove(a[0], mon)),
     pooled(SECTORS, 11, (s) => weekMove(s[0], mon)),
     pooled(tks, 24, (t) => weekMove(t, mon)),
-    KEY ? fh(`/calendar/earnings?from=${mon}&to=${addDays(mon, 4)}`).catch(() => null) : null,
+    KEY ? earnCal(mon, addDays(mon, 4)).catch(() => null) : null,
     releaseCalendar().catch(() => []),
   ]);
   const d = {
     assets: WK_ASSETS.map((a, i) => ({ sym: a[0], ko: a[1], en: a[2], m: assets[i] })).filter((x) => x.m),
     sectors: SECTORS.map((s, i) => ({ sym: s[0], ko: s[1], en: SECTOR_EN[s[0]] || s[1], m: sectors[i] })).filter((x) => x.m).sort((a, b) => b.m.pct - a.m.pct),
     stocks: tks.map((t, i) => ({ sym: t, ko: names.ko[t], en: names.en[t] || t, m: stocks[i] })).filter((x) => x.m).sort((a, b) => b.m.pct - a.m.pct),
-    earn: ((earn && earn.earningsCalendar) || []).filter((r) => r && typeof r.epsActual === "number" && (names.ko[r.symbol] || (r.revenueEstimate || 0) >= 10e9))
+    earn: (earn || []).filter((r) => r && typeof r.epsActual === "number" && (names.ko[r.symbol] || (r.revenueEstimate || 0) >= 10e9))
       .sort((a, b) => (b.revenueEstimate || 0) - (a.revenueEstimate || 0)).slice(0, 24),
     rel: (cal || []).filter((e) => { const dd = etDayOf(e.at); return dd >= mon && dd <= addDays(mon, 4); }).sort((a, b) => a.at - b.at),
     names,
@@ -308,14 +308,14 @@ async function dailyData(day) {
     pooled(WK_ASSETS, 11, (a) => dayMove(a[0], day)),
     pooled(SECTORS, 11, (s) => dayMove(s[0], day)),
     pooled(tks, 24, (t) => dayMove(t, day)),
-    KEY ? fh(`/calendar/earnings?from=${day}&to=${day}`).catch(() => null) : null,
+    KEY ? earnCal(day, day).catch(() => null) : null,
     releaseCalendar().catch(() => []),
   ]);
   const d = {
     assets: WK_ASSETS.map((a, i) => ({ sym: a[0], ko: a[1], en: a[2], m: assets[i] })).filter((x) => x.m),
     sectors: SECTORS.map((s, i) => ({ sym: s[0], ko: s[1], en: SECTOR_EN[s[0]] || s[1], m: sectors[i] })).filter((x) => x.m).sort((a, b) => b.m.pct - a.m.pct),
     stocks: tks.map((t, i) => ({ sym: t, ko: names.ko[t], en: names.en[t] || t, m: stocks[i] })).filter((x) => x.m).sort((a, b) => b.m.pct - a.m.pct),
-    earn: ((earn && earn.earningsCalendar) || []).filter((r) => r && typeof r.epsActual === "number" && (names.ko[r.symbol] || (r.revenueEstimate || 0) >= 10e9))
+    earn: (earn || []).filter((r) => r && typeof r.epsActual === "number" && (names.ko[r.symbol] || (r.revenueEstimate || 0) >= 10e9))
       .sort((a, b) => (b.revenueEstimate || 0) - (a.revenueEstimate || 0)).slice(0, 20),
     rel: (cal || []).filter((e) => etDayOf(e.at) === day).sort((a, b) => a.at - b.at),
     names,
@@ -416,4 +416,4 @@ function weeklySitemap() {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }
 
-export { DAILY_START, SNAP_TOK, SNAP_URL, WEEKLY_START, _snapState, addDays, dailyData, dailyPage, dailySitemap, etDayOf, isTradeDay, latestTradeDay, latestWeekMonday, monthlyPage, pooled, setSnapState, snapCmd, weeklyData, weeklyPage, weeklySitemap };
+export { DAILY_START, SNAP_TOK, SNAP_URL, WEEKLY_START, _snapState, addDays, dailyData, dailyPage, dailySitemap, etDayOf, isTradeDay, latestTradeDay, latestWeekMonday, monthlyPage, pooled, prevTradeDay, setSnapState, snapCmd, weeklyData, weeklyPage, weeklySitemap };

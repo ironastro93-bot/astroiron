@@ -86,6 +86,7 @@ if (!process.argv.includes("--unit")) {
     same("PER 페이지=앱", per, m.per, 0.03); same("PER 페이지=종목 찾기", per, r.pe, 0.03);
     same("배당률 페이지=앱", yld, m.dividendYield, 0.03); same("배당률 페이지=종목 찾기", yld, r.dy, 0.03); same("배당률 페이지=배당 일정", yld, D[s], 0.03);
     if (r.t === "stock") { same("시가총액 페이지=앱", cap, prof?.marketCapitalization ? prof.marketCapitalization * 1e6 : null, 0.03); same("시가총액 페이지=종목 찾기", cap, r.mc, 0.03); ok(`${s} 시가총액 있음`, cap > 0); }
+    { const q = await json(`/api/finance?type=quote&symbol=${s}`); if (q?.changePercent != null) ok(`${s} 전일 대비 시세=종목 찾기`, r.cp != null && Math.abs(q.changePercent - r.cp) <= 1.5, `${q.changePercent.toFixed(2)} / ${r.cp}`); } // 이틀치 등락이 나온 적 있음(2026-12-23). 30분 갱신 차이는 허용
     if (E[s]) same("분배율 페이지=ETF 표", yld, E[s].dy, 0.03);
     same("52주 최고 페이지=앱", N(kv["52주 최고"]), m.high52, 0.02);
     const bad = metricIssues({ price, hi: m.high52, lo: m.low52, per: m.per, eps: m.eps, epsCurrency: m.epsCurrency, dps: m.dividendPerShare, yld: m.dividendYield });

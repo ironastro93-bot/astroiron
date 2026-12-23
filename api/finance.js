@@ -7,7 +7,7 @@ import { OFFICIAL_HOST, officialDetail, officialNews, releaseCalendar } from "./
 import { applyShell, goTarget, notFoundHtml } from "./_fin_html.js";
 import { REL_PAGES, calendarPage, releasePage } from "./_fin_release.js";
 import { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames } from "./_fin_market.js";
-import { dividendsPage, earningsPage } from "./_fin_calendar.js";
+import { dividendsPage, earningsPage, upcomingEarnList } from "./_fin_calendar.js";
 import { compareIndexPage, comparePage } from "./_fin_compare.js";
 import { SNAP_TOK, SNAP_URL, _snapState, addDays, dailyPage, dailySitemap, etDayOf, monthlyPage, pooled, setSnapState, snapCmd, weeklyPage, weeklySitemap } from "./_fin_recap.js";
 import { fundFor, etfPage, hl52Page, screenerPage } from "./_fin_screens.js";
@@ -102,9 +102,11 @@ export default async function handler(req, res) {
       case "go": { res.setHeader("Cache-Control", "no-store"); return res.redirect(302, await goTarget(req.query.q, req.query.lang === "en")); }
       case "watch_events": { // 캘린더용: 관심종목 실적(추정)·배당락일
         const list = String(req.query.symbols || "").toUpperCase().split(",").filter((x) => /^[A-Z0-9.]{1,6}$/.test(x)).slice(0, 40);
+        // 공급자 예정일이 있으면 그 날짜, 없으면 지난 주기로 추정(실적 일정 화면과 같은 자료)
+        const listed = {}; for (const x of await stockNames().then(upcomingEarnList).catch(() => [])) if (!x.est) listed[x.t] = x.day;
         const out = await pooled(list, 8, async (s) => {
           const ev = await chartEvents(s).catch(() => null); if (!ev) return null;
-          const today = etDayOf(Date.now()), d = { ev, next: null };
+          const today = etDayOf(Date.now()), d = { ev, next: listed[s] || null };
           return { s, ne: nextEarn(d), nd: nextDiv(d), divs: (ev.div || []).filter((x) => x.d > addDays(today, -400)) };
         });
         res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
@@ -282,12 +284,12 @@ export default async function handler(req, res) {
         const esyms = String(query || "").split(",").map((x) => x.trim().toUpperCase()).filter((x) => /^[A-Z0-9.]{1,6}$/.test(x)).slice(0, 25);
         const ef = /^\d{4}-\d{2}-\d{2}$/.test(from || "") ? from : "", et = /^\d{4}-\d{2}-\d{2}$/.test(to || "") ? to : "";
         if (!KEY || !esyms.length || !ef || !et) return res.status(200).json({ earnings: [] });
-        const eout = [];
+        const eout = []; let efail = 0;
         await Promise.all(esyms.map(async (sm) => {
-          try { const j = await fh(`/calendar/earnings?from=${ef}&to=${et}&symbol=${sm}`); (j && j.earningsCalendar || []).forEach((e) => eout.push({ ticker: sm, date: e.date, hour: e.hour || "", epsEst: e.epsEstimate })); } catch { /* skip */ }
+          try { const j = await fh(`/calendar/earnings?from=${ef}&to=${et}&symbol=${sm}`); (j && j.earningsCalendar || []).forEach((e) => eout.push({ ticker: sm, date: e.date, hour: e.hour || "", epsEst: e.epsEstimate })); } catch { efail++; }
         }));
-        if (eout.length) edge(res, 1800, 3600);
-        return res.status(200).json({ earnings: eout });
+        if (eout.length && !efail) edge(res, 1800, 3600);
+        return res.status(200).json({ earnings: eout, failed: efail });
       }
       case "watch_news": {
         const wsyms = String(query || "").split(",").map((x) => x.trim().toUpperCase()).filter((x) => /^[A-Z0-9.]{1,6}$/.test(x)).slice(0, 20);
@@ -347,6 +349,14 @@ export default async function handler(req, res) {
           } catch { /* Yahoo로 폴백 */ }
         }
         return res.status(200).json({ results: await yahooSearch(query) });
+      }
+      case "quotes": { // 여러 종목 현재가를 한 번에(검색 추천·관심종목·알림). 최대 30개
+        const qs = [...new Set(String(req.query.symbols || "").toUpperCase().split(",").map((x) => x.trim()).filter((x) => /^[A-Z0-9.\-]{1,7}$/.test(x)))].slice(0, 30);
+        if (!qs.length) return res.status(400).json({ error: "티커를 확인해 주세요." });
+        const y = (s) => s.replace(".", "-"), sp = await yahooSpark(qs.map(y)), quotes = {};
+        for (const s of qs) { const v = sp[y(s)]; if (v && v.price != null) quotes[s] = { price: v.price, changePercent: v.changePercent ?? null }; }
+        if (Object.keys(quotes).length) edge(res, 30, 60);
+        return res.status(200).json({ quotes });
       }
       case "quote": {
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커는 영문·숫자 1~6자로 입력해 주세요." });

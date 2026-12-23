@@ -47,7 +47,7 @@ const CHECKS = [
     }
     need(!bad.length, bad.join(", ")); return S.join(", "); }],
   ["기업 공시(SEC)", async () => atLeast(((await api("filings&symbol=AAPL")).filings || []).length, 1, "공시")],
-  ["경제 일정", async () => atLeast(((await api("release_cal")).events || []).filter((e) => e.at > Date.now()).length, 3, "앞으로 남은 일정")],
+  ["경제 일정", async () => { const ev = ((await api("release_cal")).events || []).filter((e) => e.at > Date.now()); for (const [k, n] of [["bls-cpi", "CPI"], ["bls-jobs", "고용보고서"], ["bea-pce", "PCE"], ["fomc", "FOMC"]]) need(ev.some((e) => e.id.startsWith(k)), n + " 일정 없음"); return atLeast(ev.length, 3, "앞으로 남은 일정"); }],
   ["공식 발표 뉴스", async () => atLeast(((await api("official_news")).news || []).length, 3, "발표")],
   ["미국 국채 금리", async () => { const i = JSON.parse(await get("/api/macro?group=treasury")).items || []; need(i.length >= 2 && i.every((x) => num(x.latest)), "금리 값 없음"); return recent(Math.max(...i.map((x) => Date.parse(x.date))), 7, "금리"); }],
   ["AI 답변(최근 이용 기록)", async () => { const s = JSON.parse(await get("/api/ai?stats=1")).stats; need(s, "기록 저장소가 연결되지 않음"); const n = `최근 ${s.runs}건 중 ${s.ok}건 성공`, why = Object.entries(s.failed || {}).map(([k, v]) => k + " " + v).join(", ");

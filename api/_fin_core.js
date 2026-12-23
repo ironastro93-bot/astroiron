@@ -84,6 +84,22 @@ async function fhLive(path) {
     return await r.json();
   } finally { t.done(); }
 }
+// 실적 일정: Finnhub은 한 번에 약 1,500건까지만, 뒤쪽 날짜부터 돌려줌 → 기간이 길면 가까운 날짜가 통째로 빠짐.
+// 그래서 2주씩 나눠 묻고, 한 번에 1,000건이 넘으면 반으로 더 나눔. 하나라도 실패하면 예외(빈 일정과 실패를 구분)
+const EARN_FULL = 1000, dayAdd = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400e3).toISOString().slice(0, 10);
+async function earnCal(from, to, ask = fh) {
+  const span = Math.round((Date.parse(to) - Date.parse(from)) / 86400e3);
+  if (span >= 14) {
+    const w = []; for (let a = from; a <= to; a = dayAdd(a, 14)) w.push([a, dayAdd(a, 13) < to ? dayAdd(a, 13) : to]);
+    const out = []; for (let i = 0; i < w.length; i += 4) out.push(...(await Promise.all(w.slice(i, i + 4).map(([a, b]) => earnCal(a, b, ask)))).flat());
+    return out;
+  }
+  const j = await ask(`/calendar/earnings?from=${from}&to=${to}`);
+  if (!j || !Array.isArray(j.earningsCalendar)) throw new Error("earnings calendar");
+  if (j.earningsCalendar.length < EARN_FULL || span < 1) return j.earningsCalendar;
+  const mid = dayAdd(from, Math.floor(span / 2));
+  return (await Promise.all([earnCal(from, mid, ask), earnCal(dayAdd(mid, 1), to, ask)])).flat();
+}
 async function fetchText(url) {
   const t = withTimeout();
   try { const r = await fetch(url, { signal: t.signal, headers: UA }); if (!r.ok) return ""; return await r.text(); }
@@ -186,4 +202,4 @@ function divTtm(divs, price) {
   const ttm = l.reduce((s, x) => s + x.a, 0);
   return { ttm, n, freq: n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1, yld: price > 0 ? (ttm / price) * 100 : null };
 }
-export { divHist, divTtm, KEY, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, fhLive, shareGet, shareSet, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };
+export { earnCal, divHist, divTtm, KEY, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, fhLive, shareGet, shareSet, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };

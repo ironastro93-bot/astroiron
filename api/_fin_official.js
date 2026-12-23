@@ -114,18 +114,29 @@ function parseFomcCalendar(html) {
   }
   return out;
 }
+// BLS 일정 파일(ics)은 그해 12월까지만 들어 있어 연말이면 CPI·고용이 통째로 빠짐 → 지표별 공식 일정 페이지(다음 해 12월까지)도 함께 읽음
+const BLS_PAGES = { jobs: "empsit", cpi: "cpi", ppi: "ppi", jolts: "jolts" };
+function parseBlsPage(html, id) {
+  const rule = REL_RULES.find((r) => r.id === id), txt = htmlText(html.replace(/<script[\s\S]*?<\/script>/gi, " "));
+  return [...txt.matchAll(/([A-Z][a-z]+ \d{4}) ([A-Z][a-z]{2})[a-z]*\.? (\d{2}), (\d{4}) (\d{2}):(\d{2}) (AM|PM)/g)].map(([, ref, mon, d, y, h, mi, ap]) => {
+    const mo = MONTHS.findIndex((x) => x.startsWith(mon.toLowerCase())) + 1; if (!mo) return null;
+    return { id: `bls-${id}-${y}${String(mo).padStart(2, "0")}${d}`, at: etToMs(+y, mo, +d, (+h % 12) + (ap === "PM" ? 12 : 0), +mi), t: rule.t, c: rule.c, note: ref, src: "bls", match: rule.match };
+  }).filter(Boolean);
+}
 let _relCache = null, _relTs = 0;
 async function releaseCalendar() {
   if (_relCache && Date.now() - _relTs < 6 * 60 * 60 * 1000) return _relCache;
   const get = async (u) => { const t = withTimeout(); try { const r = await fetch(u, { signal: t.signal, headers: OFFICIAL_UA }); return r.ok ? await r.text() : ""; } catch { return ""; } finally { t.done(); } };
-  const [bls, bea, fomc] = await Promise.all([
+  const ids = Object.keys(BLS_PAGES);
+  const [bls, bea, fomc, ...pages] = await Promise.all([
     get("https://www.bls.gov/schedule/news_release/bls.ics"),
     get("https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics"),
     get("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"),
+    ...ids.map((k) => get(`https://www.bls.gov/schedule/news_release/${BLS_PAGES[k]}.htm`)),
   ]);
   const from = Date.now() - 3 * 86400000, to = Date.now() + 150 * 86400000;
   const seen = new Set();
-  const all = [].concat(parseIcs(bls, "bls"), parseIcs(bea, "bea"), parseFomcCalendar(fomc))
+  const all = [].concat(parseIcs(bls, "bls"), ...pages.map((h, i) => parseBlsPage(h, ids[i])), parseIcs(bea, "bea"), parseFomcCalendar(fomc))
     .filter((e) => e.at >= from && e.at <= to && !seen.has(e.id) && seen.add(e.id))
     .sort((a, b) => a.at - b.at);
   if (all.length) { _relCache = all; _relTs = Date.now(); }

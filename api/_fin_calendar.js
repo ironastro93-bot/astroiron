@@ -1,5 +1,5 @@
 // 실적·배당 캘린더 페이지 (api/finance.js에서 분리)
-import { KEY, divHist, divTtm, fh, shareGet, shareSet, yahooJson } from "./_fin_core.js";
+import { KEY, divHist, divTtm, earnCal, shareGet, shareSet, yahooJson } from "./_fin_core.js";
 import { usd2 } from "./_fin_official.js";
 import { escH, relShell } from "./_fin_html.js";
 import { earnBook, stockNames } from "./_fin_market.js";
@@ -11,9 +11,9 @@ let _upEarn = null;
 async function upcomingEarnList(names) {
   if (_upEarn && Date.now() - _upEarn.t < 6 * 3600e3) return _upEarn.d;
   const today = etDayOf(Date.now()), tks = Object.keys(names.ko);
-  const sh = await shareGet("upearn:" + today, 6 * 3600); if (sh) { _upEarn = sh; return sh.d; }
+  const sh = await shareGet("upearn2:" + today, 6 * 3600); if (sh) { _upEarn = sh; return sh.d; }
   let conf = {}, miss = 0;
-  if (KEY) { try { const j = await fh(`/calendar/earnings?from=${today}&to=${addDays(today, 100)}`); for (const r of (j && j.earningsCalendar) || []) if (r && names.ko[r.symbol] && (!conf[r.symbol] || r.date < conf[r.symbol])) conf[r.symbol] = r.date; } catch { conf = {}; miss = tks.length; } }
+  if (KEY) { try { for (const r of await earnCal(today, addDays(today, 100))) if (r && names.ko[r.symbol] && (!conf[r.symbol] || r.date < conf[r.symbol])) conf[r.symbol] = r.date; } catch { conf = {}; miss = tks.length; } }
   const book = await earnBook(tks, 4000);
   const list = tks.map((t) => {
     const b = book[t]; if (!b) miss++; if (!b || !b.e.length) return null; // 실적 페이지가 없는 종목(ETF 등) 제외
@@ -21,7 +21,7 @@ async function upcomingEarnList(names) {
   }).filter(Boolean).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.t < b.t ? -1 : 1));
   const full = list.length > 0 && !miss; // 하나라도 못 받았으면 다음 방문에서 이어 받게 짧게만 저장
   if (list.length) _upEarn = { t: full ? Date.now() : Date.now() - 6 * 3600e3 + 60e3, d: list }; // 덜 받은 자료는 1분만
-  if (full) await shareSet("upearn:" + today, 6 * 3600, list); else list.partial = true;
+  if (full) await shareSet("upearn2:" + today, 6 * 3600, list); else list.partial = true;
   return list;
 }
 async function earningsPage(en) {
@@ -30,10 +30,10 @@ async function earningsPage(en) {
   const mon = new Date(Date.parse(today + "T12:00:00Z") - ((dow + 6) % 7) * 86400e3), sun2 = new Date(mon.getTime() + 13 * 86400e3);
   const iso = (d) => d.toISOString().slice(0, 10);
   const names = await stockNames();
-  let rows = [];
   const upP = upcomingEarnList(names).catch((e) => { if (process.env.DEBUG_FIN) console.error(e); return []; });
-  if (KEY) { try { const j = await fh(`/calendar/earnings?from=${iso(mon)}&to=${iso(sun2)}`); rows = (j && j.earningsCalendar) || []; } catch { rows = []; } }
-  const gotCal = rows.length > 0, up = await upP;
+  let rows = [], failed = !KEY; // 불러오기 실패와 '발표가 없는 주'를 구분
+  if (KEY) { try { rows = await earnCal(iso(mon), iso(sun2)); } catch { failed = true; } }
+  const up = await upP;
   const has = (s) => !!names.ko[s];
   rows = rows.filter((r) => r && r.symbol && /^[A-Z.]{1,6}$/.test(r.symbol) && (has(r.symbol) || (r.revenueEstimate || 0) >= 3e9))
     .sort((a, b) => (a.date === b.date ? (has(b.symbol) - has(a.symbol)) || (b.revenueEstimate || 0) - (a.revenueEstimate || 0) : a.date < b.date ? -1 : 1)).slice(0, 120);
@@ -43,15 +43,14 @@ async function earningsPage(en) {
   const money = (v) => (typeof v !== "number" ? "–" : en ? (v >= 1e9 ? "$" + (v / 1e9).toFixed(1) + "B" : "$" + Math.round(v / 1e6) + "M")
     : v >= 1e8 ? Math.round(v / 1e8).toLocaleString("ko-KR") + "억 달러" : Math.round(v / 1e6).toLocaleString("ko-KR") + "백만 달러");
   const eps = (v) => (typeof v === "number" ? usd2(v) : "–");
-  // 주요 기업 발표가 하나도 없을 때: 일정을 실제로 받았는지(이 기간의 소형주나 다른 기간의 확정일이 하나라도 있는지) 보고 '발표 없음'과 '못 불러옴'을 구분
-  const none = !rows.length && (gotCal || up.some((x) => !x.est)), soon = none ? up.find((x) => x.day >= today) : null;
+  // 불러온 결과가 비었을 때만 '발표 없음'과 가장 가까운 발표를 알림. 실패는 따로 안내
+  const none = !rows.length && !failed, soon = none ? up.find((x) => x.day >= today) : null;
   const upName = (x) => (en ? names.en[x.t.toUpperCase()] : names.ko[x.t.toUpperCase()]) || x.t;
   const upDay = (x) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", month: "short", day: "numeric", weekday: "short" }).format(new Date(x.day + "T12:00:00Z"));
-  const upRow = (x) => `<div class="cal-row"><span class="tm">${escH(upDay(x))}</span><span class="nm"><b>${escH(upName(x))}</b> <span class="sub">${escH(x.t)}${x.est ? (en ? " · est." : " · 추정") : ""}</span></span><a class="go" href="${en ? "/en" : ""}/earnings/${x.t.toLowerCase()}">${en ? "Earnings →" : "실적 →"}</a></div>`;
-  let body = "", last = "", nReported = 0, nNext = 0;
+  let body = "", last = "", nReported = 0, nNext = 0, nSet = 0, nEst = 0;
   const thisWeekEnd = iso(new Date(mon.getTime() + 6 * 86400e3));
-  if (none) body += `<p>${en ? "No major US companies have a confirmed earnings date this week or next week." : "이번 주와 다음 주에는 날짜가 확정된 주요 기업 실적 발표가 없습니다."}${soon ? (en ? ` The next one is ${escH(upName(soon))} on ${escH(upDay(soon))}${soon.est ? " (estimated)" : ""}.` : ` 가장 가까운 발표는 ${escH(upDay(soon))} ${escH(upName(soon))}${soon.est ? "(추정)" : ""}입니다.`) : ""}</p>`;
-  else if (!rows.length) body += `<p class="note">${en ? "The earnings calendar could not be loaded right now. Please check back shortly." : "지금 실적 일정을 불러오지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
+  if (failed) body += `<p class="note">${en ? "This week's and next week's schedule could not be loaded right now. The dates by stock below are still available." : "지금 이번 주·다음 주 일정을 불러오지 못했습니다. 아래 종목별 발표일은 그대로 볼 수 있습니다."}</p>`;
+  else if (none) body += `<p>${en ? "No major US companies have a confirmed earnings date this week or next week." : "이번 주와 다음 주에는 날짜가 확정된 주요 기업 실적 발표가 없습니다."}${soon ? (en ? ` The next one is ${escH(upName(soon))} on ${escH(upDay(soon))}${soon.est ? " (estimated)" : ""}.` : ` 가장 가까운 발표는 ${escH(upDay(soon))} ${escH(upName(soon))}${soon.est ? "(추정)" : ""}입니다.`) : ""}</p>`;
   for (const r of rows) {
     if (r.date !== last) {
       if (last <= thisWeekEnd && r.date > thisWeekEnd) body += `<h2>${en ? "Next week" : "다음 주"}</h2>`;
@@ -71,9 +70,10 @@ async function earningsPage(en) {
   }
   // 종목별 다음 실적 발표일 (달별)
   try {
+    nSet = up.filter((x) => !x.est).length; nEst = up.length - nSet;
     if (up.length) {
       const mL = (d) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", year: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z"));
-      body += `<h2 id="by-stock">${en ? `Next earnings date by stock (${up.length})` : `종목별 다음 실적 발표일 (${up.length}개)`}</h2><p class="note">${en ? "“Est.” = estimated from the company's past report dates, not yet confirmed. Tap a stock for its earnings history and how the stock reacted." : "‘추정’은 회사가 아직 확정하지 않아 지난 발표 주기로 계산한 날짜입니다. 종목을 누르면 지난 실적과 발표 후 주가 반응을 볼 수 있습니다."}</p>`;
+      body += `<h2 id="by-stock">${en ? `Next earnings date by stock (${up.length})` : `종목별 다음 실적 발표일 (${up.length}개)`}</h2><p class="note">${en ? `${nSet} scheduled, ${nEst} estimated. “Est.” = estimated from the company's past report dates because no date is listed yet. Tap a stock for its earnings history and how the stock reacted.` : `예정일이 나온 종목 ${nSet}개, 추정 ${nEst}개입니다. ‘추정’은 아직 예정일이 없어 지난 발표 주기로 계산한 날짜입니다. 종목을 누르면 지난 실적과 발표 후 주가 반응을 볼 수 있습니다.`}</p>`;
       let lm = "";
       for (const x of up) {
         const m = x.day.slice(0, 7); if (m !== lm) { body += `<div class="cal-day">${escH(mL(x.day))}</div>`; lm = m; }
@@ -97,11 +97,11 @@ async function earningsPage(en) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "US earnings calendar" : "미국 실적 발표 일정", item: url }] },
   ];
-  return { ttl: (rows.length || none) && !(_upEarn && _upEarn.d.partial) ? 3600 : 120, html: relShell({ en, k: "earnings", title, desc: desc.slice(0, 158), url, ld,
+  return { ttl: !failed && !(_upEarn && _upEarn.d.partial) ? 3600 : 120, html: relShell({ en, k: "earnings", title, desc: desc.slice(0, 158), url, ld,
     kw: en ? "earnings calendar,earnings this week,earnings dates,EPS estimates,earnings results" : "미국 실적 발표 일정,이번주 실적발표,미국주식 실적,실적 발표일,EPS 예상치,어닝 서프라이즈",
     ogTitle: en ? "US earnings calendar this week" : "이번 주 미국 실적 발표 일정", name: en ? "Earnings calendar" : "실적 발표 일정",
     h1: en ? "US Earnings Calendar — This Week & Next" : "미국 기업 실적 발표 일정 (이번 주·다음 주)",
-    lead: en ? `Dates are US dates. ${nReported ? nReported + (nReported === 1 ? " company has" : " companies have") + " already reported; " : ""}${cnt ? nNext + " more are scheduled. " : ""}Updated hourly.` : `날짜는 미국 현지 날짜 기준입니다. ${nReported ? "이미 발표한 기업 " + nReported + "곳, " : ""}${cnt ? "발표 예정 " + nNext + "곳 · " : ""}1시간마다 갱신됩니다.`,
+    lead: en ? `Dates are US dates. ${nReported ? nReported + (nReported === 1 ? " company has" : " companies have") + " already reported; " : ""}${failed || !nNext ? "" : nNext + " more are scheduled. "}Updated hourly.` : `날짜는 미국 현지 날짜 기준입니다. ${nReported ? "이미 발표한 기업 " + nReported + "곳, " : ""}${failed || !nNext ? "" : "발표 예정 " + nNext + "곳 · "}1시간마다 갱신됩니다.`,
     body, disc: en ? "Not investment advice. Dates and estimates come from third-party data and may change." : "투자 권유가 아닙니다. 날짜와 예상치는 외부 데이터 기준이며 바뀔 수 있습니다." }) };
 }
 // ── 미국 배당 일정 (/dividends): 종목 페이지가 있는 종목의 배당 이력(Yahoo)으로 다음 배당락일 추정·배당수익률 정리 ──
@@ -184,4 +184,4 @@ async function dividendsPage(en) {
     body, disc: en ? "Not investment advice. Upcoming dates are estimates based on past schedules; dividends and yields come from third-party data and may change." : "투자 권유가 아닙니다. 다가오는 날짜는 과거 주기로 추정한 값이며, 배당금·수익률은 외부 데이터 기준으로 바뀔 수 있습니다." }) };
 }
 
-export { divYields, dividendsPage, earningsPage };
+export { upcomingEarnList, divYields, dividendsPage, earningsPage };

@@ -742,12 +742,48 @@
       return n === 0 ? T("오늘", "Today") : n === 1 ? T("내일", "Tomorrow") : n > 1 ? "D-" + n : "";
     }
     function econ() { return typeof ECON_EVENTS !== "undefined" ? ECON_EVENTS : []; }
+    // 보기(월·이번 주·목록)와 종류 필터. 고른 값은 이 기기에 저장
+    var KINDS = [["econ", T("경제지표·금리", "Macro & rates")], ["earn", T("관심종목 실적", "Watchlist earnings")], ["div", T("배당락일", "Ex-dividend")], ["mine", T("내 일정", "My events")]], pref;
+    try { pref = JSON.parse(localStorage.getItem("calPref") || "{}") || {}; } catch (x) { pref = {}; }
+    var view = pref.v === "week" || pref.v === "list" ? pref.v : "month", off = Array.isArray(pref.off) ? pref.off : [], calQ = "";
+    function on(k) { return off.indexOf(k) < 0; }
+    function savePref() { try { localStorage.setItem("calPref", JSON.stringify({ v: view, off: off })); } catch (x) {} render(); }
+    window.calView = function (v) { view = v; calQ = ""; savePref(); };
+    window.calKind = function (k) { off = on(k) ? off.concat(k) : off.filter(function (x) { return x !== k; }); savePref(); };
+    window.calFind = function (v) { calQ = v; var el = document.getElementById("cvUp"); if (el) el.innerHTML = upHtml(); };
+    function monday() { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; }
+    // 목록에 넣을 일정: 월 보기는 가까운 8개, 주 보기는 이번 주 월~일, 목록은 앞으로 전부(검색 가능)
+    function upHtml() {
+      var todayStr = localStr(new Date()), up = [], from = todayStr, to = "9999";
+      if (view === "week") { var m = monday(); from = localStr(m); m.setDate(m.getDate() + 6); to = localStr(m); }
+      function add(d, k, e) { if (d >= from && d <= to && on(k)) up.push({ d: d, k: k, e: e }); }
+      econ().forEach(function (e) { add(e.d, "econ", e); });
+      var em = window._earnCal || {}; Object.keys(em).forEach(function (d) { em[d].forEach(function (t) { add(d, "earn", t); }); });
+      var dm = window._divCal || {}; Object.keys(dm).forEach(function (d) { dm[d].forEach(function (x) { add(d, "div", x); }); });
+      getList("mycal").forEach(function (e) { add(e.d, "mine", e); });
+      var s = calQ.trim().toLowerCase();
+      if (view === "list" && s) up = up.filter(function (u) { var t = u.k === "econ" ? [u.e.t, u.e.c, u.e.note].join(" ") : u.k === "earn" ? u.e + " " + nameOf(u.e, "") + T(" 실적", " earnings") : u.k === "div" ? u.e.s + " " + nameOf(u.e.s, "") + T(" 배당", " dividend") : u.e.title + " " + (u.e.note || ""); return t.toLowerCase().indexOf(s) >= 0; });
+      up.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.e && a.e.at || 0) - (b.e && b.e.at || 0); }); if (view === "month") up = up.slice(0, 8);
+      var groups = "", last = "";
+      up.forEach(function (u) {
+        if (u.d !== last) {
+          if (last) groups += '</div></div>';
+          var d = dt(u.d);
+          groups += '<div class="cv-g"><div class="cv-db"><b>' + d.getDate() + '</b><small>' + (EN ? d.toLocaleDateString("en-US", { month: "short" }) : (d.getMonth() + 1) + "월") + ' · ' + WD[d.getDay()] + '</small><em>' + dday(u.d) + '</em></div><div class="cv-gl">';
+          last = u.d;
+        }
+        groups += item(u.k, u.e);
+      });
+      if (last) groups += '</div></div>';
+      var none = view === "list" && s ? T("검색에 맞는 일정이 없어요. 다른 낱말로 찾아보세요.", "No matching events. Try another word.") : view === "week" ? T("이번 주에는 고른 종류의 일정이 없어요.", "No events of the selected types this week.") : T("다가오는 일정이 없어요. 날짜를 눌러 내 일정을 추가해 보세요.", "Nothing coming up. Tap a date to add your own event.");
+      return groups || '<div class="cv-empty" role="status">' + none + '</div>';
+    }
     function evOf(ds) {
       return {
-        econ: econ().filter(function (e) { return e.d === ds; }),
-        earn: (window._earnCal && window._earnCal[ds]) || [],
-        div: (window._divCal && window._divCal[ds]) || [],
-        mine: getList("mycal").filter(function (e) { return e.d === ds; })
+        econ: on("econ") ? econ().filter(function (e) { return e.d === ds; }) : [],
+        earn: on("earn") && window._earnCal && window._earnCal[ds] || [],
+        div: on("div") && window._divCal && window._divCal[ds] || [],
+        mine: on("mine") ? getList("mycal").filter(function (e) { return e.d === ds; }) : []
       };
     }
     function stripFlag(t) { return String(t || "").replace(/^[^가-힣A-Za-z0-9]+/, "").trim(); }
@@ -773,6 +809,7 @@
       if (!window._calYM) window._calYM = { y: now.getFullYear(), m: now.getMonth() };
       if (window._calSel === undefined) window._calSel = todayStr;
       var y = window._calYM.y, m = window._calYM.m;
+      function title() { return EN ? new Date(y, m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : y + "년 " + (m + 1) + "월"; }
       var startWd = new Date(y, m, 1).getDay(), dim = new Date(y, m + 1, 0).getDate();
       var total = Math.ceil((startWd + dim) / 7) * 7, cells = "";
       for (var i = 0; i < total; i++) {
@@ -806,35 +843,17 @@
           '<div class="cv-add"><div class="cv-add-h">' + T("내 일정 추가", "Add an event") + '</div><div class="cv-add-r"><input id="calT" type="time" aria-label="' + T("시간", "Time") + '"><input id="calTitle" aria-label="' + T("일정 제목", "Event title") + '" maxlength="60" placeholder="' + T("예: 엔비디아 실적 확인", "e.g. Check NVDA earnings") + '"></div><div class="cv-add-r"><input id="calNote" aria-label="' + T("메모(선택)", "Note (optional)") + '" maxlength="200" placeholder="' + T("메모 (선택)", "Note (optional)") + '"><button class="cv-btn" onclick="addMyCal()">' + T("추가", "Add") + '</button></div></div></section>';
       }
 
-      // upcoming (next 8, grouped by date)
-      var up = [];
-      econ().forEach(function (e) { if (e.d >= todayStr) up.push({ d: e.d, k: "econ", e: e }); });
-      var em = window._earnCal || {}; Object.keys(em).forEach(function (d) { if (d >= todayStr) em[d].forEach(function (t) { up.push({ d: d, k: "earn", e: t }); }); });
-      var dm = window._divCal || {}; Object.keys(dm).forEach(function (d) { if (d >= todayStr) dm[d].forEach(function (x) { up.push({ d: d, k: "div", e: x }); }); });
-      getList("mycal").forEach(function (e) { if (e.d >= todayStr) up.push({ d: e.d, k: "mine", e: e }); });
-      up.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; }); up = up.slice(0, 8);
-      var groups = "", last = "";
-      up.forEach(function (u) {
-        if (u.d !== last) {
-          if (last) groups += '</div></div>';
-          var d = dt(u.d);
-          groups += '<div class="cv-g"><div class="cv-db"><b>' + d.getDate() + '</b><small>' + (EN ? d.toLocaleDateString("en-US", { month: "short" }) : (d.getMonth() + 1) + "월") + ' · ' + WD[d.getDay()] + '</small><em>' + dday(u.d) + '</em></div><div class="cv-gl">';
-          last = u.d;
-        }
-        groups += item(u.k, u.e);
-      });
-      if (last) groups += '</div></div>';
-      var upcoming = '<section class="cv-up"><div class="sec-h"><h2>' + T("다가오는 일정", "Coming up") + '</h2></div>' + (groups || '<div class="cv-empty">' + T("다가오는 일정이 없어요. 날짜를 눌러 내 일정을 추가해 보세요.", "Nothing coming up. Tap a date to add your own event.") + '</div>') + '</section>';
+      var upcoming = '<section class="cv-up"><div class="sec-h"><h2>' + (view === "week" ? T("이번 주 일정", "This week") : view === "list" ? T("앞으로의 일정", "All upcoming") : T("다가오는 일정", "Coming up")) + '</h2></div><div id="cvUp">' + upHtml() + '</div>' + (view === "list" ? '<p class="cv-nt">' + T("관심종목의 실적·배당은 ", "Watchlist earnings and dividends cover ") + title() + T("분까지 나와요. 다른 달은 월 보기에서 달을 넘겨 보세요.", " only. Switch months in the month view.") + '</p>' : "") + '</section>';
 
-      var title = EN ? new Date(y, m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : y + "년 " + (m + 1) + "월";
       var isNow = y === now.getFullYear() && m === now.getMonth();
       app.innerHTML = '<div class="cv">' +
-        '<div class="cv-top"><div><div class="cv-kick">' + T("경제 캘린더", "Economic calendar") + '</div><h1>' + title + '</h1><p>' + T("금리 결정·물가·고용 같은 주요 지표와 관심종목 실적을 한눈에 확인하세요.", "Rate decisions, inflation, jobs data and your watchlist earnings — all in one place.") + '</p></div>' +
+        '<div class="cv-top"><div><div class="cv-kick">' + T("경제 캘린더", "Economic calendar") + '</div><h1>' + title() + '</h1><p>' + T("금리 결정·물가·고용 같은 주요 지표와 관심종목 실적을 한눈에 확인하세요.", "Rate decisions, inflation, jobs data and your watchlist earnings — all in one place.") + '</p></div>' +
         '<div class="cv-nav"><button onclick="calNav(-1)" aria-label="' + T("이전 달", "Previous month") + '">‹</button>' + (isNow ? "" : '<button class="cv-tod" onclick="calToday()">' + T("오늘", "Today") + '</button>') + '<button onclick="calNav(1)" aria-label="' + T("다음 달", "Next month") + '">›</button></div></div>' +
         hero +
-        '<div class="cv-legend"><span><i class="econ"></i>' + T("경제지표·금리", "Macro & rates") + '</span><span><i class="earn"></i>' + T("관심종목 실적", "Watchlist earnings") + '</span><span><i class="div"></i>' + T("배당락일", "Ex-dividend") + '</span><span><i class="mine"></i>' + T("내 일정", "My events") + '</span></div>' +
-        '<div class="cv-cal"><div class="cv-wd">' + WD.map(function (w, i) { return '<span class="' + (i === 0 ? "sun" : i === 6 ? "sat" : "") + '">' + w + '</span>'; }).join("") + '</div><div class="cv-grid">' + cells + '</div></div>' +
-        panel + upcoming + '<div style="margin-top:16px">' + guide() + '</div></div>';
+        '<div class="cv-bar"><div class="seg" role="group" aria-label="' + T("보기 방식", "View") + '">' + [["month", T("월", "Month")], ["week", T("이번 주", "This week")], ["list", T("목록", "List")]].map(function (v) { return '<button type="button" class="' + (view === v[0] ? "on" : "") + '" aria-pressed="' + (view === v[0]) + '" onclick="calView(\'' + v[0] + '\')">' + v[1] + '</button>'; }).join("") + '</div>' +
+        '<div class="cv-legend" role="group" aria-label="' + T("보일 종류", "Event types") + '">' + KINDS.map(function (k) { return '<button type="button" aria-pressed="' + on(k[0]) + '" onclick="calKind(\'' + k[0] + '\')"><i class="' + k[0] + '"></i>' + k[1] + '</button>'; }).join("") + '</div></div>' +
+        (view === "list" ? '<input class="cv-q" type="search" value="' + esc(calQ) + '" oninput="calFind(this.value)" placeholder="' + T("일정 찾기 · 예: CPI, 고용, 엔비디아", "Find an event, e.g. CPI, jobs, NVDA") + '" aria-label="' + T("일정 찾기", "Find an event") + '">' : "") +
+        (view !== "month" ? "" : '<div class="cv-cal"><div class="cv-wd">' + WD.map(function (w, i) { return '<span class="' + (i === 0 ? "sun" : i === 6 ? "sat" : "") + '">' + w + '</span>'; }).join("") + '</div><div class="cv-grid">' + cells + '</div></div>' + panel) + upcoming + '<div style="margin-top:16px">' + guide() + '</div></div>';
 
       var ek = y + "|" + m + "|" + getList("watchlist").length;
       if (window._earnCalKey !== ek && typeof loadEarningsCal === "function") { window._earnCalKey = ek; setTimeout(loadEarningsCal, 20); }
@@ -1021,11 +1040,12 @@
     // ═══ 주요 발표 일정(공식 BLS·BEA·FOMC) → 캘린더 반영 + 발표 알림 ═══
     var REL = [], EN_T = { jobs: "🇺🇸 Jobs Report (NFP)", cpi: "🇺🇸 CPI", ppi: "🇺🇸 PPI", jolts: "🇺🇸 JOLTS Job Openings", pce: "🇺🇸 PCE / Personal Income", gdp: "🇺🇸 GDP", fomc: "🇺🇸 FOMC Rate Decision" };
     function pad(n) { return String(n).padStart(2, "0"); }
-    function ymd(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+    // 발표 날짜·시각은 보는 곳과 상관없이 한국어판은 한국시간, 영어판은 뉴욕시간(ET)
+    function ymd(ms) { return new Date(ms).toLocaleDateString("sv", { timeZone: TZ }); }
     function hm(ms) {
       var d = new Date(ms);
-      if (EN) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-      var h = d.getHours(); return (h < 12 ? "오전 " : "오후 ") + ((h % 12) || 12) + ":" + pad(d.getMinutes());
+      if (EN) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ }) + " ET";
+      var p = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ }).split(":"), h = +p[0]; return (h < 12 ? "오전 " : "오후 ") + ((h % 12) || 12) + ":" + p[1];
     }
     function relKind(e) { return (e.id.match(/^(?:bls|bea)-(\w+)-|^(fomc)-/) || []).slice(1).filter(Boolean)[0] || ""; }
     function relTitle(e) { if (!EN) return e.t; var k = relKind(e), base = EN_T[k] || e.t; return k === "gdp" ? base + (/Advance/i.test(e.note) ? " (Advance)" : /Second/i.test(e.note) ? " (Second)" : /Third/i.test(e.note) ? " (Third)" : "") : base; }
@@ -1037,7 +1057,7 @@
       list.forEach(function (e) {
         if (ECON_EVENTS.some(function (x) { return x.rid === e.id; })) return;
         ECON_EVENTS.push({ d: ymd(e.at), t: relTitle(e), c: EN ? ({ "고용": "Employment", "물가": "Inflation", "성장": "Growth", "통화정책": "Monetary policy" }[e.c] || e.c) : e.c,
-          note: T("한국시간 ", "") + hm(e.at) + T(" 발표", " release") + (relKind(e) === "fomc" ? " · " + T(e.note, /SEP/.test(e.note) ? "Statement + SEP/dot plot" : "Statement, then press conference") : ""),
+          note: T("한국시간 ", "") + hm(e.at) + T(" 발표 (뉴욕 " + new Date(e.at).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" }) + ")", " release") + (relKind(e) === "fomc" ? " · " + T(e.note, /SEP/.test(e.note) ? "Statement + SEP/dot plot" : "Statement, then press conference") : ""),
           rid: e.id, at: e.at, match: e.match });
       });
       ECON_EVENTS.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.at || 0) - (b.at || 0); });
