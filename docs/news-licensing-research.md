@@ -98,4 +98,4 @@
 1. portal.azure.com 가입 → "Translator" 리소스 만들기
 2. 가격 책정 계층 **F0 (Free)** 선택, 지역 예: Korea Central
 3. 키 및 엔드포인트 → 키 1 → Vercel `AZURE_TRANSLATOR_KEY`, 지역 → `AZURE_TRANSLATOR_REGION` (예: `koreacentral`)
-4. 확인: `https://astroiron.com/api/translate?config=1` → `{"azure":true}`
+4. 확인: `https://astroiron.com/api/translate?health=1` → `ok:true`와 한국어 문장(`config=1`은 키가 등록됐는지만 알려 줌)
