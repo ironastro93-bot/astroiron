@@ -53,7 +53,11 @@ let lastProvider = null;
 const TIMEOUT = 45000;
 const NV_TIMEOUT = 8000;       // 짧은 작업: 빨리 다음 모델로
 const NV_TIMEOUT_LONG = 25000; // 종목 분석 등 긴 답변: 8초에 끊으면 다 쓴 답을 버리고 처음부터 다시 하게 됨
-const NV_BUDGET = 45000;       // 모델을 바꿔 가며 시도하는 전체 시간 상한
+const NV_BUDGET = 45000;       // 모델을 바꿔 가며 시도하는 시간 상한
+const NV_TOTAL = 60000;        // 답이 끊기거나 깨져 다시 만드는 것까지 합친 전체 상한(전에는 45초를 새로 줘서 최대 90초)
+const NV_HEDGE = 10000;        // 긴 답변: 이 시간 안에 답이 없으면 다음 모델에도 함께 물어 먼저 온 답을 씀(동시에 최대 2개)
+const NV_SLOW_KEEP = 5 * 60e3; // 늦었던 모델을 뒤 순서로 두는 시간
+const slowNv = new Map();      // "f:모델"(짧은 작업) / "l:모델"(긴 답변) → 언제까지 뒤로 둘지
 
 // ── 남용 방지: IP당 분당 요청 제한 ──
 const _rl = new Map();
@@ -220,8 +224,7 @@ async function anthropicProvider(prompt, maxTokens) {
   throw { code: last.status === 429 ? 429 : 502, msg: last.msg };
 }
 // 단일 모델 호출 → 성공 시 text, 실패 시 throw {code,msg,model,gone}
-async function nvidiaCall(model, prompt, maxTokens, timeout = NV_TIMEOUT) {
-  const ctrl = new AbortController();
+async function nvidiaCall(model, prompt, maxTokens, timeout = NV_TIMEOUT, ctrl = new AbortController()) {
   const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
     const r = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
@@ -269,26 +272,36 @@ function rankNvModels(ids) {
   return [...small, ...rest];
 }
 // Provider: NVIDIA NIM — 라이브 카탈로그 탐색 + 후보 순차 시도(EOL/없음이면 다음), 성공 모델 캐시
-async function nvidiaProvider(prompt, maxTokens, fast) {
+async function nvidiaProvider(prompt, maxTokens, fast, until = Date.now() + NV_BUDGET) {
   let disc = [], live = null;
   try { const all = await listNvidiaModels(); if (all.length) live = new Set(all); disc = rankNvModels(all); } catch (e) {}
   const seen = new Set();
   const uniq = [fast ? goodNvFast : goodNvModel, ...NV_ENV_MODELS, ...(fast ? NV_FAST_MODELS : []), ...NV_DEFAULT_MODELS, ...disc].filter((m) => m && !seen.has(m) && seen.add(m));
   const alive = uniq.filter((m) => !deadNvModels.has(m) && (!live || live.has(m)));
-  const list = (alive.length ? alive : uniq).slice(0, 6); // 시도 상한(콜드스타트 지연 방지)
-  let last = { code: 502, msg: "NVIDIA 사용 가능한 모델 없음" };
-  const t0 = Date.now();
-  for (const model of list) {
-    const left = NV_BUDGET - (Date.now() - t0); if (left < 3000) break;
-    try {
-      const { text, cut } = await nvidiaCall(model, prompt, maxTokens, Math.min(left, fast ? NV_TIMEOUT : NV_TIMEOUT_LONG));
+  const sk = (m) => (fast ? "f:" : "l:") + m, late = (m) => (slowNv.get(sk(m)) || 0) > Date.now(), base = alive.length ? alive : uniq;
+  const list = [...base.filter((m) => !late(m)), ...base.filter(late)].slice(0, 6); // 시도 상한(콜드스타트 지연 방지). 방금 늦었던 모델은 뒤로
+  let last = { code: 502, msg: "NVIDIA 사용 가능한 모델 없음" }, next = 0, stop = false;
+  const live2 = new Map(), slow = (m) => slowNv.set(sk(m), Date.now() + NV_SLOW_KEEP); // live2: 지금 답을 기다리는 모델
+  const start = () => {
+    const left = until - Date.now(); if (stop || next >= list.length || left < 3000) return false;
+    const model = list[next++], ctrl = new AbortController();
+    live2.set(model, { ctrl, at: Date.now(), p: nvidiaCall(model, prompt, maxTokens, Math.min(left, fast ? NV_TIMEOUT : NV_TIMEOUT_LONG), ctrl).then((r) => ({ model, r }), (e) => ({ model, e: e || {} })) });
+    return true;
+  };
+  while (live2.size || start()) {
+    let timer; const wait = !fast && !stop && live2.size < 2 && next < list.length ? new Promise((ok) => { timer = setTimeout(ok, NV_HEDGE, null); }) : null;
+    const got = await Promise.race([...[...live2.values()].map((x) => x.p), ...(wait ? [wait] : [])]); clearTimeout(timer);
+    if (!got) { if (!start()) stop = true; continue; }
+    const { model, r, e } = got; live2.delete(model);
+    if (r) {
+      for (const [m, x] of live2) { if (Date.now() - x.at >= NV_HEDGE) slow(m); x.ctrl.abort(); } // 먼저 온 답을 쓰고 나머지는 끊음
+      slowNv.delete(sk(model));
       if (fast) goodNvFast = model; else if (goodNvModel !== model) { goodNvModel = model; console.error("[ai] NVIDIA 모델 선택:", model); }
-      return { text, model, cut };
-    } catch (e) {
-      last = { code: e.code || 502, msg: e.msg || String(e) };
-      if (e && e.gone) { deadNvModels.add(model); if (goodNvModel === model) goodNvModel = null; if (goodNvFast === model) goodNvFast = null; console.error("[ai] NVIDIA 모델 사용 불가(스킵):", model, String(e.msg).slice(0, 90)); }
-      else { console.error("[ai] NVIDIA", e.code, model, String(e.msg).slice(0, 120)); if (e.code === 429) break; }
+      return { text: r.text, model, cut: r.cut };
     }
+    last = { code: e.code || 502, msg: e.msg || String(e) };
+    if (e.gone) { deadNvModels.add(model); if (goodNvModel === model) goodNvModel = null; if (goodNvFast === model) goodNvFast = null; console.error("[ai] NVIDIA 모델 사용 불가(스킵):", model, String(e.msg).slice(0, 90)); }
+    else { console.error("[ai] NVIDIA", e.code, model, String(e.msg).slice(0, 120)); if (e.code === 504) slow(model); if (e.code === 429) stop = true; }
   }
   throw last;
 }
@@ -394,7 +407,7 @@ function providerOrder() {
   return base.filter((n) => PROVIDERS[n] && PROVIDERS[n].available());
 }
 // 우선 Provider부터 시도 → 실패하면 다음 Provider로 자동 폴백
-async function callModel(prompt, maxTokens, fast) {
+async function callModel(prompt, maxTokens, fast, until) {
   let order = providerOrder();
   // 번역·뉴스 등 지연 민감 작업은 빠른 무료 공급자(Groq·Cerebras) 먼저. 유료 Claude를 앞에 두지 않음(비용)
   if (fast) { const quick = order.filter((n) => n === "groq" || n === "cerebras"); order = [...quick, ...order.filter((n) => !quick.includes(n))]; }
@@ -402,7 +415,7 @@ async function callModel(prompt, maxTokens, fast) {
   let last = { code: 502, msg: "AI 오류" };
   for (const name of order) {
     try {
-      const r = await PROVIDERS[name].call(prompt, maxTokens, fast);
+      const r = await PROVIDERS[name].call(prompt, maxTokens, fast, until);
       lastProvider = name;
       return { text: r.text, model: r.model, provider: name, cut: !!r.cut };
     } catch (e) {
@@ -681,9 +694,12 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
 
     let wasCut = false;
     const CUT_MSG = lang === "en" ? "The answer was cut off. Please try again shortly." : "답변이 중간에 끊겼어요. 잠시 뒤 다시 시도해 주세요.";
+    const t0 = Date.now();
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const { text, provider, model, cut } = await callModel(prompt, attempt > 1 && wasCut ? maxTokens * 2 : maxTokens, FAST_TASK);
+        const until = t0 + (attempt > 1 ? NV_TOTAL : NV_BUDGET);
+        if (until - Date.now() < 3000) throw { msg: "시간 상한", code: 504 };
+        const { text, provider, model, cut } = await callModel(prompt, attempt > 1 && wasCut ? maxTokens * 2 : maxTokens, FAST_TASK, until);
         logCost(task, maxTokens).catch(() => {});
         // 한도에 걸려 끊긴 답: 종목 분석은 한도를 늘려 한 번 더, 그래도 끊기면 반쪽 분석을 보여 주거나 저장하지 않음
         if (cut && STOCK_TASKS.has(task)) { wasCut = true; throw { msg: CUT_MSG, code: 0, cut: true }; }
