@@ -10,6 +10,7 @@ function strip(h) {
     .replace(/<header class="sh" data-shell>[\s\S]*?<\/header>/g, "")
     .replace(/<footer class="sf" data-shell>[\s\S]*?<\/footer><script data-shell>[\s\S]*?<\/script>/g, "");
   h = h.replace(/<style data-ph>[\s\S]*?<\/style>/g, "").replace(/<div class="sh-ph"><img[^>]*>(<h1>[\s\S]*?<\/h1>)<\/div>/, "$1");
+  h = h.replace('<div class="sh-main" role="main">', '<div class="sh-main">');
   if (h.includes('<div class="sh-main">')) {
     h = h.replace('<div class="sh-main">', "").replace(/<\/div>(\s*<\/body>)/, "$1")
       .replace(/body\{margin:0;padding:0;max-width:none\}\.sh-main\{/, "body{");

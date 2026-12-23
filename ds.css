@@ -61,3 +61,6 @@ html[lang="en"][data-theme="dark"]{--up:#22C55E;--down:#F46A6A}
 .ds-page input,.ds-page select,.ds-page textarea{font-family:inherit;border:1px solid var(--line-d);border-radius:var(--r-sm);background:var(--card);color:var(--ink)}
 @media(max-width:640px){.ds-page h1{font-size:22px}.ds-page .wrap{padding:var(--s4) var(--s4) var(--s7)}.ds-page .card,.ds-page .box{padding:var(--s4)}}
 @media(prefers-reduced-motion:reduce){.ds-page *{transition:none!important;animation:none!important}}
+/* 어두운 화면: 밝은 파랑 버튼 위 글자는 어둡게, 중요도 별은 밝게(글자 대비 4.5 이상) */
+[data-theme="dark"] .sh-q button{color:#0B0E14}
+[data-theme="dark"] .cal-row .st{color:#F59E0B}

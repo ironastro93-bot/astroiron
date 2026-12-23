@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 6994821213)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 ea9c85c053)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000278;
@@ -285,12 +285,12 @@ function renderPaperReal(){
   var pos=ppPos();var pend=ppPending();var ords=getList("paperOrders");
   var upPos=pnl>=0;var heroCol=todayPL>=0?"var(--up)":"var(--down)";var tab=PP.tab||"hold";
   var app=myTabs("paper")+`
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div style="display:flex;align-items:center;gap:8px"><h1 style="margin:0">Paper trading</h1><span class="pill" style="background:color-mix(in srgb,var(--steel) 16%,transparent);color:var(--steel);font-size:10px;font-weight:800">Virtual · Paper trading</span></div><div style="display:flex;gap:6px"><button class="btn-g" onclick="paperShare()" style="color:var(--steel);font-size:12px;font-weight:700">Share performance</button><button class="btn-g" onclick="ppMute()" aria-label="Toggle fill sounds" style="color:var(--faint);font-size:12px">${localStorage.getItem("ppMute")==="1"?"🔇":"🔊"}</button><button class="btn-g" onclick="paperReset()" style="color:var(--faint);font-size:12px">Starting capital · Reset</button></div></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div style="display:flex;align-items:center;gap:8px"><h1 style="margin:0">Paper trading</h1><span class="pill" style="background:color-mix(in srgb,var(--steel) 16%,transparent);color:color-mix(in srgb,var(--steel) 80%,var(--ink));font-size:10px;font-weight:800">Virtual · Paper trading</span></div><div style="display:flex;gap:6px"><button class="btn-g" onclick="paperShare()" style="color:var(--steel);font-size:12px;font-weight:700">Share performance</button><button class="btn-g" onclick="ppMute()" aria-label="Toggle fill sounds" style="color:var(--faint);font-size:12px">${localStorage.getItem("ppMute")==="1"?"🔇":"🔊"}</button><button class="btn-g" onclick="paperReset()" style="color:var(--faint);font-size:12px">Starting capital · Reset</button></div></div>
   ${storeNote("device")}
   <div class="ppHero">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
       <div><span class="sessBadge ${ppSession().k}" style="margin-bottom:4px;display:inline-block">${ppSession().t}</span><div style="font-size:12.5px;opacity:.7">Total portfolio value</div><div style="font-size:30px;font-weight:800;font-family:Inter;letter-spacing:-.5px">$${fmt(eq.equity,0)}</div>
-        <div style="font-size:13px;font-weight:700;margin-top:2px;color:${upPos?"var(--up)":"var(--down)"}">${pnl>=0?"+":""}$${fmt(pnl,0)} · ${pct>=0?"+":""}${fmt(pct,2)}% <span style="opacity:.6;font-weight:500">All</span></div></div>
+        <div style="font-size:13px;font-weight:700;margin-top:2px;color:${upPos?"var(--up)":"var(--down)"}">${pnl>=0?"+":""}$${fmt(pnl,0)} · ${pct>=0?"+":""}${fmt(pct,2)}% <span style="color:var(--sub);font-weight:500">All</span></div></div>
       <div style="text-align:right"><div style="font-size:11.5px;opacity:.7">Today’s P&L</div><div style="font-size:16px;font-weight:800;color:${heroCol};font-family:Inter">${todayPL>=0?"+":""}$${fmt(todayPL,0)}</div>
         ${pos.length?'<button class="ppRefBtn" id="ppRefresh" onclick="refreshPaper()">↻ Current price</button>':""}</div>
     </div>
@@ -422,7 +422,7 @@ function ppInjectCSS(){
   .ppOk.show .ppOkC{transform:scale(1)}
   .ppOkC svg path{stroke-dasharray:40;stroke-dashoffset:40;animation:ppCheck .5s .1s forwards}
   .sessBadge{font-size:9.5px;font-weight:800;padding:2px 8px;border-radius:20px;display:inline-block}
-  .sessBadge.reg{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}
+  .sessBadge.reg{background:color-mix(in srgb,var(--up) 14%,transparent);color:color-mix(in srgb,var(--up) 80%,var(--ink))}[data-theme="dark"] .sessBadge.pre,[data-theme="dark"] .sessBadge.post{color:#FBBF24}
   .sessBadge.pre,.sessBadge.post{background:color-mix(in srgb,#F59E0B 22%,transparent);color:#B45309}
   [data-theme="dark"] .sessBadge.pre,[data-theme="dark"] .sessBadge.post{color:#FBBF24}
   .sessBadge.closed{background:var(--soft);color:var(--faint)}

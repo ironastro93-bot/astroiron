@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 0fc528b74d)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 d8e3eb9d8c)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -28,7 +28,7 @@ const COUPANG_ADS=[
 function coupangBanner(){
   if(!COUPANG_ADS.length)return "";
   const a=COUPANG_ADS[Math.floor(Math.random()*COUPANG_ADS.length)];
-  return `<div style="margin:28px 0 4px;padding-top:18px;border-top:1px solid var(--line);text-align:center;opacity:.78"><div style="font-size:10px;color:var(--faint);margin-bottom:8px;letter-spacing:.04em">광고</div><iframe src="${a.src}" title="쿠팡 파트너스 광고" width="${a.w}" height="${a.h}" frameborder="0" scrolling="no" referrerpolicy="unsafe-url" style="border:0;max-width:100%" loading="lazy"></iframe><div style="font-size:9.5px;color:var(--faint);margin-top:6px;line-height:1.45">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</div></div>`;
+  return `<div style="margin:28px 0 4px;padding-top:18px;border-top:1px solid var(--line);text-align:center"><div style="font-size:10px;color:var(--faint);margin-bottom:8px;letter-spacing:.04em">광고</div><iframe src="${a.src}" title="쿠팡 파트너스 광고" width="${a.w}" height="${a.h}" frameborder="0" scrolling="no" referrerpolicy="unsafe-url" style="border:0;max-width:100%" loading="lazy"></iframe><div style="font-size:9.5px;color:var(--faint);margin-top:6px;line-height:1.45">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</div></div>`;
 }
 // GA4
 function initGA(){if(!GA4_ID||window._gaInit)return;window._gaInit=true;var sc=document.createElement("script");sc.async=true;sc.src="https://www.googletagmanager.com/gtag/js?id="+GA4_ID;document.head.appendChild(sc);window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag("js",new Date());gtag("config",GA4_ID,{send_page_view:false});try{gaPage()}catch(e){}}
@@ -71,7 +71,7 @@ function contextualAffiliate(ticker,aiText){
   const title=typeof a.title==="function"?a.title(ticker):a.title;
   const coupang=/coupa/i.test(a.link);
   const notice=coupang?"이 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따라 일정액의 수수료를 제공받을 수 있습니다.":"제휴 링크로, 구매 시 서비스가 일정 수수료를 받을 수 있습니다.";
-  return `<div style="margin:14px 0 4px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:color-mix(in srgb,var(--steel) 6%,var(--card))"><div style="min-width:0"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 14%,transparent);color:var(--steel)">${esc(a.badge)} · 광고</span><div style="font-size:13.5px;font-weight:700;margin-top:6px">${esc(title)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:2px">${esc(a.desc)}</div></div><a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer sponsored" class="btn-sm" style="text-decoration:none;white-space:nowrap">바로가기 →</a></div><div style="font-size:9.5px;color:var(--faint);margin:0 2px 8px;line-height:1.4">${notice}</div>`;
+  return `<div style="margin:14px 0 4px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:color-mix(in srgb,var(--steel) 6%,var(--card))"><div style="min-width:0"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 14%,transparent);color:color-mix(in srgb,var(--steel) 80%,var(--ink))">${esc(a.badge)} · 광고</span><div style="font-size:13.5px;font-weight:700;margin-top:6px">${esc(title)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:2px">${esc(a.desc)}</div></div><a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer sponsored" class="btn-sm" style="text-decoration:none;white-space:nowrap">바로가기 →</a></div><div style="font-size:9.5px;color:var(--faint);margin:0 2px 8px;line-height:1.4">${notice}</div>`;
 }
 const FREE=5, CACHE_MIN=15;
 function aiLimitToast(){toast("오늘 무료 AI 분석 "+FREE+"회를 모두 썼어요. 내일 다시 이용해 주세요.")} // 2026-12-22 수익화 합법화: AI·투자 정보는 유료 여부와 관계없이 모두에게 같게(이용자에게서 투자 조언의 대가를 받지 않음)
@@ -218,7 +218,7 @@ function renderPrivate(d){
   const body=d.news===null?('<div style="padding:6px 20px 14px">'+Array(3).fill('<div class="skel" style="height:34px;margin-bottom:8px"></div>').join("")+'</div>'):spacexNewsHtml(d.news);
   return `<div class="card" style="margin-bottom:36px">
     <div style="padding:22px 26px 18px;border-bottom:1px solid var(--line)">
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="font-size:24px">🛰</div><div><div style="font-size:20px;font-weight:700;font-family:Inter">${esc(info.name)}</div><div style="font-size:12.5px;color:var(--sub)">${esc(info.industry)}</div></div><span class="pill" style="margin-left:auto;background:color-mix(in srgb,var(--steel) 14%,transparent);color:var(--steel)">비상장 · Private</span></div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="font-size:24px">🛰</div><div><div style="font-size:20px;font-weight:700;font-family:Inter">${esc(info.name)}</div><div style="font-size:12.5px;color:var(--sub)">${esc(info.industry)}</div></div><span class="pill" style="margin-left:auto;background:color-mix(in srgb,var(--steel) 14%,transparent);color:color-mix(in srgb,var(--steel) 80%,var(--ink))">비상장 · Private</span></div>
       <p style="font-size:12.5px;color:var(--faint);margin-top:12px;line-height:1.6">${esc(info.note)}</p>
       ${d.stats&&d.stats.total!=null?`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-top:14px"><div class="met"><div class="k">누적 발사</div><div class="v">${fmt(d.stats.total,0)}회</div></div><div class="met"><div class="k">예정 발사</div><div class="v">${fmt(d.stats.upcoming,0)}회</div></div></div><div style="font-size:10.5px;color:var(--faint);margin-top:6px">발사 데이터: The Space Devs (Launch Library 2)</div>`:""}
     </div>
@@ -491,7 +491,7 @@ async function doAutocomplete(q){
 }
 // 추천 목록: 현재가·등락률은 한 번에 받아 1분간 다시 씀. 화살표·Enter·Esc와 화면 읽기 프로그램 지원
 const _acPx=new Map();let _acPxT=null;
-function acAria(inp){inp.setAttribute("role","combobox");inp.setAttribute("aria-autocomplete","list");inp.setAttribute("aria-controls","acBox");inp.setAttribute("aria-expanded","false")}
+function acAria(inp){inp.setAttribute("role","combobox");inp.setAttribute("aria-autocomplete","list");inp.setAttribute("aria-expanded","false")}
 function acInput(){return document.getElementById(window._acMode==="compare"?"cmpIn":"tin")}
 function acPxHtml(s){const h=_acPx.get(s);if(!h||h.p==null)return "";const c=h.c;return '<b>$'+fmt(h.p)+'</b>'+(c==null?"":'<i style="color:'+(c>=0?"var(--up)":"var(--down)")+'">'+(c>=0?"▲":"▼")+" "+fmt(Math.abs(c))+'%</i>')}
 function acPrices(){
@@ -504,16 +504,16 @@ window.acPick=(i)=>{const x=acItems[i];if(!x)return;if(window._acMode==="compare
 function paintAc(){
   const wrap=document.getElementById("searchWrap"),inp=acInput();if(!wrap||!inp)return;
   const q=window._acQ||"";let box=document.getElementById("acBox");
-  if(!acItems.length&&(!q||window._acWait)){if(box)box.remove();inp.setAttribute("aria-expanded","false");return}
+  if(!acItems.length&&(!q||window._acWait)){if(box)box.remove();inp.setAttribute("aria-expanded","false");inp.removeAttribute("aria-controls");return}
   if(!box){box=document.createElement("div");box.id="acBox";box.className="ac";box.setAttribute("role","listbox");box.setAttribute("aria-label","검색 추천");wrap.appendChild(box)}
-  inp.setAttribute("aria-expanded","true");
+  inp.setAttribute("aria-expanded","true");inp.setAttribute("aria-controls","acBox");
   if(acSel>=0)inp.setAttribute("aria-activedescendant","ac-"+acSel);else inp.removeAttribute("aria-activedescendant");
   if(!acItems.length){box.innerHTML='<div class="ac-none" role="status"><b>\u2018'+esc(q)+'\u2019 검색 결과가 없어요.</b><span>미국에 상장된 주식과 ETF만 찾을 수 있어요. 회사 이름의 앞부분이나 티커로 찾아보세요.</span><div>'+["NVDA","TSLA","AAPL","SPY"].map(s=>'<button type="button" class="chip" onclick="'+(window._acMode==="compare"?"addCompareTicker":"loadStock")+'(\''+s+'\')">'+esc(showName(s,s))+'</button>').join("")+'</div></div>';return}
   box.innerHTML=acItems.map((x,i)=>`<div id="ac-${i}" role="option" aria-selected="${i===acSel}" class="ac-item ${i===acSel?"sel":""}" onclick="acPick(${i})">${window.aiLogo?'<span class="ac-lg" aria-hidden="true">'+aiLogo(x.symbol,28)+'</span>':""}<span class="ac-t"><b>${hlEsc(x.name,q)}</b><small>${hlEsc(x.symbol,q)}${x.tag?" · "+esc(x.tag):""}</small></span><span class="ac-px" data-px="${esc(x.symbol)}">${acPxHtml(x.symbol)}</span></div>`).join("");
   if(acSel>=0){const el=document.getElementById("ac-"+acSel);if(el)el.scrollIntoView({block:"nearest"})}
   acPrices();
 }
-function closeAc(){const b=document.getElementById("acBox");if(b)b.remove();const i=acInput();if(i&&i.hasAttribute("role")){i.setAttribute("aria-expanded","false");i.removeAttribute("aria-activedescendant")}acItems=[];acSel=-1}
+function closeAc(){const b=document.getElementById("acBox");if(b)b.remove();const i=acInput();if(i&&i.hasAttribute("role")){i.setAttribute("aria-expanded","false");i.removeAttribute("aria-activedescendant");i.removeAttribute("aria-controls")}acItems=[];acSel=-1}
 window.closeAc=closeAc;
 
 // ═══ 종목 결과 ═══
@@ -755,7 +755,7 @@ function renderAiTab(d){
     t+=`<blockquote style="margin:0;border-left:4px solid ${rc[1]};padding:6px 0 6px 14px;font-style:italic;font-size:14px;line-height:1.7;color:var(--ink)">"${esc(s.summary)}"</blockquote>`;
   }
   if(r&&!r.aiUnavailable)t+=`<div class="aibox" style="margin-bottom:14px"><div style="font-size:13px;font-weight:700;margin-bottom:10px">리스크 분석</div><div style="font-size:13.5px;line-height:1.7"><b>단기 변동성:</b> ${esc(r.shortTermVolatility)}<br/><b>성장 가능성:</b> ${esc(r.growthPotential)}<br/><b>장기 전망:</b> ${esc(r.longTermOutlook)}<br/><b>현재 위험:</b> ${(r.currentRisks||[]).map(esc).join(", ")}</div></div>`;
-  if(sc&&!sc.aiUnavailable)t+=`<div class="aibox"><div style="font-size:13px;font-weight:700;margin-bottom:10px">투자 시나리오 <span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel);font-size:10.5px">PRO</span></div><div style="font-size:13.5px;line-height:1.7"><b style="color:var(--up)">강세:</b> ${esc(sc.bull)}<br/><b style="color:var(--hold)">중립:</b> ${esc(sc.neutral)}<br/><b style="color:var(--down)">약세:</b> ${esc(sc.bear)}</div></div>`;
+  if(sc&&!sc.aiUnavailable)t+=`<div class="aibox"><div style="font-size:13px;font-weight:700;margin-bottom:10px">투자 시나리오 <span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:color-mix(in srgb,var(--steel) 80%,var(--ink));font-size:10.5px">PRO</span></div><div style="font-size:13.5px;line-height:1.7"><b style="color:var(--up)">강세:</b> ${esc(sc.bull)}<br/><b style="color:var(--hold)">중립:</b> ${esc(sc.neutral)}<br/><b style="color:var(--down)">약세:</b> ${esc(sc.bear)}</div></div>`;
   t+=renderStockDeep(d);
   t+=contextualAffiliate(d.symbol, JSON.stringify(d.ai||{}));
   t+='<p style="font-size:11.5px;color:var(--faint);margin-top:14px;line-height:1.6">AI 해석은 위 실시간 데이터를 근거로 하며, 투자 권유가 아닌 참고용입니다.</p>';
@@ -1426,12 +1426,12 @@ function newsCo(it){if(it&&it.related&&it.related[0])return it.related[0];let s=
 function newsMark(it,px){const s=newsCo(it);return s&&window.aiLogo?aiLogo(s,px):""}
 function newsCard(it,idx,big){
   const rel=(it.related||[]).map(t=>`<button class="tkchip" onclick="event.stopPropagation();loadStock('${esc(t)}')">${esc(t)}</button>`).join(" ");
-  const meta=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--faint);margin-top:7px"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel)">${esc(it.category)}</span>${(it._sent||it.sentiment)?newsSentBadge(it._sent||it.sentiment):""}${it._impact?newsImpactBadge(it._impact):""}<span style="font-weight:600;color:var(--sub)">${esc(it.source||"")}</span><span>·</span><span>${relTime(it.datetime)}</span></div>`;
+  const meta=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--faint);margin-top:7px"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 12%,transparent);color:color-mix(in srgb,var(--steel) 80%,var(--ink))">${esc(it.category)}</span>${(it._sent||it.sentiment)?newsSentBadge(it._sent||it.sentiment):""}${it._impact?newsImpactBadge(it._impact):""}<span style="font-weight:600;color:var(--sub)">${esc(it.source||"")}</span><span>·</span><span>${relTime(it.datetime)}</span></div>`;
   const photo=newsPhoto(it);const mark=photo?"":newsMark(it,44);const thumb=photo?`<img src="${esc(photo)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" class="${big?"nthumb-big":"nthumb"}"/>`:mark;
   const titleHtml=(state.newsKo&&it._ko)?`<div style="font-size:${big?"16.5px":"14.5px"};font-weight:700;line-height:1.4">${esc(it._ko)}</div><div style="font-size:11.5px;color:var(--faint);margin-top:3px;line-height:1.4" class="clamp3">${esc(it.title)}</div>`:`<div style="font-size:${big?"17px":"14.5px"};font-weight:700;line-height:1.4" class="${big?"":"clamp3"}">${esc(it.title)}</div>`;
   const inner=`${big&&photo?thumb:""}${titleHtml}${meta}`;
   const bodyHtml=big&&!mark?inner:`<div class="nrow"><div style="flex:1;min-width:0">${inner}</div>${thumb}</div>`;
-  const foot=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;flex-wrap:wrap"><div style="display:flex;gap:6px;flex-wrap:wrap;min-width:0">${rel}</div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap"><span style="font-size:11px;font-weight:800;color:var(--steel)">AI 정리</span><a href="${esc(it.url)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()" style="font-size:11px;color:var(--faint)">원문 →</a></div></div>`;
+  const foot=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;flex-wrap:wrap"><div style="display:flex;gap:6px;flex-wrap:wrap;min-width:0">${rel}</div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap"><span style="font-size:11px;font-weight:800;color:var(--steel)">AI 정리</span><a href="${esc(it.url)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()" style="font-size:11px;color:var(--faint);display:inline-block;line-height:26px;min-width:26px">원문 →</a></div></div>`;
   return `<div class="card ncard${big?" ncard-top":""}" role="link" tabindex="0" onkeydown="if(event.key==='Enter')openNewsReader(${idx})" onclick="openNewsReader(${idx})"><div class="ncard-in">${big?'<div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--steel);margin-bottom:6px">TOP NEWS</div>':""}${bodyHtml}${foot}</div></div>`;
 }
 window.openNewsReader=async function(idx){
@@ -1441,7 +1441,7 @@ window.openNewsReader=async function(idx){
     if(!window._nrKey){window._nrKey=1;document.addEventListener("keydown",e=>{if(e.key==="Escape")closeNewsReader()})}}
   const koT=it._ko||"";
   ov.innerHTML='<div class="nrcard"><button class="nrx" onclick="closeNewsReader()" aria-label="닫기">✕</button>'+
-    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--faint);margin-bottom:8px;padding-right:28px"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 12%,transparent);color:var(--steel)">'+esc(it.category||"뉴스")+'</span>'+((it._sent||it.sentiment)?newsSentBadge(it._sent||it.sentiment):"")+'<span style="font-weight:600;color:var(--sub)">'+esc(it.source||"")+'</span><span>·</span><span>'+relTime(it.datetime)+'</span></div>'+
+    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--faint);margin-bottom:8px;padding-right:28px"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 12%,transparent);color:color-mix(in srgb,var(--steel) 80%,var(--ink))">'+esc(it.category||"뉴스")+'</span>'+((it._sent||it.sentiment)?newsSentBadge(it._sent||it.sentiment):"")+'<span style="font-weight:600;color:var(--sub)">'+esc(it.source||"")+'</span><span>·</span><span>'+relTime(it.datetime)+'</span></div>'+
     '<h2 style="font-size:18px;line-height:1.4;margin:0 0 4px">'+esc(koT||it.title)+'</h2>'+
     (koT?'<div style="font-size:12px;color:var(--faint);line-height:1.45;margin-bottom:10px">'+esc(it.title)+'</div>':'<div style="height:6px"></div>')+
     ((it.related&&it.related.length)?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+it.related.map(t=>'<button class="tk" style="font-size:11px" onclick="closeNewsReader();loadStock(\''+esc(t)+'\')">'+esc(t)+' 분석 →</button>').join("")+'</div>':'')+
@@ -1915,7 +1915,7 @@ function cmpTable(list){
 function renderCompare(){
   const list=getList("compare");
   document.getElementById("app").innerHTML=`<h1>종목 비교</h1><p class="lede">최대 3개 종목을 나란히 비교해요. 티커를 추가해 보세요.</p>
-  <div class="srow" id="searchWrap" style="margin-bottom:14px"><input id="cmpIn" placeholder="티커 추가 · 예) NVDA, AAPL" ${list.length>=3?"disabled":""} autocomplete="off"/><button class="btn" onclick="addCompare()" ${list.length>=3?"disabled":""}>추가</button></div>
+  <div class="srow" id="searchWrap" style="margin-bottom:14px"><input id="cmpIn" aria-label="비교할 종목 추가" placeholder="티커 추가 · 예) NVDA, AAPL" ${list.length>=3?"disabled":""} autocomplete="off"/><button class="btn" onclick="addCompare()" ${list.length>=3?"disabled":""}>추가</button></div>
   ${list.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${list.map(t=>`<span class="tk"><b>${esc(t)}</b><span onclick="delCompare('${t}')" style="cursor:pointer;color:var(--faint);margin-left:8px;font-weight:700">✕</span></span>`).join("")}</div>`:""}
   <div id="cmpBody">${list.length<2?'<div style="border:1px dashed var(--line-d);border-radius:14px;padding:40px 20px;text-align:center;color:var(--faint);font-size:14px">2개 이상 추가하면 비교표가 나타나요.<br/><span style="font-size:12px;color:var(--sub)">예) NVDA · AMD · TSM</span></div>':cmpTable(list)}</div>`;
   bindCompareSearch();
@@ -2055,7 +2055,7 @@ function ppSession(now){
   if(m>=240&&m<570)return{k:"pre",t:"장전"};if(m>=570&&m<end)return{k:"reg",t:kind==="half"?"정규장(13시 조기 마감)":"정규장"};
   if(m>=end&&m<end+240)return{k:"post",t:"장후"};return{k:"closed",t:"휴장"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=fdf86a8b22";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=6d9735181b";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">불러오는 중…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">모의투자를 불러오지 못했어요. 새로고침해 주세요.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){
