@@ -39,8 +39,19 @@ async function myMemory(text) {
   } catch { return ""; } finally { t.done(); }
 }
 
-const AZ_KEY = process.env.AZURE_TRANSLATOR_KEY || "";
-const AZ_REGION = process.env.AZURE_TRANSLATOR_REGION || "";
+// 복사할 때 섞이기 쉬운 공백·줄바꿈·따옴표는 떼고 씀
+const envVal = (v) => String(v || "").replace(/[\s\u200b-\u200d\ufeff]+/g, "").replace(/^["'`]+|["'`]+$/g, "");
+const AZ_KEY = envVal(process.env.AZURE_TRANSLATOR_KEY);
+const AZ_REGION = envVal(process.env.AZURE_TRANSLATOR_REGION).toLowerCase();
+// 저장된 값이 키 모양인지(종류만 알려 줌. 값·글자 수는 드러내지 않음)
+function keyShape(k) {
+  if (/^https?:/i.test(k) || /\.(com|net)\b/i.test(k)) return "키가 아니라 주소(엔드포인트)가 저장됨";
+  if (/[•●∙·*]/.test(k)) return "가려진 점이 저장됨";
+  if (/^[a-z]+\d?$/i.test(k) && k.length < 25) return "키가 아니라 지역 이름이 저장됨";
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(k)) return "키가 아니라 구독 ID 같은 값이 저장됨";
+  if (/^[A-Za-z0-9]{32}$|^[A-Za-z0-9]{84}$/.test(k)) return "정상";
+  return /^[A-Za-z0-9]+$/.test(k) ? "키가 잘렸거나 두 번 붙음" : "키에 없는 글자가 섞임";
+}
 // per-instance cache to save the free quota (same headlines are requested by many visitors)
 const cache = new Map();
 function cGet(k) { return cache.get(k) || ""; }
@@ -99,7 +110,7 @@ export default async function handler(req, res) {
       if (!(await allow("tr:h:" + clientIp(req), 5, 600))) return res.status(429).json({ ok: false, limited: true });
       // 저장된 번역이 장애를 가리지 않게 Azure에 직접 물음
       const text = "Market rallies on Fed decision", sample = AZ_KEY ? (await azureBatch([text]))[0] : await translateOne(text);
-      return res.status(200).json({ ok: !!sample, ...(AZ_KEY && !sample ? { fail: azFail } : {}), provider: AZ_KEY ? "azure" : "legacy(gtx+mymemory)", sample });
+      return res.status(200).json({ ok: !!sample, ...(AZ_KEY && !sample ? { fail: azFail, key: keyShape(AZ_KEY), region: !AZ_REGION ? "없음" : /^[a-z]{4,20}\d?$/.test(AZ_REGION) ? AZ_REGION : "지역 이름이 아님" } : {}), provider: AZ_KEY ? "azure" : "legacy(gtx+mymemory)", sample });
     }
 
     let titles = [];
