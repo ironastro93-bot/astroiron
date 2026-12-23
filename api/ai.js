@@ -54,6 +54,7 @@ const TIMEOUT = 45000;
 const NV_TIMEOUT = 20000;      // 짧은 작업. 8초에 끊었더니 조금 늦은 답을 모두 버리고 실패함(12/23) → 끊지 않고 다음 모델에 함께 물음
 const NV_TIMEOUT_LONG = 25000; // 종목 분석 등 긴 답변: 8초에 끊으면 다 쓴 답을 버리고 처음부터 다시 하게 됨
 const NV_BUDGET = 45000;       // 모델을 바꿔 가며 시도하는 시간 상한
+const NV_DOWN = 20000;         // 최근 답이 모두 시간 초과일 때(성공한 답은 대개 13초, 가장 느린 것 16초였음)
 const NV_SHARE = 15000;        // 다른 무료 AI 키가 등록돼 있을 때 NVIDIA에 주는 시간
 const NV_TOTAL = 60000;        // 답이 끊기거나 깨져 다시 만드는 것까지 합친 전체 상한(전에는 45초를 새로 줘서 최대 90초)
 const NV_HEDGE = 10000, NV_HEDGE_FAST = 6000; // 긴 답변 / 짧은 작업: 이 시간 안에 답이 없으면 다음 모델에도 함께 물어 먼저 온 답을 씀(동시에 최대 2개)
@@ -115,17 +116,31 @@ export async function quotaCheck(ip, isPremium, sub, task, lang, unit) {
     if (b > AI_BURST) return { ok: false, msg: en ? "Too many requests in a row. Please try again in a moment." : "요청이 너무 빨라요. 잠시 후 다시 시도해 주세요." };
     if (!COUNTED.has(task)) return { ok: true };        // 배경 작업은 일일 집계 제외(버스트만 적용)
     const day = dayStr();
+    let ck;
     const uk = unit ? "q:u:" + (isPremium ? "p:" + (sub || ip) : "f:" + ip) + ":" + day + ":" + unit : null;
     if (isPremium) {
-      const ck = "q:p:" + (sub || ip) + ":" + day, n = uk ? await countUnit(uk, ck, PRO_DAILY) : await incrWithTtl(ck, 172800);
+      ck = "q:p:" + (sub || ip) + ":" + day; const n = uk ? await countUnit(uk, ck, PRO_DAILY) : await incrWithTtl(ck, 172800);
       if (n > PRO_DAILY) { return { ok: false, msg: en ? "You've hit today's fair-use limit. Please try again a little later." : "오늘 이용량이 많아 잠시 제한됐어요(공정사용 정책). 잠시 후 다시 시도해 주세요." }; }
     } else {
-      const ck = "q:f:" + ip + ":" + day, n = uk ? await countUnit(uk, ck, FREE_DAILY) : await incrWithTtl(ck, 172800);
+      ck = "q:f:" + ip + ":" + day; const n = uk ? await countUnit(uk, ck, FREE_DAILY) : await incrWithTtl(ck, 172800);
       if (n > FREE_DAILY) { return { ok: false, msg: en ? "You've used all " + FREE_DAILY + " free AI analyses for today. Please come back tomorrow." : "오늘 무료 AI 분석 " + FREE_DAILY + "회를 모두 사용했어요. 내일 다시 이용해 주세요." }; }
     }
-    return { ok: true };
+    return { ok: true, used: { ck, uk } };
   } catch (e) { return { ok: true }; }                  // 저장소 장애 시 서비스는 계속(통과)
 }
+// 답을 못 준 요청은 센 횟수를 돌려줌(12/24: AI 장애 중에 답 없이 하루 5회가 모두 깎였음). 종목 분석은 요약·리스크 중 하나라도 답했으면(표시가 'ok') 돌려주지 않음.
+// 일부러 실패시켜 계속 쓰지 못하게 하루 20번까지만. 반환: 횟수가 깎이지 않은 상태면 true
+const BACK_UNIT_LUA = "local v = redis.call('GET', KEYS[1]) if not v then return 1 end if v ~= '1' then return 0 end " +
+  "local n = redis.call('INCR', KEYS[3]) if n == 1 then redis.call('EXPIRE', KEYS[3], 172800) end if n > 20 then return 0 end " +
+  "redis.call('DEL', KEYS[1]) redis.call('DECR', KEYS[2]) return 1";
+const BACK_LUA = "local n = redis.call('INCR', KEYS[2]) if n == 1 then redis.call('EXPIRE', KEYS[2], 172800) end if n > 20 then return 0 end " +
+  "redis.call('DECR', KEYS[1]) return 1";
+async function quotaBack(q) {
+  if (!q || !Q_URL || !Q_TOK) return false;
+  const rk = q.ck.replace(/^q:/, "q:r:");
+  try { return (await _tmo(uq(q.uk ? ["EVAL", BACK_UNIT_LUA, "3", q.uk, q.ck, rk] : ["EVAL", BACK_LUA, "2", q.ck, rk]), 1500)) === 1; } catch (e) { return false; }
+}
+async function quotaUsed(q) { if (!q || !q.uk || !Q_URL || !Q_TOK) return; try { await _tmo(uq(["SET", q.uk, "ok", "EX", 172800]), 800); } catch (e) {} }
 async function logCost(task, tokens) { if (!Q_URL || !Q_TOK) return; try { const mo = dayStr().slice(0, 6); await uq(["INCRBY", "cost:tok:" + mo, tokens | 0]); await uq(["INCR", "cost:n:" + mo]); } catch (e) {} }
 async function logErr(task, msg) { if (!Q_URL || !Q_TOK) return; try { await uq(["LPUSH", "ai:err", JSON.stringify({ t: Date.now(), task, msg: String(msg).slice(0, 180) })]); await uq(["LTRIM", "ai:err", 0, 199]); } catch (e) {} }
 
@@ -288,14 +303,17 @@ function rankNvModels(ids) {
   const rest = direct.filter((id) => !small.includes(id));
   return [...small, ...rest];
 }
-// 서버가 새로 켜지면 어떤 모델이 멈췄는지 모름 → 이용 기록(ai:run)에서 최근 6시간 안에 마지막으로 성공한 모델부터 시작. 5분에 한 번만 읽고, 못 읽으면 기본 순서
-let _recent = { t: 0, m: null };
+// 서버가 새로 켜지면 어떤 모델이 멈췄는지 모름 → 이용 기록(ai:run)에서 최근 6시간 안에 마지막으로 성공한 모델부터 시작. 1분에 한 번만 읽고, 못 읽으면 기본 순서
+// down: 최근 30분 안의 마지막 8건이 모두 시간 초과 = AI 장애로 보고 짧게만 기다림(한 건이라도 성공하면 바로 풀림)
+let _recent = { t: 0, m: null, down: false };
 async function recentGood() {
-  if (!Q_URL || !Q_TOK || Date.now() - _recent.t < 300e3) return _recent.m;
-  _recent = { t: Date.now(), m: null };
+  if (!Q_URL || !Q_TOK || Date.now() - _recent.t < 60e3) return _recent.m;
+  _recent = { ..._recent, t: Date.now() };
   try {
-    for (const x of (await _tmo(uq(["LRANGE", "ai:run", 0, 19]), 800)) || []) {
-      const r = JSON.parse(x); if (r.ok && Date.now() - r.t < 6 * 3600e3 && [...NV_ENV_MODELS, ...NV_DEFAULT_MODELS].includes(r.model)) { _recent.m = r.model; break; }
+    const rows = ((await _tmo(uq(["LRANGE", "ai:run", 0, 19]), 800)) || []).map((x) => { try { return JSON.parse(x) || {}; } catch (e) { return {}; } });
+    _recent.m = null; _recent.down = rows.length >= 8 && rows.slice(0, 8).every((r) => r.why === "slow" && Date.now() - r.t < 1800e3);
+    for (const r of rows) {
+      if (r.ok && Date.now() - r.t < 6 * 3600e3 && [...NV_ENV_MODELS, ...NV_DEFAULT_MODELS].includes(r.model)) { _recent.m = r.model; break; }
     }
   } catch (e) {}
   return _recent.m;
@@ -561,6 +579,14 @@ export default async function handler(req, res) {
     const _unit = /^[A-Z0-9.]{1,6}$/.test(stockSym) ? (task === "stock_deep" ? "d:" : "a:") + stockSym : null;
     const _q = await quotaCheck(ip, isPremium, _tokenSub(body && body.proToken), task, lang, _unit);
     if (!_q.ok) return res.status(429).json({ error: _q.msg, aiUnavailable: true, limited: true });
+    if (_q.used) { // 이 뒤로 답을 못 주는 모든 경우(AI 실패·공시 원문 못 받음 등)에 횟수를 돌려주고 알림
+      const send = res.json.bind(res), en = lang === "en";
+      res.json = async (o) => {
+        if (!o || !o.aiUnavailable) { await quotaUsed(_q.used); return send(o); }
+        const back = await quotaBack(_q.used); if (!back || typeof o.error !== "string") return send(o);
+        return send({ ...o, refunded: true, error: en ? (/[가-힣]/.test(o.error) ? EN_ERR[o.error] || EN_ERR[ERR_DOWN] : o.error).replace(/[^.!?]$/, "$&.") + " This did not use up a free analysis." : o.error + " 무료 횟수는 차감되지 않았어요." });
+      };
+    }
     const depth = isPremium ? "심층적으로 (기업 개요·성장성·경쟁 환경 포함)" : "간결하게 (핵심만)";
     // 종목 분석: 서버가 직접 모은 데이터로만 분석.
     // 서버 데이터를 못 모으면 앱이 보낸 값으로 분석하되 공용 캐시에는 넣지 않음(사용자 입력이 다른 사람 화면에 퍼지지 않게)
@@ -729,10 +755,10 @@ ONLY raw JSON, 한국어: {"title":"공시 핵심을 한 줄 제목으로","what
 
     let wasCut = false;
     const CUT_MSG = lang === "en" ? "The answer was cut off. Please try again shortly." : "답변이 중간에 끊겼어요. 잠시 뒤 다시 시도해 주세요.";
-    const t0 = Date.now();
+    const t0 = Date.now(); await recentGood();
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const until = t0 + (attempt > 1 ? NV_TOTAL : NV_BUDGET);
+        const until = t0 + (_recent.down ? NV_DOWN : attempt > 1 ? NV_TOTAL : NV_BUDGET);
         if (until - Date.now() < 3000) throw { msg: "시간 상한", code: 504 };
         const { text, provider, model, cut } = await callModel(prompt, attempt > 1 && wasCut ? maxTokens * 2 : maxTokens, FAST_TASK, until);
         logCost(task, maxTokens).catch(() => {});
