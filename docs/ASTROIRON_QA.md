@@ -20,3 +20,12 @@
 ## 실행 방법
 - `node _tools/smoke.mjs --no-http --flows --lang ko --part 1/2` (ko·en, 1/2·2/2를 나눠 동시에)
 - `node _tools/data-check.mjs`, `node _tools/health.mjs`, `node _tools/userdata-check.mjs`
+
+## 2026-12-24 · 배포 후 운영(`26a833d`)
+| 검사 | 결과 |
+|---|---|
+| 페이지 응답 | 61개 통과 |
+| 종목 찾기 등락률과 시세 대조 | 247종목 모두 일치 |
+| 실적 예정일 | 예정 182개, 추정 8개(이전 예정 10개) |
+| 경제 일정 | CPI·고용·PPI·JOLTS 2027년 5월까지 있음 |
+| 실적 일정 페이지의 종목별 목록 | **문제 발생**: 합칠 때 `upRow`가 빠져 목록이 비어 있음. 문구만 시험하고 줄 수를 세지 않아 놓침. 수정 뒤 로컬에서 189줄 확인 |

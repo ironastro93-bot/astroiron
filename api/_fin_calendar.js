@@ -47,6 +47,7 @@ async function earningsPage(en) {
   const none = !rows.length && !failed, soon = none ? up.find((x) => x.day >= today) : null;
   const upName = (x) => (en ? names.en[x.t.toUpperCase()] : names.ko[x.t.toUpperCase()]) || x.t;
   const upDay = (x) => new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", month: "short", day: "numeric", weekday: "short" }).format(new Date(x.day + "T12:00:00Z"));
+  const upRow = (x) => `<div class="cal-row"><span class="tm">${escH(upDay(x))}</span><span class="nm"><b>${escH(upName(x))}</b> <span class="sub">${escH(x.t)}${x.est ? (en ? " · est." : " · 추정") : ""}</span></span><a class="go" href="${en ? "/en" : ""}/earnings/${x.t.toLowerCase()}">${en ? "Earnings →" : "실적 →"}</a></div>`;
   let body = "", last = "", nReported = 0, nNext = 0, nSet = 0, nEst = 0;
   const thisWeekEnd = iso(new Date(mon.getTime() + 6 * 86400e3));
   if (failed) body += `<p class="note">${en ? "This week's and next week's schedule could not be loaded right now. The dates by stock below are still available." : "지금 이번 주·다음 주 일정을 불러오지 못했습니다. 아래 종목별 발표일은 그대로 볼 수 있습니다."}</p>`;
@@ -80,7 +81,7 @@ async function earningsPage(en) {
         body += upRow(x);
       }
     }
-  } catch (e) { if (process.env.DEBUG_FIN) console.error(e); }
+  } catch (e) { console.error("earnings by-stock", e); }
   body += `<a class="cta" href="${en ? "/en/" : "/"}">📈 ${en ? "Open live quotes & AI analysis →" : "실시간 시세·AI 분석 열기 →"}</a>`;
   const faq = en
     ? [["What do 'before open' and 'after close' mean?", "Most US companies report either before the 9:30 a.m. ET open or after the 4:00 p.m. ET close. The stock usually reacts in pre-market or after-hours trading."], ["What is an EPS surprise?", "The difference between reported earnings per share and the analyst consensus estimate. A beat or miss often moves the stock more than the absolute number."], ["Where does the schedule come from?", "From a market-data earnings calendar (Finnhub), refreshed hourly. Companies can change dates; check investor-relations pages before trading."]]
