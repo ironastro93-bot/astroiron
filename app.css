@@ -938,6 +938,32 @@ html[lang=en] .st-l .up{color:#3DDC84}html[lang=en] .st-l .down{color:#FF6B76}
 @media(min-width:900px){.st-g{grid-template-columns:1fr 1fr;gap:14px}.st-l{min-height:0}.st-lb{padding:26px}.st-l b{font-size:29px}.st-r{display:grid;grid-template-columns:1fr 1fr;gap:14px;overflow:visible;margin:0;padding:0}.st-c{max-width:none}.st-more{margin-top:var(--s4)}.st-more .st-r{grid-template-columns:repeat(5,1fr)}.st-more .st-b b{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.st-l img,.st-im img{transition:none}.st-l:hover img{transform:scale(1.22)}.st-c:hover img{transform:none}}
 
+/* 홈 맨 위 사진 줄: 사진이 보이면서 바로 아래 지수 차트도 첫 화면에 남도록 낮은 높이 */
+.st-top{margin-bottom:var(--s3)}
+.st-top .st-g{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px;scroll-padding:16px}
+.st-top .st-g::-webkit-scrollbar{display:none}
+.st-top .st-r{display:contents}
+.st-top .st-l{flex:0 0 74%;max-width:340px;height:196px;min-height:0;scroll-snap-align:start}
+.st-top .st-lb{gap:6px;padding:14px 16px}
+.st-top .st-l b{font-size:19px}
+.st-top .st-q{font-size:12.5px;gap:2px 10px}
+.st-top .st-d{display:none}
+.st-top .st-go{min-height:32px;padding:0 14px;margin-top:2px;font-size:12.5px}
+.st-t{position:relative;flex:0 0 148px;height:196px;justify-content:flex-end;isolation:isolate;background:#0B1220;color:#F2F4F7;border-color:transparent}
+.st-t img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.st-t[data-st=per] img{object-position:78% 50%}.st-t[data-st=dividend] img{object-position:72% 50%}
+.st-t::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(7,9,13,0) 34%,rgba(7,9,13,.72) 66%,rgba(7,9,13,.94) 100%)}
+.st-t .st-k{color:#8DB8FF}.st-t .st-b{padding:12px}.st-t .st-b b{font-size:14px;line-height:1.35}
+@media(min-width:900px){
+  .st-top .st-g{display:grid;grid-template-columns:minmax(0,2.1fr) repeat(4,minmax(0,1fr));gap:12px;overflow:visible;margin:0;padding:0}
+  .st-top .st-l,.st-t{max-width:none;height:236px}
+  .st-top .st-lb{padding:18px 20px;gap:7px}
+  .st-top .st-l b{font-size:23px}
+  .st-top .st-d{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:0;font-size:13px}
+  .st-t .st-b{padding:14px}.st-t .st-b b{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){.st-t img{transition:none}.st-c:hover img{transform:none}}
+
 /* ===================== 내 종목 ===================== */
 .my{display:flex;flex-direction:column;gap:var(--s4);max-width:760px;margin:0 auto}
 .my h1,.my .lede,.my .h-sec{margin:0}
