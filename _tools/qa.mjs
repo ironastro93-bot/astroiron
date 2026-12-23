@@ -83,9 +83,10 @@ async function aiLive() {
   const [lang] = LANGS[0], q = await (await fetch(BASE + "/api/finance?type=quote&symbol=KO")).json();
   const r = await fetch(BASE + "/api/ai", { method: "POST", headers: { "Content-Type": "application/json", Origin: BASE }, body: JSON.stringify({ task: "chat", lang, question: lang === "en" ? "Summarize Coca-Cola (KO) today in 4 sentences, including its current price." : "코카콜라(KO)의 오늘 상황을 현재 가격을 넣어 4문장으로 정리해 줘.", context: { ticker: "KO", name: "Coca-Cola", price: q.price, changePercent: q.changePercent } }), signal: AbortSignal.timeout(50000) });
   const j = await r.json(), a = j.answer || ""; if (j.limited) return rec("실제 AI 답변", "", "오늘 무료 횟수를 다 써서 확인하지 못함: " + j.error, true);
-  const ko = (a.match(/[가-힣]/g) || []).length, px = [...a.matchAll(/\$\s?([\d,]+(?:\.\d+)?)/g)].map((m) => +m[1].replace(/,/g, ""));
+  const ko = (a.match(/[가-힣]/g) || []).length, px = [...a.matchAll(/\$\s?([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s?(?:달러|dollars|USD)/g)].map((m) => +(m[1] || m[2]).replace(/,/g, ""));
   console.log(a); rec("답변이 완성된 문장으로 끝남", /[.!?。)\]"”*]\s*$/.test(a) ? "" : a.slice(-60) || j.error || "빈 답변", a.length + "자"); rec("요청한 언어로 답함", (lang === "ko" ? ko > a.length * 0.3 : ko === 0) ? "" : "한글 " + ko + "자");
   rec("답변 속 가격이 실제 시세와 맞음", !px.length ? "" : px.some((v) => Math.abs(v - q.price) <= q.price * 0.01) ? "" : `답변 ${px.join(", ")} / 실제 ${q.price}`, px.length ? "" : "가격을 언급하지 않음", !px.length);
+  const src = a.match(/[^.!?。]*(애널리스트|전문가들|analysts?|investors (?:are|remain|continue)|reflects?|driven by|due to|때문에|영향으로|힘입어)[^.!?。]*/i); rec("자료에 없는 이유·전문가 의견을 말하지 않음(가격만 준 질문)", "", src ? "읽고 판단 필요: " + src[0].trim().slice(0, 140) : "", !!src);
 }
 
 // ── 브라우저 ──

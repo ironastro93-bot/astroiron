@@ -612,6 +612,7 @@ ONLY raw JSON, 한국어: {"tone":"positive|neutral|negative","headline":"밤사
       const history = Array.isArray(body.history) ? body.history.slice(-6).map((m) => (m.role === "user" ? "사용자" : "AI") + ": " + String(m.text || "").slice(0, 300)).join("\n") : "";
       prompt = `당신은 투자 정보 도우미입니다. 참고 데이터와 이전 대화 맥락으로 질문에 답하세요.
 규칙: 개인 맞춤 매매 지시 금지, 판단 재료(근거·위험) 제시, 모르면 모른다고, 투자 초보도 이해하기 쉽게.
+근거: 오늘 주가가 왜 움직였는지는 참고 데이터의 headlines에 관련 내용이 있을 때만 "뉴스 제목에 따르면"처럼 출처를 붙여 말하고, 없으면 이유가 자료에 없다고 밝히기. 애널리스트·전문가 의견, 수요, 실적, 전망도 참고 데이터에 없으면 사실처럼 쓰지 말기. 가격·등락률 같은 현재 수치는 참고 데이터의 값만 사용. 용어 뜻이나 회사가 하는 일 같은 일반 상식은 설명 가능.
 참고 데이터: ${ctxStr}
 ${history ? "이전 대화:\n" + history + "\n" : ""}질문: ${String(question || "").slice(0, 500)}
 ${isPremium ? "4~6문장" : "2~3문장"} 한국어. 일반 텍스트.`;
