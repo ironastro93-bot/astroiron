@@ -1,7 +1,7 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 9cd4cc9c1d)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 9062a96121)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 const PAPER_START=100000;
-const FEE_RATE_SELL=0.0000278;
+const FEE_RATE_SELL=0.0000206; // SEC 매도 수수료 100만 달러당 $20.60(2026-04-04부터). 요율: sec.gov/rules-regulations/fee-rate-advisories
 let paperQ={};
 let PP={side:"buy",otype:"market",tab:"hold",ticker:"",qty:"",amt:"",limit:"",stop:"",quote:null,loadingQ:false,mini:null};
 let _ppPoll=null;let ppAC=null;
@@ -14,44 +14,54 @@ function ppPos(){return getList("paperPos")}
 function ppPending(){return getList("paperPending")}
 function ppClosed(){return getList("paperClosed")}
 function estFee(side,notional){return side==="sell"?Math.max(0,notional*FEE_RATE_SELL):0}
-function ppTick(px){if(px<1)return 0.001;if(px<10)return 0.01;if(px<100)return 0.05;if(px<1000)return 0.1;return 0.5}
+const ppF=v=>{const n=parseFloat(String(v??"").replace(/[,\s$]/g,""));return isFinite(n)?n:0}; // '1,000'을 1로 읽지 않게
+const ppN=q=>fmt(q,4),ppS=(v,d=0)=>v==null||isNaN(v)?"—":(+Math.abs(v).toFixed(d)===0?"":v<0?"-":"+")+"$"+fmt(Math.abs(v),d);
+// 예약 주문에 묶인 현금·수량(고치는 중인 주문은 뺌)
+function ppHeldBack(side,t){return ppPending().filter(o=>o.side===side&&o.id!==PP.editId&&(side==="buy"||o.ticker===t)).reduce((s,o)=>s+(side==="buy"?o.qty*(o.limit||o.stop||0):o.qty),0)}
+function paperFree(){return Math.max(0,paperCash()-ppHeldBack("buy"))}
+// 가장 최근 정규장이 열린 시각(뉴욕 9:30). 시세의 '전일 대비'가 이 거래일 기준이므로 오늘 손익도 여기서부터 셈
+function ppET(ts){const p={};new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric"}).formatToParts(new Date(ts)).forEach(x=>{p[x.type]=+x.value});return p}
+function ppSessStart(now){now=now||Date.now();const p=ppET(now);let d=Date.UTC(p.year,p.month-1,p.day);if(p.hour*60+p.minute<570)d-=864e5;
+  for(;;d-=864e5){const x=new Date(d),w=x.getUTCDay();if(w&&w<6&&nyseDay(x.getUTCFullYear(),x.getUTCMonth()+1,x.getUTCDate())!=="holi")break}
+  let t=d+14.5*36e5;if(ppET(t).hour===10)t-=36e5;return t}
+function ppIsToday(){const a=ppET(Date.now()),b=ppET(ppSessStart());return a.day===b.day&&a.month===b.month}
+function ppMissing(){return ppPos().filter(p=>!(paperQ[p.ticker]&&paperQ[p.ticker].price>0)).map(p=>p.ticker)}
 // 지정가 빠른 선택: 현재가에서 몇 % 떨어진 가격인지만 보여 줌. 실제 호가·잔량 자료가 없으므로 호가창처럼 꾸미지 않음
 function ppBookHTML(px){var tick=px<1?0.0001:0.01,r=v=>Math.max(tick,+(Math.round(v/tick)*tick).toFixed(4));return '<div class="obBox"><div class="obHd">Quick limit price <span style="color:var(--faint);font-weight:500">· from the current price, not live bids or asks</span></div><div class="obPick">'+[-3,-1,-0.5,0.5,1,3].map(p=>'<button type="button" class="'+(p<0?"dn":"up")+'" onclick="ppBook('+r(px*(1+p/100))+')"><b>$'+fmt(r(px*(1+p/100)))+'</b><span>'+(p>0?"+":"")+p+'%</span></button>').join("")+'</div></div>'}
 window.ppBook=(pr)=>{if(PP.otype==="market")PP.otype="limit";PP.limit=String(pr);paintSheet()};
 window.ppField=(k,v)=>{PP[k]=v};
 function ppAIScore(q){if(!q||q.price==null)return null;var chg=q.changePercent||0;var rng=(q.high!=null&&q.low!=null&&q.price)?(q.high-q.low)/q.price*100:null;var pos=(q.high!=null&&q.low!=null&&q.high>q.low)?(q.price-q.low)/(q.high-q.low):null;var score=50+Math.max(-22,Math.min(22,chg*4));if(pos!=null)score+=(pos-0.5)*16;score=Math.round(Math.max(1,Math.min(99,score)));var risk=rng==null?"—":(rng>6?"High":rng>3?"Medium":"Low");return{score:score,risk:risk,rng:rng,pos:pos,chg:chg}}
 function ppAIHTML(){var a=ppAIScore(PP.quote);if(!a)return "";var col=a.score>=66?"var(--up)":a.score>=40?"var(--steel)":"var(--down)";return '<div class="aiPanel"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:12px;font-weight:800;color:var(--steel)">Reference indicators · rule-based</div><span style="font-size:9.5px;color:var(--faint)">Real data · Not investment advice</span></div><div class="aiG"><div><span>Momentum score</span><b style="color:'+col+'">'+a.score+'</b></div><div><span>Risk</span><b>'+a.risk+'</b></div><div><span>Intraday range</span><b>'+(a.pos!=null?fmt(a.pos*100,0)+"%":"—")+'</b></div><div><span>vs. previous close</span><b style="color:'+(a.chg>=0?"var(--up)":"var(--down)")+'">'+(a.chg>=0?"+":"")+fmt(a.chg,2)+'%</b></div></div><div id="ppAIComment" style="font-size:12px;color:var(--faint);margin-top:8px">'+(PP.aiComment?esc(PP.aiComment)+' · For reference only':'<button class="aiBtn" onclick="ppAIComment()">AI order analysis</button>')+'</div></div>'}
-window.ppAIComment=async()=>{var el=document.getElementById("ppAIComment");if(el)el.innerHTML='<span style="color:var(--faint)">Analyzing NVIDIA with AI…</span>';var q=PP.quote;var ctx={ticker:PP.ticker,price:q&&q.price,changePercent:q&&q.changePercent,high:q&&q.high,low:q&&q.low,open:q&&q.open,prevClose:q&&q.prevClose};var r=await aiApi("order_assist",ctx);var e2=document.getElementById("ppAIComment");if(!e2)return;if(r.aiUnavailable){e2.innerHTML='<span style="color:var(--faint)">AI order analysis is unavailable right now.</span>';return}var rk=r.risk||"—";var rc=rk==="High"?"var(--down)":rk==="Low"?"var(--up)":"var(--steel)";var prov=r._provider?(" · "+String(r._provider).toUpperCase()):"";e2.innerHTML='<div style="display:flex;flex-direction:column;gap:5px;margin-top:2px">'+'<div class="oaRow"><span>Valuation</span><b>'+esc(r.valuation||"—")+'</b></div>'+'<div class="oaRow"><span>Estimated volatility</span><b>'+esc(r.volatility||"—")+'</b></div>'+'<div class="oaRow"><span>Stop-loss reference</span><b>'+esc(r.suggestStop||"—")+'</b></div>'+'<div class="oaRow"><span>Take-profit reference</span><b>'+esc(r.suggestTake||"—")+'</b></div>'+'<div class="oaRow"><span>Risk level</span><b style="color:'+rc+'">'+esc(rk)+'</b></div>'+(r.opinion?'<div style="font-size:11.5px;color:var(--faint);margin-top:2px">'+esc(r.opinion)+'</div>':"")+'<div style="font-size:10px;color:var(--faint)">For reference only · Not investment advice'+prov+' analysis</div></div>'};
+window.ppAIComment=async()=>{var el=document.getElementById("ppAIComment");if(el)el.innerHTML='<span style="color:var(--faint)">AI is analyzing…</span>';var q=PP.quote;var ctx={ticker:PP.ticker,price:q&&q.price,changePercent:q&&q.changePercent,high:q&&q.high,low:q&&q.low,open:q&&q.open,prevClose:q&&q.prevClose};var r=await aiApi("order_assist",ctx);var e2=document.getElementById("ppAIComment");if(!e2)return;if(r.aiUnavailable){e2.innerHTML='<span style="color:var(--faint)">AI order analysis is unavailable right now.</span>';return}var rk=r.risk||"—";var rc=rk==="High"?"var(--down)":rk==="Low"?"var(--up)":"var(--steel)";var prov=r._provider?(" · "+String(r._provider).toUpperCase()):"";e2.innerHTML='<div style="display:flex;flex-direction:column;gap:5px;margin-top:2px">'+'<div class="oaRow"><span>Valuation</span><b>'+esc(r.valuation||"—")+'</b></div>'+'<div class="oaRow"><span>Estimated volatility</span><b>'+esc(r.volatility||"—")+'</b></div>'+'<div class="oaRow"><span>Stop-loss reference</span><b>'+esc(r.suggestStop||"—")+'</b></div>'+'<div class="oaRow"><span>Take-profit reference</span><b>'+esc(r.suggestTake||"—")+'</b></div>'+'<div class="oaRow"><span>Risk level</span><b style="color:'+rc+'">'+esc(rk)+'</b></div>'+(r.opinion?'<div style="font-size:11.5px;color:var(--faint);margin-top:2px">'+esc(r.opinion)+'</div>':"")+'<div style="font-size:10px;color:var(--faint)">For reference only · Not investment advice'+prov+' analysis</div></div>'};
 function ppSLTPHTML(){return '<div style="display:flex;gap:8px;margin-bottom:12px"><div style="flex:1"><label class="ppL">Stop loss (-%) · Optional</label><input class="ppNum" inputmode="decimal" value="'+(PP.sl||"")+'" oninput="ppField(\'sl\',this.value)" placeholder="Example: 5"></div><div style="flex:1"><label class="ppL">Take profit (+%) · Optional</label><input class="ppNum" inputmode="decimal" value="'+(PP.tp||"")+'" oninput="ppField(\'tp\',this.value)" placeholder="Example: 10"></div></div>'}
 function ppClickSound(){try{if(localStorage.getItem("ppMute")==="1")return;var A=window.AudioContext||window.webkitAudioContext;if(!A)return;ppAC=ppAC||new A();var t=ppAC.currentTime;var o=ppAC.createOscillator(),g=ppAC.createGain();o.type="triangle";o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(320,t+0.09);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.22,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+0.14);o.connect(g);g.connect(ppAC.destination);o.start(t);o.stop(t+0.15)}catch(e){}}
 window.ppMute=()=>{try{localStorage.setItem("ppMute",localStorage.getItem("ppMute")==="1"?"0":"1")}catch(e){}render()};
-function ppEvalOCO(){var pos=ppPos();var acts=[];pos.slice().forEach(p=>{var q=paperQ[p.ticker];var px=(q&&q.price!=null)?q.price:null;if(px==null)return;if(p.tp&&px>=p.avg*(1+p.tp/100)){var r=ppFill("sell",p.ticker,p.qty,px,"market");if(r.ok)acts.push(p.ticker+" Take profit +"+p.tp+"%")}else if(p.sl&&px<=p.avg*(1-p.sl/100)){var r2=ppFill("sell",p.ticker,p.qty,px,"market");if(r2.ok)acts.push(p.ticker+" Stop loss -"+p.sl+"%")}});return acts}
-function ppFillSequence(done){var steps=["Order received","Order pending","Order filled"];var i=0;var o=document.createElement("div");o.className="ppOk show";o.id="ppSeq";o.innerHTML='<div class="ppOkC"><div class="ppSpin" id="ppSeqIcon"></div><div id="ppSeqTxt" style="margin-top:12px;font-weight:800;font-size:15px">'+steps[0]+'</div></div>';document.body.appendChild(o);var iv=setInterval(()=>{i++;var t=document.getElementById("ppSeqTxt");if(i<steps.length&&t)t.textContent=steps[i];if(i>=2){clearInterval(iv);var ic=document.getElementById("ppSeqIcon");if(ic)ic.outerHTML='<svg viewBox="0 0 52 52" width="52" height="52"><circle cx="26" cy="26" r="24" fill="none" stroke="var(--up)" stroke-width="3"/><path d="M15 27 l7 7 l15-16" fill="none" stroke="var(--up)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';try{done()}catch(e){}setTimeout(()=>{o.classList.remove("show");setTimeout(()=>o.remove(),300)},650)}},450)}
-function ppTradeToast(side,ticker,qty,px){toast(ticker+" "+fmt(qty,0)+"shares · $"+fmt(px)+" · "+(side==="buy"?"Buy":"Sell")+" Order filled ✓")}
+function ppEvalOCO(){var acts=[];ppPos().slice().forEach(p=>{var q=paperQ[p.ticker];var px=(q&&q.price>0)?q.price:null;if(px==null)return;var k=p.tp>0&&px>=p.avg*(1+p.tp/100)?"tp":p.sl>0&&px<=p.avg*(1-p.sl/100)?"sl":"";if(!k)return;if(ppFill("sell",p.ticker,p.qty,px,k).ok)acts.push(p.ticker+(k==="tp"?" Take profit +"+p.tp:" Stop loss -"+p.sl)+"%")});return acts}
 function ppDonut(pos,eq){var segs=pos.map(p=>{var q=paperQ[p.ticker];var cur=(q&&q.price!=null)?q.price:p.avg;return{label:p.ticker,val:cur*p.qty}});segs.push({label:"Cash",val:eq.cash});segs.sort((a,b)=>b.val-a.val);var total=segs.reduce((a,b)=>a+b.val,0)||1;var pal=["#4EA8FF","#6C4CE0","#00B4D8","#7C5CFF","#2DD4BF","#5B8DEF","#F59E0B","#8B5CF6"];var r=54,c=2*Math.PI*r,off=0,arcs="",leg="";segs.forEach((seg,i)=>{var frac=seg.val/total;var col=seg.label==="Cash"?"#94A3B8":pal[i%pal.length];var len=frac*c;arcs+='<circle cx="70" cy="70" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="18" stroke-dasharray="'+len.toFixed(2)+' '+(c-len).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" transform="rotate(-90 70 70)"/>';off+=len;leg+='<div class="lgItem"><span class="lgDot" style="background:'+col+'"></span>'+esc(seg.label)+' <b>'+fmt(frac*100,0)+'%</b></div>'});return '<div class="donutBox"><svg viewBox="0 0 140 140" width="140" height="140">'+arcs+'<text x="70" y="66" text-anchor="middle" font-size="10" fill="var(--faint)">Total assets</text><text x="70" y="82" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--ink)">$'+fmt(eq.equity,0)+'</text></svg><div class="ppLg">'+leg+'</div></div>'}
 function ppRangeBtns(){var opts=[["1d","Today"],["1w","1 week"],["1m","1 month"],["3m","3 months"],["1y","1 year"],["all","All"]];var r=PP.range||"all";return '<div class="rangeBtns">'+opts.map(o=>'<button class="'+(r===o[0]?"on":"")+'" onclick="ppSetRange(\''+o[0]+'\')">'+o[1]+'</button>').join("")+'</div>'}
 window.ppSetRange=(r)=>{PP.range=r;render()};
 
 function ppRefPrice(){
-  if(PP.otype==="limit"||PP.otype==="stoplimit"){var l=parseFloat(PP.limit);if(l>0)return l}
-  if(PP.otype==="stop"){var s=parseFloat(PP.stop);if(s>0)return s}
+  if(PP.otype==="limit"||PP.otype==="stoplimit"){var l=ppF(PP.limit);if(l>0)return l}
+  if(PP.otype==="stop"){var s=ppF(PP.stop);if(s>0)return s}
   return (PP.quote&&PP.quote.price!=null)?PP.quote.price:0;
 }
 function ppMaxQty(){
   var px=ppRefPrice();
-  if(PP.side==="buy"){if(!px)return 0;return Math.floor(paperCash()/px)}
-  var p=ppPos().find(x=>x.ticker===PP.ticker);return p?Math.floor(p.qty):0;
+  if(PP.side==="buy"){if(!px)return 0;return Math.floor(paperFree()/px+1e-9)}
+  var p=ppPos().find(x=>x.ticker===PP.ticker);return p?Math.max(0,p.qty-ppHeldBack("sell",PP.ticker)):0;
 }
 function paperEquity(){
   var cash=paperCash(),val=0;
   ppPos().forEach(p=>{var q=paperQ[p.ticker];var cur=(q&&q.price!=null)?q.price:p.avg;val+=cur*p.qty});
   return {cash:cash,posVal:val,equity:cash+val};
 }
-function paperTodayPL(equity){
-  var today=new Date().toISOString().slice(0,10);
-  var base=null;try{base=JSON.parse(localStorage.getItem("paperDayBase")||"null")}catch(e){}
-  if(!base||base.date!==today){base={date:today,eq:equity};try{localStorage.setItem("paperDayBase",JSON.stringify(base))}catch(e){}}
-  return equity-base.eq;
+// 오늘 손익 = 지금 평가액 + 오늘 판 금액 − 오늘 산 금액 − 장 시작 때 갖고 있던 주식의 전일 종가 평가액
+function paperTodayPL(){
+  var from=ppSessStart(),m={};ppPos().forEach(p=>{m[p.ticker]={q:p.qty,c:0,n:0}});
+  getList("paperOrders").forEach(o=>{if(!(o.ts>=from))return;var x=m[o.ticker]||(m[o.ticker]={q:0,c:0,n:0}),s=o.side==="buy"?1:-1;x.n+=s*o.qty;x.c-=s*o.price*o.qty+(o.fee||0)});
+  var sum=0;for(var t in m){var x=m[t],q=paperQ[t],held=x.q-x.n;if(x.q>0&&!(q&&q.price>0))return null;if(Math.abs(held)>1e-9&&!(q&&q.prevClose>0))return null;sum+=(x.q>0?x.q*q.price:0)+x.c-(Math.abs(held)>1e-9?held*q.prevClose:0)}
+  return sum;
 }
 function paperSnapEquity(equity){
   var h=getList("paperEquityHist");var now=Date.now();var last=h[h.length-1];
@@ -63,7 +73,7 @@ function ppFill(side,ticker,qty,px,otype){
   var pos=ppPos();var idx=pos.findIndex(x=>x.ticker===ticker);var fee=estFee(side,px*qty);
   if(side==="buy"){
     var cost=px*qty+fee,cash=paperCash();
-    if(cost>cash+1e-6)return {ok:false,msg:"Insufficient cash · Holdings $"+fmt(cash,0)};
+    if(cost>cash+1e-6)return {ok:false,msg:"Not enough cash · You have $"+fmt(cash,0)};
     paperSetCash(cash-cost);
     if(idx<0)pos.push({ticker:ticker,qty:qty,avg:px});
     else{var tot=pos[idx].qty+qty;pos[idx].avg=(pos[idx].avg*pos[idx].qty+px*qty)/tot;pos[idx].qty=tot}
@@ -76,43 +86,49 @@ function ppFill(side,ticker,qty,px,otype){
     var cl=ppClosed();cl.unshift({ts:Date.now(),ticker:ticker,qty:qty,pnl:realized,ret:avg?(px-avg)/avg:0});setList("paperClosed",cl.slice(0,300));
   }
   setList("paperPos",pos);
-  var ords=getList("paperOrders");ords.unshift({ts:Date.now(),side:side,ticker:ticker,qty:qty,price:px,fee:fee,type:otype||"market",status:"filled"});setList("paperOrders",ords.slice(0,80));
+  var ords=getList("paperOrders");ords.unshift({ts:Date.now(),side:side,ticker:ticker,qty:qty,price:px,fee:fee,type:otype||"market",status:"filled"});setList("paperOrders",ords.slice(0,200));
   return {ok:true};
 }
+// 스탑리밋은 스탑가에 한 번 닿으면(armed) 그 뒤로는 지정가 주문처럼 기다림
 function ppTriggers(o,px){
-  if(o.side==="buy"){
-    if(o.otype==="limit")return px<=o.limit;
-    if(o.otype==="stop")return px>=o.stop;
-    if(o.otype==="stoplimit")return px>=o.stop&&px<=o.limit;
-  }else{
-    if(o.otype==="limit")return px>=o.limit;
-    if(o.otype==="stop")return px<=o.stop;
-    if(o.otype==="stoplimit")return px<=o.stop&&px>=o.limit;
-  }
+  var buy=o.side==="buy",lim=buy?px<=o.limit:px>=o.limit,stp=buy?px>=o.stop:px<=o.stop;
+  if(o.otype==="limit")return lim;if(o.otype==="stop")return stp;
+  if(o.otype==="stoplimit"){if(stp)o.armed=true;return !!o.armed&&lim}
   return false;
 }
-function ppExec(o,px){if(o.otype==="limit"||o.otype==="stoplimit")return o.limit;return px}
+// 조건에 닿은 예약 주문을 현재가로 체결(지정가보다 유리하면 유리한 값으로). 현금·수량이 모자라면 취소하고 알림
 function ppEvalPending(){
-  var pend=ppPending();if(!pend.length)return 0;var filled=0,keep=[];
-  pend.forEach(o=>{
-    var q=paperQ[o.ticker];var px=(q&&q.price!=null)?q.price:null;
-    if(px!=null&&ppTriggers(o,px)){var r=ppFill(o.side,o.ticker,o.qty,ppExec(o,px),o.otype);if(r.ok){filled++;return}}
-    keep.push(o);
+  var pend=ppPending();if(!pend.length)return {n:0,drop:[]};var n=0,drop=[],keep=[],was=JSON.stringify(pend);
+  pend.slice().reverse().forEach(o=>{
+    var q=paperQ[o.ticker];var px=(q&&q.price>0)?q.price:null;
+    if(px==null||!ppTriggers(o,px)){keep.unshift(o);return}
+    var r=ppFill(o.side,o.ticker,o.qty,px,o.otype);
+    if(!r.ok){drop.push(o.ticker+" · "+r.msg);return}
+    n++;if(o.side==="buy")ppSetCond(o.ticker,o.sl,o.tp);
   });
-  if(filled)setList("paperPending",keep);
-  return filled;
+  if(JSON.stringify(keep)!==was)setList("paperPending",keep);
+  return {n:n,drop:drop};
+}
+function ppSetCond(t,sl,tp){if(!sl&&!tp)return;var pos=ppPos(),p=pos.find(x=>x.ticker===t);if(!p)return;if(sl)p.sl=sl;if(tp)p.tp=tp;setList("paperPos",pos)}
+// 보유·예약·오늘 거래한 종목의 시세를 한 번에. 묶음에서 빠진 종목만 하나씩 다시 받음
+async function ppLoadAll(){
+  var from=ppSessStart(),s=new Set(ppPos().concat(ppPending(),getList("paperOrders").filter(o=>o.ts>=from)).map(x=>x.ticker)),ks=[...s];if(!ks.length)return;
+  for(var i=0;i<ks.length;i+=30){try{var b=(await finApi("quotes",{symbols:ks.slice(i,i+30).join(",")})).quotes||{};for(var t in b){var v=b[t];if(v.price>0&&v.changePercent!=null){paperQ[t]={price:v.price,changePercent:v.changePercent,prevClose:v.price/(1+v.changePercent/100)};s.delete(t)}}}catch(e){}}
+  await Promise.all([...s].slice(0,10).map(t=>finApi("quote",{symbol:t}).then(q=>{if(q&&q.price>0)paperQ[t]=q}).catch(()=>{})));
+  PP.tried=true;
+}
+function ppSettle(){
+  var r=ppEvalPending(),oco=ppEvalOCO();
+  if(r.n)toast("Scheduled orders filled: "+r.n+"");if(oco.length)toast("Auto-filled · "+oco.join(", "));if(r.drop.length)toast("Scheduled order canceled · "+r.drop.join(" / "));
 }
 window.refreshPaper=async()=>{
   var b=document.getElementById("ppRefresh");if(b){b.disabled=true;b.textContent="Updating…"}
-  var syms={};ppPos().forEach(p=>syms[p.ticker]=1);ppPending().forEach(o=>syms[o.ticker]=1);
-  for(var t of Object.keys(syms)){try{paperQ[t]=await finApi("quote",{symbol:t})}catch(e){}}
-  var n=ppEvalPending();var oco=ppEvalOCO();if(n)toast("Scheduled order "+n+"items filled ✓");if(oco.length)toast("Auto-filled · "+oco.join(", "));
-  if(state.view==="paper")render();
+  await ppLoadAll();ppSettle();if(state.view==="paper")render();
 };
-function ppStartPoll(){ppStopPoll();_ppPoll=setInterval(()=>{if(state.view==="paper"){var s={};ppPos().forEach(p=>s[p.ticker]=1);ppPending().forEach(o=>s[o.ticker]=1);var ks=Object.keys(s);if(!ks.length)return;Promise.all(ks.map(t=>finApi("quote",{symbol:t}).then(q=>{paperQ[t]=q}).catch(()=>{}))).then(()=>{var n=ppEvalPending();var oco=ppEvalOCO();if(state.view==="paper")render();if(n)toast("Scheduled order "+n+"items filled ✓");if(oco.length)toast("Auto-filled · "+oco.join(", "))})}},20000)}
+function ppStartPoll(){ppStopPoll();_ppPoll=setInterval(()=>{if(state.view!=="paper"||document.hidden||(!ppPos().length&&!ppPending().length))return;refreshPaper()},20000)}
 function ppStopPoll(){if(_ppPoll){clearInterval(_ppPoll);_ppPoll=null}}
 window.paperReset=()=>{
-  var cur=paperStartAmt();var v=window.prompt("Enter starting capital (virtual dollars).\nExample: 100000, 1000000, 100000000",String(cur));if(v==null)return;
+  var cur=paperStartAmt();var v=window.prompt("Enter starting capital (virtual dollars).\nPressing OK erases all current holdings, orders and stats.",String(cur));if(v==null)return;
   var n=parseFloat(String(v).replace(/[,$\s]/g,""));if(!n||n<=0){toast("Enter a valid amount");return}
   paperSetNum("paperStart",n);paperSetCash(n);
   setList("paperPos",[]);setList("paperOrders",[]);setList("paperPending",[]);setList("paperClosed",[]);
@@ -152,42 +168,53 @@ window.paperShare=async()=>{
 };
 window.paperTradeFrom=(t)=>{switchView("paper");setTimeout(()=>openSheet("buy",t),90)};
 window.openSheet=(side,t)=>{
-  PP.side=side||"buy";PP.otype="market";PP.qty="";PP.amt="";PP.limit="";PP.stop="";PP.quote=null;PP.mini=null;PP.sl="";PP.tp="";PP.aiComment=null;PP.ticker=(t||"").toUpperCase();
+  PP.side=side||"buy";PP.otype="market";PP.qty="";PP.amt="";PP.limit="";PP.stop="";PP.quote=null;PP.mini=null;PP.sl="";PP.tp="";PP.editId=null;PP.qErr=false;PP.aiComment=null;PP.ticker=(t||"").toUpperCase();
   var sh=document.getElementById("ppSheet");if(!sh){sh=document.createElement("div");sh.id="ppSheet";document.body.appendChild(sh)}
   paintSheet();
   if(PP.ticker)ppLoadQuote(PP.ticker);
   else setTimeout(()=>{var el=document.getElementById("ppTk");if(el)el.focus()},120);
 };
-window.closeSheet=()=>{var c=document.getElementById("ppSheetCard");if(c){c.classList.remove("up")}var bg=document.getElementById("ppSheet");if(bg){bg.classList.remove("show");setTimeout(()=>{if(bg&&bg.parentNode)bg.parentNode.removeChild(bg)},260)}};
+window.closeSheet=()=>{var c=document.getElementById("ppSheetCard");if(c){c.classList.remove("up")}var bg=document.getElementById("ppSheet");if(bg){bg.classList.remove("show");setTimeout(()=>{if(bg&&!bg.classList.contains("show")&&bg.parentNode)bg.parentNode.removeChild(bg)},260)}};
 window.ppSetSide=(s)=>{PP.side=s;paintSheet()};
 window.ppSetType=(o)=>{PP.otype=o;paintSheet()};
-window.ppTkChange=(v)=>{var t=(v||"").trim().toUpperCase();PP.ticker=t;if(/^[A-Z0-9.]{1,6}$/.test(t))ppLoadQuote(t);else{PP.quote=null;PP.mini=null;paintSheet()}};
+window.ppTkChange=(v)=>{var t=(v||"").trim().toUpperCase();PP.ticker=t;if(/^[A-Z0-9.\-]{1,6}$/.test(t))ppLoadQuote(t);else{PP.quote=null;PP.mini=null;PP.qErr=!!t;paintSheet()}};
 async function ppLoadQuote(t){
-  PP.loadingQ=true;var h=document.getElementById("ppQuoteLine");if(h)h.innerHTML='<span style="color:var(--faint)">Loading current price…</span>';
-  try{var q=await finApi("quote",{symbol:t});paperQ[t]=q;PP.quote=q}catch(e){PP.quote=null}
-  PP.loadingQ=false;paintSheet();
-  try{var r=await finApi("candle",{symbol:t,resolution:"1d"});PP.mini=(r.candles||[]).slice(-40);if(document.getElementById("ppMini"))paintMini()}catch(e){}
+  PP.loadingQ=true;PP.qErr=false;PP.quote=null;PP.mini=null;var h=document.getElementById("ppQuoteLine");if(h)h.innerHTML='<span style="color:var(--faint)">Loading current price…</span>';
+  var q=null;try{q=await finApi("quote",{symbol:t})}catch(e){}
+  if(PP.ticker!==t)return; // 그사이 다른 종목으로 바꿨으면 늦게 온 시세는 버림
+  if(q&&q.price>0){paperQ[t]=q;PP.quote=q;PP.quoteAt=Date.now()}else PP.qErr=true;
+  PP.loadingQ=false;paintSheet();if(PP.qErr)return;
+  var d=[];try{d=((await finApi("candle",{symbol:t,resolution:"1d"})).candles||[]).slice(-40)}catch(e){}
+  if(PP.ticker===t){PP.mini=d;paintMini()}
 }
-window.ppQty=(v)=>{PP.qty=v;var px=ppRefPrice();if(px&&v!==""){PP.amt=(parseFloat(v)*px).toFixed(2);var a=document.getElementById("ppAmt");if(a)a.value=PP.amt}else{PP.amt="";var a2=document.getElementById("ppAmt");if(a2)a2.value=""}ppRecalc()};
-window.ppAmt=(v)=>{PP.amt=v;var px=ppRefPrice();if(px&&v!==""){PP.qty=String(Math.max(0,Math.floor(parseFloat(v)/px)));var q=document.getElementById("ppQtyIn");if(q)q.value=PP.qty}ppRecalc()};
-window.ppSlide=(pct)=>{var mx=ppMaxQty();var q=Math.floor(mx*pct/100);PP.qty=String(q);var qi=document.getElementById("ppQtyIn");if(qi)qi.value=PP.qty;var px=ppRefPrice();PP.amt=px?(q*px).toFixed(2):"";var a=document.getElementById("ppAmt");if(a)a.value=PP.amt;ppRecalc()};
-window.ppPrice=(which,v)=>{PP[which]=v;var px=ppRefPrice();if(px&&PP.qty!==""){PP.amt=(parseFloat(PP.qty)*px).toFixed(2);var a=document.getElementById("ppAmt");if(a)a.value=PP.amt}ppRecalc();paintMini()};
+// 주문창 종목 찾기: 이름·초성·티커. 비어 있으면 보유·관심종목
+window.ppFind=v=>{var b=document.getElementById("ppSug");if(!b)return;v=(v||"").trim();
+  var l=v?acLocalItems(v).filter(x=>x.symbol!=="SPACEX").slice(0,6):[...new Map(ppPos().concat(getList("watchlist"),getList("recent")).map(x=>[x.ticker,{symbol:x.ticker,name:showName(x.ticker,x.name||x.ticker)}])).values()].slice(0,8);
+  b.innerHTML=l.map(x=>'<button type="button" onclick="ppTkChange(\''+jsq(x.symbol)+'\')"><b>'+esc(x.symbol)+'</b> '+esc(x.name===x.symbol?"":x.name)+'</button>').join("")};
+window.ppEnter=v=>{v=(v||"").trim();ppTkChange(resolveExact(v)||(/^[A-Za-z0-9.\-]{1,6}$/.test(v)?v:resolveQuery(v)||v))};
+window.ppQty=(v)=>{PP.qty=v;var px=ppRefPrice();if(px&&v!==""){PP.amt=(ppF(v)*px).toFixed(2);var a=document.getElementById("ppAmt");if(a)a.value=PP.amt}else{PP.amt="";var a2=document.getElementById("ppAmt");if(a2)a2.value=""}ppRecalc()};
+window.ppAmt=(v)=>{PP.amt=v;var px=ppRefPrice();if(px&&v!==""){PP.qty=String(Math.max(0,Math.floor(ppF(v)/px+1e-9)));var q=document.getElementById("ppQtyIn");if(q)q.value=PP.qty}ppRecalc()};
+window.ppSlide=(pct)=>{var mx=ppMaxQty();var q=+pct===100?mx:Math.floor(mx*pct/100);PP.qty=String(q);var qi=document.getElementById("ppQtyIn");if(qi)qi.value=PP.qty;var px=ppRefPrice();PP.amt=px?(q*px).toFixed(2):"";var a=document.getElementById("ppAmt");if(a)a.value=PP.amt;ppRecalc()};
+window.ppPrice=(which,v)=>{PP[which]=v;var px=ppRefPrice();if(px&&PP.qty!==""){PP.amt=(ppF(PP.qty)*px).toFixed(2);var a=document.getElementById("ppAmt");if(a)a.value=PP.amt}ppRecalc();paintMini()};
 function ppRecalc(){
-  var px=ppRefPrice();var q=parseFloat(PP.qty)||0;var fill=q*px;var fee=estFee(PP.side,fill);
+  var px=ppRefPrice();var q=ppF(PP.qty);var fill=q*px;var fee=estFee(PP.side,fill);
   var set=(id,html)=>{var e=document.getElementById(id);if(e)e.innerHTML=html};
-  set("pp_fill","$"+fmt(fill,2));set("pp_fee","$"+fmt(fee,2)+' <span style="color:var(--faint)">'+(PP.side==="buy"?"(Free)":"(Regulatory fee)")+'</span>');
-  set("pp_bp","$"+fmt(paperCash(),0));set("pp_max",fmt(ppMaxQty(),0)+" shares");
+  set("pp_fill","$"+fmt(fill,2));set("pp_fee","$"+fmt(fee,2)+' <span style="color:var(--faint)">'+(PP.side==="buy"?"(Free)":"(SEC fee)")+'</span>');
+  set("pp_bp","$"+fmt(paperFree(),0));set("pp_max",ppN(ppMaxQty())+" shares");
   var mx=ppMaxQty();var pct=mx?Math.min(100,Math.round(q/mx*100)):0;var sf=document.getElementById("ppSlideFill");if(sf)sf.style.width=pct+"%";var sr=document.getElementById("ppRange");if(sr&&document.activeElement!==sr)sr.value=pct;
   var btn=document.getElementById("ppSubmit");if(btn){
-    var ok=q>0&&px>0;if(PP.side==="buy"&&fill+fee>paperCash()+1e-6)ok=false;
-    if((PP.otype==="limit"||PP.otype==="stoplimit")&&!(parseFloat(PP.limit)>0))ok=false;
-    if((PP.otype==="stop"||PP.otype==="stoplimit")&&!(parseFloat(PP.stop)>0))ok=false;
-    btn.disabled=!ok;btn.style.opacity=ok?"1":".5";
+    var ok=q>0&&px>0&&!!PP.quote,why="",cur=PP.quote&&PP.quote.price;
+    if((PP.otype==="limit"||PP.otype==="stoplimit")&&!(ppF(PP.limit)>0))ok=false;
+    if((PP.otype==="stop"||PP.otype==="stoplimit")&&!(ppF(PP.stop)>0))ok=false;
+    if(PP.side==="buy"&&fill+fee>paperFree()+1e-6){ok=false;why="This is more than your buying power"}
+    if(PP.side==="sell"&&q>mx+1e-9){ok=false;why=mx>0?"This is more than you can sell":"You have no shares to sell"}
+    if(ok&&PP.otype!=="market"&&ppTriggers({side:PP.side,otype:PP.otype,limit:ppF(PP.limit),stop:ppF(PP.stop)},cur))why="The condition is already met, so this fills right away at the current price";
+    btn.disabled=!ok;btn.style.opacity=ok?"1":".5";set("ppWhy",why);
   }
 }
 function paintMini(){
   var box=document.getElementById("ppMini");if(!box)return;var d=PP.mini;
-  if(!d||d.length<2){box.innerHTML='<div style="height:96px;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:12px">Preparing chart…</div>';return}
+  if(!d||d.length<2){box.innerHTML=d?'<div style="height:96px;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:12px">Couldn’t load the chart</div>':'<div style="height:96px;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:12px">Preparing chart…</div>';return}
   var cs=d.map(x=>x.c);var mn=Math.min.apply(null,cs),mx=Math.max.apply(null,cs);var pad=(mx-mn)*0.12||1;mn-=pad;mx+=pad;
   var W=520,H=96,n=d.length;var X=i=>i/(n-1)*W;var Y=v=>H-(v-mn)/(mx-mn)*H;
   var up=cs[n-1]>=cs[0];var col=up?"var(--up)":"var(--down)";
@@ -203,15 +230,15 @@ function paintSheet(){
   var buy=PP.side==="buy";var accent=buy?"var(--up)":"var(--down)";var ss=ppSession();
   var types=[["market","Market"],["limit","Limit"],["stop","Stop"],["stoplimit","Stop-limit"]];
   var needLimit=(PP.otype==="limit"||PP.otype==="stoplimit"),needStop=(PP.otype==="stop"||PP.otype==="stoplimit");
-  var quoteLine=px!=null?('<b style="font-family:Inter;font-size:19px">$'+fmt(px)+'</b> <span style="color:'+(chg>=0?"var(--up)":"var(--down)")+';font-size:13px;font-weight:700">'+(chg>=0?"▲":"▼")+" "+fmt(Math.abs(chg||0),2)+'%</span>'):(PP.loadingQ?'<span style="color:var(--faint)">Loading current price…</span>':'<span style="color:var(--faint)">Enter a ticker</span>');
+  var quoteLine=px!=null?('<b style="font-family:Inter;font-size:19px">$'+fmt(px)+'</b> <span style="color:'+(chg>=0?"var(--up)":"var(--down)")+';font-size:13px;font-weight:700">'+(chg>=0?"▲":"▼")+" "+fmt(Math.abs(chg||0),2)+'%</span>'):(PP.loadingQ?'<span style="color:var(--faint)">Loading current price…</span>':PP.qErr?'<span role="alert" style="color:var(--down)">No quote found. Check the ticker and try again.</span>':'<span style="color:var(--faint)">Choose a stock</span>');
   var priceInputs="";
   if(needLimit)priceInputs+='<div style="flex:1"><label class="ppL">Limit price ($)</label><input class="ppNum" inputmode="decimal" value="'+(PP.limit||"")+'" oninput="ppPrice(\'limit\',this.value)" placeholder="'+(px!=null?fmt(px):"0")+'"></div>';
   if(needStop)priceInputs+='<div style="flex:1"><label class="ppL">Stop price ($)</label><input class="ppNum" inputmode="decimal" value="'+(PP.stop||"")+'" oninput="ppPrice(\'stop\',this.value)" placeholder="'+(px!=null?fmt(px):"0")+'"></div>';
   sh.className="ppSheetBg show";sh.setAttribute("onclick","if(event.target===this)closeSheet()");
-  sh.innerHTML='<div id="ppSheetCard" class="ppCard">'
+  sh.innerHTML='<div id="ppSheetCard" class="ppCard" role="dialog" aria-modal="true" aria-label="Paper order">'
    +'<div class="ppGrab"></div>'
    +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px"><div><div style="font-size:16px;font-weight:800">'+esc(nm||"Order")+(PP.ticker?' <span style="font-family:Inter;color:var(--faint);font-size:13px">'+esc(PP.ticker)+'</span>':"")+'</div><div id="ppQuoteLine" style="margin-top:2px">'+quoteLine+'</div></div><div style="text-align:right;white-space:nowrap"><span class="sessBadge '+ss.k+'">'+ss.t+'</span> <button onclick="closeSheet()" aria-label="Close order panel" style="background:none;border:none;font-size:20px;color:var(--faint);cursor:pointer;line-height:1">×</button></div></div>'
-   +(PP.ticker&&PP.quote?"":'<div style="margin-bottom:12px"><input id="ppTk" class="ppNum" style="text-transform:uppercase" value="'+esc(PP.ticker)+'" placeholder="Ticker (e.g., NVDA)" autocomplete="off" onchange="ppTkChange(this.value)" onkeydown="if(event.key===\'Enter\')ppTkChange(this.value)"></div>')
+   +(PP.ticker&&PP.quote?"":'<div style="margin-bottom:12px"><input id="ppTk" class="ppNum" style="text-transform:uppercase" value="'+esc(PP.ticker)+'" placeholder="Stock name or ticker (e.g., NVDA)" aria-label="Find a stock" autocomplete="off" oninput="ppFind(this.value)" onkeydown="if(event.key===\'Enter\'&&!event.isComposing)ppEnter(this.value)"><div id="ppSug" class="ppSug"></div></div>')
    +'<div class="ppSeg2" style="margin-bottom:12px"><button class="'+(buy?"on buy":"")+'" onclick="ppSetSide(\'buy\')">Buy</button><button class="'+(!buy?"on sell":"")+'" onclick="ppSetSide(\'sell\')">Sell</button></div>'
    +'<div class="ppSeg" style="margin-bottom:12px">'+types.map(t=>'<button class="'+(PP.otype===t[0]?"on":"")+'" onclick="ppSetType(\''+t[0]+'\')">'+t[1]+'</button>').join("")+'</div>'
    +(px!=null?ppBookHTML(px):"")
@@ -222,57 +249,71 @@ function paintSheet(){
    +'<div class="ppChips">'+[10,25,50,100].map(p=>'<button onclick="ppSlide('+p+')">'+(p===100?"Max":p+"%")+'</button>').join("")+'</div>'
    +'<div id="ppMini" class="ppMiniBox"></div>'
    +ppAIHTML()
-   +'<div class="ppRows"><div><span>Buying power</span><b id="pp_bp">$'+fmt(paperCash(),0)+'</b></div><div><span>'+(buy?"Shares available to buy":"Shares held")+'</span><b id="pp_max">'+fmt(ppMaxQty(),0)+' shares</b></div><div><span>Estimated fill amount</span><b id="pp_fill">$0</b></div><div><span>Estimated fee</span><b id="pp_fee">$0</b></div></div>'
+   +'<div class="ppRows"><div><span>Buying power</span><b id="pp_bp">$'+fmt(paperFree(),0)+'</b></div><div><span>'+(buy?"Shares available to buy":"Shares available to sell")+'</span><b id="pp_max">'+ppN(ppMaxQty())+' shares</b></div><div><span>Estimated fill amount</span><b id="pp_fill">$0</b></div><div><span>Estimated fee</span><b id="pp_fee">$0</b></div></div>'
+   +'<div id="ppWhy" class="ppWhy" role="status"></div>'
    +'<button id="ppSubmit" class="ppBig" style="background:'+accent+'" disabled onclick="ppConfirm()">'+(buy?"Buy order":"Sell order")+'</button>'
-   +'<div style="font-size:11px;color:var(--faint);text-align:center;margin-top:8px">'+(PP.otype==="market"?"Fill immediately at the current quote (simulation)":"Automatically fill when conditions are met · Add as a scheduled order")+' · Paper trading</div>'
+   +'<div style="font-size:11px;color:var(--faint);text-align:center;margin-top:8px">'+(PP.otype==="market"?(ss.k==="reg"?"Fills right away at the current quote (simulation)":"Outside regular hours, this fills at the last quote"):"Fills when the condition is met · checked only while paper trading is open")+' · Paper trading</div>'
    +'</div>';
   requestAnimationFrame(()=>{var c=document.getElementById("ppSheetCard");if(c)c.classList.add("up")});
-  paintMini();ppRecalc();
+  paintMini();ppRecalc();if(document.getElementById("ppSug"))ppFind(document.getElementById("ppTk").value);
 }
+if(!window._ppEsc){window._ppEsc=1;document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;var m=document.getElementById("ppConfirmBg");if(m&&m.classList.contains("show"))m.classList.remove("show");else if(document.getElementById("ppSheet"))closeSheet()})}
 window.ppConfirm=()=>{
-  var px=ppRefPrice();var q=parseFloat(PP.qty)||0;if(q<=0||!px)return;
+  var px=ppRefPrice();var q=ppF(PP.qty);if(q<=0||!px)return;
   var fill=q*px,fee=estFee(PP.side,fill);var buy=PP.side==="buy";
   var tl={market:"Market",limit:"Limit",stop:"Stop",stoplimit:"Stop-limit"}[PP.otype];
   var m=document.getElementById("ppConfirmBg");if(!m){m=document.createElement("div");m.id="ppConfirmBg";document.body.appendChild(m)}
   m.className="ppSheetBg show";m.style.zIndex="70";m.style.alignItems="center";m.setAttribute("onclick","if(event.target===this)this.classList.remove('show')");
   m.innerHTML='<div class="modal" style="max-width:360px" onclick="event.stopPropagation()"><div style="font-size:15px;font-weight:800;margin-bottom:14px">Review order</div>'
-   +'<div class="ppRows" style="margin:0 0 16px"><div><span>Side</span><b style="color:'+(buy?"var(--up)":"var(--down)")+'">'+PP.ticker+' '+(buy?"Buy":"Sell")+'</b></div><div><span>Order type</span><b>'+tl+'</b></div><div><span>Shares</span><b>'+fmt(q,0)+' shares</b></div><div><span>'+(PP.otype==="market"?"Estimated price per share":"Order price")+'</span><b>$'+fmt(px)+'</b></div><div><span>Estimated '+(buy?"Buy amount":"Sell amount")+'</span><b>$'+fmt(fill,2)+'</b></div><div><span>Estimated fee</span><b>$'+fmt(fee,2)+'</b></div></div>'
+   +'<div class="ppRows" style="margin:0 0 16px"><div><span>Side</span><b style="color:'+(buy?"var(--up)":"var(--down)")+'">'+PP.ticker+' '+(buy?"Buy":"Sell")+'</b></div><div><span>Order type</span><b>'+tl+'</b></div><div><span>Shares</span><b>'+ppN(q)+' shares</b></div><div><span>'+(PP.otype==="market"?"Estimated price per share":"Order price")+'</span><b>$'+fmt(px)+'</b></div><div><span>Estimated '+(buy?"Buy amount":"Sell amount")+'</span><b>$'+fmt(fill,2)+'</b></div><div><span>Estimated fee</span><b>$'+fmt(fee,2)+'</b></div></div>'
    +'<div style="display:flex;gap:8px"><button onclick="document.getElementById(\'ppConfirmBg\').classList.remove(\'show\')" style="flex:1;padding:12px;border-radius:11px;border:1px solid var(--line-d);background:var(--card);color:var(--ink);font-weight:700">Cancel</button><button onclick="ppSubmit()" style="flex:1.4;padding:12px;border-radius:11px;border:none;background:'+(buy?"var(--up)":"var(--down)")+';color:#fff;font-weight:800">'+(buy?"Confirm buy":"Confirm sell")+'</button></div></div>';
 };
-window.ppSubmit=()=>{
-  try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}
-  ppClickSound();
-  var cb=document.getElementById("ppConfirmBg");if(cb)cb.classList.remove("show");
-  var px=ppRefPrice();var q=parseFloat(PP.qty)||0;if(q<=0||!px)return;
-  var side=PP.side,ticker=PP.ticker,otype=PP.otype,sl=parseFloat(PP.sl)||0,tp=parseFloat(PP.tp)||0,lim=parseFloat(PP.limit)||null,stp=parseFloat(PP.stop)||null;
-  closeSheet();
-  ppFillSequence(()=>{
+window.ppSubmit=async()=>{
+  if(PP.busy)return;PP.busy=true;
+  try{
+    var cb=document.getElementById("ppConfirmBg");if(cb)cb.classList.remove("show");
+    var q=ppF(PP.qty),side=PP.side,ticker=PP.ticker,otype=PP.otype,edit=PP.editId,lim=ppF(PP.limit)||null,stp=ppF(PP.stop)||null;
+    var pc=v=>{var n=Math.abs(ppF(v));return n>0?n:null},sl=side==="buy"?pc(PP.sl):null,tp=side==="buy"?pc(PP.tp):null;if(sl>=100)sl=null; // '-5'로 적어도 5% 손절
+    if(!(q>0)||!ppRefPrice())return;
+    if(edit&&!ppPending().some(o=>o.id===edit)){toast("That order was already filled or canceled");closeSheet();render();return}
     if(otype==="market"){
-      var r=ppFill(side,ticker,q,px,"market");
-      if(!r.ok){toast(r.msg);return}
-      if(side==="buy"&&(sl||tp)){var pos=ppPos();var pi=pos.findIndex(x=>x.ticker===ticker);if(pi>=0){if(sl)pos[pi].sl=sl;if(tp)pos[pi].tp=tp;setList("paperPos",pos)}}
-      ppClickSound();ppTradeToast(side,ticker,q,px);
+      // 주문창을 오래 열어 뒀을 수 있어 누른 순간의 시세를 다시 받음
+      var fresh=null;try{fresh=await finApi("quote",{symbol:ticker})}catch(e){}
+      if(fresh&&fresh.price>0){paperQ[ticker]=fresh}else if(Date.now()-PP.quoteAt>60000){toast("Couldn’t get a current quote, so nothing was ordered. Please try again shortly.");return}
+      var px=fresh&&fresh.price>0?fresh.price:PP.quote.price;
+      if(side==="buy"&&px*q>paperFree()&&px*q<paperFree()*1.03)q=Math.floor(paperFree()/px); // '최대'로 담은 뒤 값이 조금 오른 경우
+      var r=q>0?ppFill(side,ticker,q,px,"market"):{ok:false,msg:"Not enough cash"};if(!r.ok){toast(r.msg);return}
+      if(edit)setList("paperPending",ppPending().filter(o=>o.id!==edit));
+      ppSetCond(ticker,sl,tp);PP.tab="hold";
+      ppSuccess(ticker+" "+ppN(q)+" shares "+(side==="buy"?"bought":"sold")+" · $"+fmt(px));
     }else{
-      var pend=ppPending();pend.unshift({id:Date.now(),ts:Date.now(),side:side,ticker:ticker,qty:q,otype:otype,limit:lim,stop:stp,sl:sl||null,tp:tp||null,status:"pending"});
-      setList("paperPending",pend.slice(0,60));
-      toast("Scheduled order placed · "+ticker+" "+fmt(q,0)+"shares ✓");setTimeout(refreshPaper,300);
+      var pend=ppPending().filter(o=>o.id!==edit);if(pend.length>=60){toast("You can have up to 60 scheduled orders");return}
+      pend.unshift({id:Date.now(),ts:Date.now(),side:side,ticker:ticker,qty:q,otype:otype,limit:otype==="stop"?null:lim,stop:otype==="limit"?null:stp,sl:sl,tp:tp,status:"pending"});
+      setList("paperPending",pend);PP.tab="orders";
+      ppSuccess(ticker+" "+ppN(q)+" shares · order placed");setTimeout(refreshPaper,300);
     }
-    render();
-  });
+    PP.editId=null;closeSheet();try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}ppClickSound();if(state.view==="paper")render();
+  }finally{PP.busy=false}
 };
 function ppSuccess(msg){
   var o=document.createElement("div");o.className="ppOk";o.innerHTML='<div class="ppOkC"><svg viewBox="0 0 52 52" width="56" height="56"><circle cx="26" cy="26" r="24" fill="none" stroke="var(--up)" stroke-width="3"/><path d="M15 27 l7 7 l15-16" fill="none" stroke="var(--up)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div style="margin-top:8px;font-weight:800;font-size:14px">'+esc(msg)+'</div></div>';
   document.body.appendChild(o);requestAnimationFrame(()=>o.classList.add("show"));setTimeout(()=>{o.classList.remove("show");setTimeout(()=>o.remove(),300)},1050);
 }
 window.ppCancel=(id)=>{setList("paperPending",ppPending().filter(o=>o.id!==id));toast("Scheduled order canceled");render()};
-window.ppEdit=(id)=>{var o=ppPending().find(x=>x.id===id);if(!o)return;setList("paperPending",ppPending().filter(x=>x.id!==id));openSheet(o.side,o.ticker);setTimeout(()=>{PP.otype=o.otype;PP.qty=String(o.qty);if(o.limit)PP.limit=String(o.limit);if(o.stop)PP.stop=String(o.stop);paintSheet()},140)};
+window.ppEdit=(id)=>{var o=ppPending().find(x=>x.id===id);if(!o)return;openSheet(o.side,o.ticker);PP.editId=id;PP.otype=o.otype;PP.qty=String(o.qty);PP.limit=o.limit?String(o.limit):"";PP.stop=o.stop?String(o.stop):"";PP.sl=o.sl||"";PP.tp=o.tp||"";paintSheet()}; // 새 주문을 확정해야 예전 주문이 바뀜
+// 보유 종목의 손절·익절 고치기
+window.ppCond=t=>{var p=ppPos().find(x=>x.ticker===t);if(!p)return;var m=document.getElementById("ppConfirmBg");if(!m){m=document.createElement("div");m.id="ppConfirmBg";document.body.appendChild(m)}
+  m.className="ppSheetBg show";m.style.zIndex="70";m.style.alignItems="center";m.setAttribute("onclick","if(event.target===this)this.classList.remove('show')");
+  m.innerHTML='<div class="modal" role="dialog" aria-label="Stop loss and take profit" style="max-width:360px"><div style="font-size:15px;font-weight:800;margin-bottom:4px">'+esc(t)+' stop loss · take profit</div><div style="font-size:12px;color:var(--sub);margin-bottom:12px">Avg. cost $'+fmt(p.avg)+' basis. Leave blank to turn off.</div><div style="display:flex;gap:8px;margin-bottom:14px"><div style="flex:1"><label class="ppL" for="pcSl">Stop loss (-%)</label><input id="pcSl" class="ppNum" inputmode="decimal" value="'+(p.sl||"")+'"></div><div style="flex:1"><label class="ppL" for="pcTp">Take profit (+%)</label><input id="pcTp" class="ppNum" inputmode="decimal" value="'+(p.tp||"")+'"></div></div><button class="ppBig" style="background:var(--fill)" onclick="ppCondSave(\''+jsq(t)+'\')">Save</button></div>'};
+window.ppCondSave=t=>{var g=id=>Math.abs(ppF(document.getElementById(id).value)),sl=g("pcSl"),tp=g("pcTp");if(sl>=100){toast("Stop loss must be below 100%");return}
+  var pos=ppPos(),p=pos.find(x=>x.ticker===t);if(p){if(sl)p.sl=sl;else delete p.sl;if(tp)p.tp=tp;else delete p.tp;setList("paperPos",pos)}document.getElementById("ppConfirmBg").classList.remove("show");render();refreshPaper()};
 window.ppTab=(t)=>{PP.tab=t;render()};
 function ppEquitySpark(range){
   var h=getList("paperEquityHist");
-  if(range&&range!=="all"){var _ms={"1d":864e5,"1w":6048e5,"1m":2592e6,"3m":7776e6,"1y":31536e6}[range];if(_ms){var _cut=Date.now()-_ms;var _f=h.filter(x=>x.t>=_cut);if(_f.length>=2)h=_f}}
-  if(h.length<2)return '<div style="height:110px;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:12px">Your portfolio chart will appear when you start trading</div>';
+  if(range&&range!=="all"){var _ms={"1d":864e5,"1w":6048e5,"1m":2592e6,"3m":7776e6,"1y":31536e6}[range];if(_ms){var _cut=Date.now()-_ms;h=h.filter(x=>x.t>=_cut)}}var none=getList("paperEquityHist").length>1;
+  if(h.length<2)return '<div style="height:110px;display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:12px">'+(none?"Not enough history for this period yet":"Your portfolio chart will appear when you start trading")+'</div>';
   var vs=h.map(x=>x.eq);var mn=Math.min.apply(null,vs),mx=Math.max.apply(null,vs);var pad=(mx-mn)*0.1||1;mn-=pad;mx+=pad;
-  var W=520,H=110,n=h.length;var X=i=>i/(n-1)*W,Y=v=>H-(v-mn)/(mx-mn)*H;var up=vs[n-1]>=vs[0];var col=up?"var(--up)":"var(--down)";
+  var W=520,H=110,n=h.length,t0=h[0].t,tw=h[n-1].t-t0||1;var X=i=>(h[i].t-t0)/tw*W,Y=v=>H-(v-mn)/(mx-mn)*H;var up=vs[n-1]>=vs[0];var col=up?"var(--up)":"var(--down)";
   var pts=h.map((x,i)=>X(i).toFixed(1)+","+Y(x.eq).toFixed(1)).join(" ");
   var start=paperStartAmt();var ys=Y(start);var base=(ys>=0&&ys<=H)?'<line x1="0" y1="'+ys.toFixed(1)+'" x2="'+W+'" y2="'+ys.toFixed(1)+'" stroke="var(--faint)" stroke-width="1" stroke-dasharray="3 3"/>':"";
   return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="110" preserveAspectRatio="none"><polygon points="0,'+H+' '+pts+' '+W+','+H+'" fill="'+col+'" opacity="0.08"/>'+base+'<polyline points="'+pts+'" fill="none" stroke="'+col+'" stroke-width="2"/></svg>';
@@ -281,24 +322,24 @@ function renderPaperReal(){
   ppInjectCSS();
   var eq=paperEquity();var start=paperStartAmt();var pnl=eq.equity-start,pct=start?pnl/start*100:0;
   var invested=0;ppPos().forEach(p=>invested+=p.avg*p.qty);
-  var todayPL=paperTodayPL(eq.equity);paperSnapEquity(eq.equity);
+  var miss=ppMissing(),todayPL=paperTodayPL(),wait=miss.length>0&&!PP.tried;if(!miss.length)paperSnapEquity(eq.equity);var upl=eq.posVal-invested; // 시세가 다 있을 때만 자산 기록(매수가로 셈한 값이 섞이지 않게)
   var pos=ppPos();var pend=ppPending();var ords=getList("paperOrders");
-  var upPos=pnl>=0;var heroCol=todayPL>=0?"var(--up)":"var(--down)";var tab=PP.tab||"hold";
+  var upPos=pnl>=0;var heroCol=todayPL==null?"var(--faint)":todayPL>=0?"var(--up)":"var(--down)";var tab=PP.tab||"hold";
   var app=myTabs("paper")+`
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div style="display:flex;align-items:center;gap:8px"><h1 style="margin:0">Paper trading</h1><span class="pill" style="background:color-mix(in srgb,var(--steel) 16%,transparent);color:color-mix(in srgb,var(--steel) 80%,var(--ink));font-size:10px;font-weight:800">Virtual · Paper trading</span></div><div style="display:flex;gap:6px"><button class="btn-g" onclick="paperShare()" style="color:var(--steel);font-size:12px;font-weight:700">Share performance</button><button class="btn-g" onclick="ppMute()" aria-label="Toggle fill sounds" style="color:var(--faint);font-size:12px">${localStorage.getItem("ppMute")==="1"?"🔇":"🔊"}</button><button class="btn-g" onclick="paperReset()" style="color:var(--faint);font-size:12px">Starting capital · Reset</button></div></div>
   ${storeNote("device")}
   <div class="ppHero">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <div><span class="sessBadge ${ppSession().k}" style="margin-bottom:4px;display:inline-block">${ppSession().t}</span><div style="font-size:12.5px;opacity:.7">Total portfolio value</div><div style="font-size:30px;font-weight:800;font-family:Inter;letter-spacing:-.5px">$${fmt(eq.equity,0)}</div>
-        <div style="font-size:13px;font-weight:700;margin-top:2px;color:${upPos?"var(--up)":"var(--down)"}">${pnl>=0?"+":""}$${fmt(pnl,0)} · ${pct>=0?"+":""}${fmt(pct,2)}% <span style="color:var(--sub);font-weight:500">All</span></div></div>
-      <div style="text-align:right"><div style="font-size:11.5px;opacity:.7">Today’s P&L</div><div style="font-size:16px;font-weight:800;color:${heroCol};font-family:Inter">${todayPL>=0?"+":""}$${fmt(todayPL,0)}</div>
-        ${pos.length?'<button class="ppRefBtn" id="ppRefresh" onclick="refreshPaper()">↻ Current price</button>':""}</div>
+      <div><span class="sessBadge ${ppSession().k}" style="margin-bottom:4px;display:inline-block">${ppSession().t}</span><div style="font-size:12.5px;opacity:.7">Total portfolio value</div><div style="font-size:30px;font-weight:800;font-family:Inter;letter-spacing:-.5px">${wait?"…":"$"+fmt(eq.equity,0)}</div>
+        <div style="font-size:13px;font-weight:700;margin-top:2px;color:${upPos?"var(--up)":"var(--down)"}">${wait?"Loading quotes":ppS(pnl)+" · "+(pct>=0?"+":"")+fmt(pct,2)+"%"} <span style="color:var(--sub);font-weight:500">All</span></div></div>
+      <div style="text-align:right"><div style="font-size:11.5px;opacity:.7">${ppIsToday()?"Today’s P&L":"Last session’s P&L"}</div><div style="font-size:16px;font-weight:800;color:${heroCol};font-family:Inter">${ppS(todayPL)}</div>
+        ${pos.length||pend.length?'<button class="ppRefBtn" id="ppRefresh" onclick="refreshPaper()">↻ Current price</button>':""}</div>
     </div>
     <div class="ppHeroGrid">
       <div><span>Cash held</span><b>$${fmt(eq.cash,0)}</b></div>
       <div><span>Invested amount (cost basis)</span><b>$${fmt(invested,0)}</b></div>
-      <div><span>Unrealized gain/loss</span><b style="color:${upPos?"var(--up)":"var(--down)"}">${pnl>=0?"+":""}$${fmt(pnl,0)}</b></div>
-    </div>
+      <div><span>Unrealized gain/loss</span><b style="color:${upl>=0?"var(--up)":"var(--down)"}">${wait?"…":ppS(upl)}</b></div>
+    </div>${miss.length&&PP.tried?`<div style="font-size:12px;color:var(--sub);margin-top:10px">No quote, so valued at cost: ${esc(miss.join(", "))}</div>`:""}
   </div>
   <div class="ppSeg ppMainSeg">
     <button class="${tab==="hold"?"on":""}" onclick="ppTab('hold')">Holdings ${pos.length?`<i>${pos.length}</i>`:""}</button>
@@ -315,8 +356,8 @@ function renderPaperReal(){
         var pl=cur!=null?(cur-p.avg)*p.qty:null;var plp=cur!=null?(cur-p.avg)/p.avg*100:null;
         var wt=eq.equity?val/eq.equity*100:0;var col=pl>=0?"var(--up)":"var(--down)";
         return `<div class="ppRow">
-          <div style="flex:1;min-width:0;cursor:pointer" onclick="loadStock('${p.ticker}')"><div style="font-weight:800;font-family:Inter;font-size:15px">${p.ticker} <span style="font-size:10.5px;color:var(--faint);font-weight:600">Allocation ${fmt(wt,0)}%</span></div><div style="font-size:12px;color:var(--faint)">${fmt(p.qty,0)} shares · Avg. cost $${fmt(p.avg)}${cur!=null?" · Current $"+fmt(cur):""}</div></div>
-          <div style="text-align:right;min-width:0">${cur!=null?`<div style="font-weight:800;color:${col};font-family:Inter;font-size:14px">${pl>=0?"+":""}$${fmt(pl,0)}</div><div style="font-size:11.5px;font-weight:700;color:${col}">${plp>=0?"+":""}${fmt(plp,2)}%</div>`:`<div style="font-weight:800;font-family:Inter">$${fmt(val,0)}</div><div style="font-size:11px;color:var(--faint)">Current price needs updating</div>`}</div>
+          <div style="flex:1;min-width:0;cursor:pointer" onclick="loadStock('${p.ticker}')"><div style="font-weight:800;font-family:Inter;font-size:15px">${p.ticker} <span style="font-size:10.5px;color:var(--faint);font-weight:600">Allocation ${fmt(wt,0)}%</span></div><div style="font-size:12px;color:var(--faint)">${ppN(p.qty)} shares · Avg. cost $${fmt(p.avg)}${cur!=null?" · Current $"+fmt(cur):""}</div><button class="ppCondB" onclick="event.stopPropagation();ppCond('${p.ticker}')">${p.sl||p.tp?[p.sl?"Stop $"+fmt(p.avg*(1-p.sl/100)):"",p.tp?"Target $"+fmt(p.avg*(1+p.tp/100)):""].filter(Boolean).join(" · "):"＋ Stop / target"}</button></div>
+          <div style="text-align:right;min-width:0">${cur!=null?`<div style="font-weight:800;color:${col};font-family:Inter;font-size:14px">${ppS(pl)}</div><div style="font-size:11.5px;font-weight:700;color:${col}">${plp>=0?"+":""}${fmt(plp,2)}%</div>`:`<div style="font-weight:800;font-family:Inter">$${fmt(val,0)}</div><div style="font-size:11px;color:var(--faint)">Current price needs updating</div>`}</div>
           <div style="display:flex;flex-direction:column;gap:5px;margin-left:10px"><button class="ppMini2 buy" onclick="openSheet('buy','${p.ticker}')">Buy</button><button class="ppMini2 sell" onclick="openSheet('sell','${p.ticker}')">Sell</button></div>
         </div>`;
       }).join("")+`</div>`;
@@ -324,39 +365,39 @@ function renderPaperReal(){
   }else if(tab==="orders"){
     if(pend.length){
       app+=`<div style="font-size:12.5px;font-weight:800;color:var(--faint);margin:4px 2px 8px">Unfilled · Scheduled (${pend.length})</div><div class="ppList">`+pend.map(o=>{
-        var tl={limit:"Limit",stop:"Stop",stoplimit:"Stop-limit"}[o.otype];var pr=o.limit||o.stop;
-        return `<div class="ppRow"><div style="flex:1"><div style="font-weight:800;font-family:Inter;font-size:14px"><span style="color:${o.side==="buy"?"var(--up)":"var(--down)"}">${o.side==="buy"?"Buy":"Sell"}</span> ${o.ticker} <span class="pillTiny">${tl}</span></div><div style="font-size:12px;color:var(--faint)">${fmt(o.qty,0)} shares · Limit price $${fmt(pr)} · ${new Date(o.ts).toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div></div><div style="display:flex;gap:6px"><button class="ppMini2" onclick="ppEdit(${o.id})">Edit</button><button class="ppMini2 sell" onclick="ppCancel(${o.id})">Cancel</button></div></div>`;
-      }).join("")+`</div>`;
+        var tl={limit:"Limit",stop:"Stop",stoplimit:"Stop-limit"}[o.otype];var pr=[o.stop?"Stop $"+fmt(o.stop):"",o.limit?"Limit $"+fmt(o.limit):"",o.sl?"SL -"+o.sl+"%":"",o.tp?"TP +"+o.tp+"%":""].filter(Boolean).join(" · "),cq=paperQ[o.ticker];
+        return `<div class="ppRow"><div style="flex:1"><div style="font-weight:800;font-family:Inter;font-size:14px"><span style="color:${o.side==="buy"?"var(--up)":"var(--down)"}">${o.side==="buy"?"Buy":"Sell"}</span> ${o.ticker} <span class="pillTiny">${tl}</span></div><div style="font-size:12px;color:var(--faint)">${ppN(o.qty)} shares · ${pr}${cq&&cq.price?" · Now $"+fmt(cq.price):""} · ${new Date(o.ts).toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div></div><div style="display:flex;gap:6px"><button class="ppMini2" onclick="ppEdit(${o.id})">Edit</button><button class="ppMini2 sell" onclick="ppCancel(${o.id})">Cancel</button></div></div>`;
+      }).join("")+`</div><div style="font-size:11.5px;color:var(--sub);margin:8px 2px 0;line-height:1.6">Scheduled orders, stops and targets are checked every 20 seconds while this screen is open. Prices touched while it was closed are not filled.</div>`;
     }
-    app+=`<div style="font-size:12.5px;font-weight:800;color:var(--faint);margin:${pend.length?"18px":"4px"} 2px 8px">Order history</div>`;
+    app+=`<div style="font-size:12.5px;font-weight:800;color:var(--faint);margin:${pend.length?"18px":"4px"} 2px 8px">Filled orders</div>`;
     if(!ords.length){app+=`<div style="color:var(--faint);font-size:13px;padding:20px 2px">You do not have any filled orders yet.</div>`;}
-    else{app+=`<div class="ppList">`+ords.slice(0,40).map(o=>`<div class="ppRow"><div style="flex:1"><div style="font-weight:700;font-size:13.5px"><span style="color:${o.side==="buy"?"var(--up)":"var(--down)"};font-weight:800">${o.side==="buy"?"Buy":"Sell"}</span> ${o.ticker} ${fmt(o.qty,0)} shares <span class="pillTiny">${({market:"Market",limit:"Limit",stop:"Stop",stoplimit:"Stop-limit"}[o.type])||"Market"}</span></div><div style="font-size:11.5px;color:var(--faint)">${new Date(o.ts).toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div></div><div style="text-align:right"><div style="font-weight:700;font-family:Inter;font-size:13px">@ $${fmt(o.price)}</div><div style="font-size:11px;color:var(--faint)">Filled ✓</div></div></div>`).join("")+`</div>`;}
+    else{app+=`<div class="ppList">`+ords.slice(0,40).map(o=>`<div class="ppRow"><div style="flex:1"><div style="font-weight:700;font-size:13.5px"><span style="color:${o.side==="buy"?"var(--up)":"var(--down)"};font-weight:800">${o.side==="buy"?"Buy":"Sell"}</span> ${o.ticker} ${ppN(o.qty)} shares <span class="pillTiny">${({market:"Market",limit:"Limit",stop:"Stop",stoplimit:"Stop-limit",sl:"Stop loss",tp:"Take profit"}[o.type])||"Market"}</span></div><div style="font-size:11.5px;color:var(--faint)">${new Date(o.ts).toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div></div><div style="text-align:right"><div style="font-weight:700;font-family:Inter;font-size:13px">@ $${fmt(o.price)}</div><div style="font-size:11px;color:var(--faint)">Filled ✓</div></div></div>`).join("")+`</div>`;}
   }else{
     var closed=ppClosed();var n=closed.length;var wins=closed.filter(c=>c.pnl>0).length;
     var winrate=n?wins/n*100:0;var realized=paperGetNum("paperRealized",0);
-    var best=n?Math.max.apply(null,closed.map(c=>c.pnl)):0;var worst=n?Math.min.apply(null,closed.map(c=>c.pnl)):0;
-    var mon={};closed.forEach(c=>{var k=new Date(c.ts).toISOString().slice(0,7);mon[k]=(mon[k]||0)+c.pnl});
+    var best=wins?Math.max.apply(null,closed.map(c=>c.pnl)):null;var worst=closed.some(c=>c.pnl<0)?Math.min.apply(null,closed.map(c=>c.pnl)):null;
+    var mon={};closed.forEach(c=>{var _d=new Date(c.ts),k=_d.getFullYear()+"-"+String(_d.getMonth()+1).padStart(2,"0");mon[k]=(mon[k]||0)+c.pnl});
     var mk=Object.keys(mon).sort().slice(-6);
     app+=`<div class="ppStatG">
       <div class="ppStat"><span>Cumulative return</span><b style="color:${pct>=0?"var(--up)":"var(--down)"}">${pct>=0?"+":""}${fmt(pct,2)}%</b></div>
-      <div class="ppStat"><span>Realized P&L</span><b style="color:${realized>=0?"var(--up)":"var(--down)"}">${realized>=0?"+":""}$${fmt(realized,0)}</b></div>
-      <div class="ppStat"><span>Total liquidation trades</span><b>${n} items</b></div>
-      <div class="ppStat"><span>Win rate</span><b>${fmt(winrate,0)}%</b></div>
-      <div class="ppStat"><span>Largest gain</span><b style="color:var(--up)">+$${fmt(best,0)}</b></div>
-      <div class="ppStat"><span>Largest loss</span><b style="color:var(--down)">$${fmt(worst,0)}</b></div>
+      <div class="ppStat"><span>Realized P&L</span><b style="color:${realized>=0?"var(--up)":"var(--down)"}">${ppS(realized)}</b></div>
+      <div class="ppStat"><span>Sales</span><b>${n}</b></div>
+      <div class="ppStat"><span>Win rate</span><b>${n?fmt(winrate,0)+"%":"—"}</b></div>
+      <div class="ppStat"><span>Largest gain</span><b style="color:${best==null?"var(--faint)":"var(--up)"}">${ppS(best)}</b></div>
+      <div class="ppStat"><span>Largest loss</span><b style="color:${worst==null?"var(--faint)":"var(--down)"}">${ppS(worst)}</b></div>
     </div>
     <div class="card" style="padding:14px 16px;margin-top:14px"><div style="font-size:13px;font-weight:800;margin-bottom:8px">Portfolio performance</div>${ppRangeBtns()}${ppEquitySpark(PP.range||'all')}</div>`;
     if(mk.length){
       var mmax=Math.max.apply(null,mk.map(k=>Math.abs(mon[k])))||1;
-      app+=`<div class="card" style="padding:14px 16px;margin-top:14px"><div style="font-size:13px;font-weight:800;margin-bottom:10px">Monthly realized P&L</div><div style="display:flex;align-items:flex-end;gap:10px;height:96px">`+mk.map(k=>{var v=mon[k];var h=Math.round(Math.abs(v)/mmax*72)+2;var up=v>=0;return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="font-size:10px;font-weight:700;color:${up?"var(--up)":"var(--down)"}">${v>=0?"+":""}${fmt(v,0)}</div><div style="width:70%;height:${h}px;background:${up?"var(--up)":"var(--down)"};border-radius:5px;opacity:.85"></div><div style="font-size:10px;color:var(--faint);margin-top:5px">${k.slice(5)} month</div></div>`}).join("")+`</div></div>`;
+      app+=`<div class="card" style="padding:14px 16px;margin-top:14px"><div style="font-size:13px;font-weight:800;margin-bottom:10px">Monthly realized P&L</div><div style="display:flex;align-items:flex-end;gap:10px;height:96px">`+mk.map(k=>{var v=mon[k];var h=Math.round(Math.abs(v)/mmax*72)+2;var up=v>=0;return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="font-size:10px;font-weight:700;color:${up?"var(--up)":"var(--down)"}">${v>=0?"+":""}${fmt(v,0)}</div><div style="width:70%;height:${h}px;background:${up?"var(--up)":"var(--down)"};border-radius:5px;opacity:.85"></div><div style="font-size:10px;color:var(--faint);margin-top:5px">${new Date(k+"-15T12:00:00").toLocaleString("en-US",{month:"short"})}</div></div>`}).join("")+`</div></div>`;
     }
-    app+=`<div style="font-size:11.5px;color:var(--faint);margin-top:12px;padding:0 2px">Global return rankings are in the works. Showing individual performance for now.</div>`;
+    if(n)app+=`<div style="font-size:13px;font-weight:800;margin:18px 2px 8px">Recent sales</div><div class="ppList">`+closed.slice(0,10).map(c=>`<div class="ppRow"><div style="flex:1"><b style="font-family:Inter">${esc(c.ticker)}</b> ${ppN(c.qty)} shares<div style="font-size:11.5px;color:var(--faint)">${new Date(c.ts).toLocaleDateString("en-US",{month:"short",day:"numeric"})}</div></div><div style="text-align:right;font-family:Inter;font-weight:800;color:${c.pnl>=0?"var(--up)":"var(--down)"}">${ppS(c.pnl)}<div style="font-size:11.5px">${c.ret>=0?"+":""}${fmt(c.ret*100,2)}%</div></div></div>`).join("")+`</div>`;
   }
   app+=`<p style="font-size:11px;color:var(--faint);margin:16px 2px 2px;line-height:1.6">⚠ Paper trading is for education and practice only. No real cash deposits or withdrawals or actual stock trades take place. Quotes may be delayed or inaccurate. Not investment advice under the 「Capital Markets Act」.</p>
   <div style="height:78px"></div>
   <button class="ppFab" onclick="openSheet('buy','')">＋ Place an order</button>`;
   document.getElementById("app").innerHTML=app;
-  if(pos.length&&!Object.keys(paperQ).length)setTimeout(()=>{if(state.view==="paper")refreshPaper()},60);
+  if((pos.length||pend.length)&&!PP.tried&&!PP.first){PP.first=1;setTimeout(()=>{if(state.view==="paper")refreshPaper();else PP.first=0},60)}
   ppStartPoll();
 }
 function ppInjectCSS(){
@@ -382,6 +423,10 @@ function ppInjectCSS(){
   .ppList{display:flex;flex-direction:column;gap:8px}
   .ppRow{display:flex;align-items:center;gap:10px;padding:13px 15px;background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 2px 10px rgba(20,30,60,.04)}
   .ppMini2{border:1px solid var(--line-d);background:var(--card);color:var(--ink);font-size:11.5px;font-weight:800;padding:5px 11px;border-radius:8px;cursor:pointer;transition:.12s}
+  .ppCondB{margin-top:6px;min-height:28px;padding:3px 9px;border:1px solid var(--line-d);border-radius:8px;background:none;color:var(--sub);font-size:11.5px;font-weight:700;cursor:pointer}
+  .ppSug{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .ppSug button{min-height:36px;padding:6px 11px;border:1px solid var(--line-d);border-radius:10px;background:var(--card);color:var(--ink);font-size:12.5px;cursor:pointer}
+  .ppWhy{font-size:12.5px;color:var(--sub);text-align:center;margin:0 0 8px}
   .ppMini2:active{transform:scale(.94)}
   .ppMini2.buy{border-color:color-mix(in srgb,var(--up) 55%,transparent);color:var(--up)}
   .ppMini2.sell{border-color:color-mix(in srgb,var(--down) 55%,transparent);color:var(--down)}

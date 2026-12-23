@@ -361,6 +361,17 @@ async function flowChecks() {
         if (Math.abs(num(m[1]) - px * 10) > Math.max(2, px * 10 * 0.005)) return `평가금액 $${m[1]} ≠ 실제 ${px}×10=$${(px * 10).toFixed(0)}`;
         if (BAD.test(txt)) return "화면에 '" + txt.match(BAD)[0] + "' 노출";
       });
+      await flow(`${lang} 모의투자 예약·손절 체결 규칙, 포트폴리오 기여도(정해 둔 시세)`, async () => {
+        // 시세를 고정해 계산만 확인. 끝나면 새로 열어 원래 함수로 돌아감
+        const stub = `(()=>{const Q=window.TQ={AAPL:100,KO:50},r=finApi;finApi=async(t,p={})=>t==='quotes'?{quotes:Object.fromEntries(p.symbols.split(',').filter(s=>Q[s]).map(s=>[s,{price:Q[s],changePercent:0}]))}:t==='quote'&&Q[p.symbol]?{price:Q[p.symbol],changePercent:0,change:0,prevClose:Q[p.symbol]}:t==='profile'?{finnhubIndustry:'Technology'}:t==='candle'?{candles:[]}:r(t,p);return 1})()`;
+        await nav(pre + "/#paper"); if (!(await waitFor(`typeof openSheet==="function"`))) return "모의투자 화면이 안 열림"; await ev(stub);
+        const a = await ev(`(async()=>{["paperPos","paperOrders","paperPending"].forEach(k=>setList(k,[]));paperSetCash(100000);const o=(x)=>Object.assign({id:Math.random(),ts:Date.now(),ticker:"AAPL",side:"buy",qty:10},x);setList("paperPending",[o({otype:"limit",limit:200,sl:5}),o({otype:"limit",limit:90,qty:1})]);await refreshPaper();const b=getList("paperPos")[0];TQ.AAPL=94;await refreshPaper();return [b&&b.avg,b&&b.sl,getList("paperPos").length,(getList("paperOrders")[0]||{}).type,ppPending().length]})()`);
+        if (JSON.stringify(a) !== '[100,5,0,"sl",1]') return "지정가는 현재가 100에 체결, 5% 손절은 94에서 매도여야 함: " + JSON.stringify(a);
+        await nav(pre + "/#portfolio"); if (!(await waitFor(`!!document.getElementById("pT")`))) return "포트폴리오가 안 열림"; await ev(stub);
+        const p = await ev(`(async()=>{setList("portfolio",[{ticker:"AAPL",qty:10,price:80},{ticker:"KO",qty:10,price:60},{ticker:"ZZZZ",qty:1,price:10}]);pQ={};await pfLoad(true);const r=pfCalc(getList("portfolio"));return [r.now,r.pnl,r.miss.join(),+(r.rows.reduce((s,x)=>s+(x.pl||0),0)/r.base*100-r.pct).toFixed(6)]})()`);
+        if (JSON.stringify(p) !== '[1510,100,"ZZZZ",0]') return "포트폴리오 합계·기여도가 맞지 않음: " + JSON.stringify(p);
+        await ev(`["portfolio","paperPos","paperOrders","paperPending","paperClosed"].forEach(k=>setList(k,[]));["paperCash","paperRealized"].forEach(k=>localStorage.removeItem(k));1`);
+      });
       await flow(`${lang} 모의투자 매수 2주·매도 1주 금액 계산(AAPL)`, async () => {
         await nav(pre + "/#paper");
         if (!(await waitFor(`typeof openSheet==="function"`))) return "모의투자 화면이 안 열림";
@@ -380,7 +391,7 @@ async function flowChecks() {
         if (Math.abs(cash1 - (100000 - 2 * o1.price)) > 1e-6) return `현금 ${cash1} ≠ 100000 − 2×${o1.price}`;
         w = await trade("sell", 1); if (w) return "매도: " + w;
         const o2 = ((await LS("paperOrders")) || [])[0], pos2 = ((await LS("paperPos")) || []).find((x) => x.ticker === "AAPL");
-        const cash2 = await LS("paperCash"), real = await LS("paperRealized"), fee = o2.price * 0.0000278;
+        const cash2 = await LS("paperCash"), real = await LS("paperRealized"), fee = o2.price * 0.0000206;
         if (!o2 || o2.side !== "sell" || !pos2 || pos2.qty !== 1) return "매도 체결 기록이 없음";
         if (Math.abs(cash2 - (cash1 + o2.price - fee)) > 1e-6) return `매도 후 현금 ${cash2} 계산 불일치`;
         if (Math.abs(real - ((o2.price - pos1.avg) - fee)) > 1e-6) return `실현손익 ${real} 계산 불일치`;
