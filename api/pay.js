@@ -104,12 +104,18 @@ export default async function handler(req, res) {
     if (owner === "done:" + user.uid) return res.status(200).json({ ok: true, already: true, premiumUntil: await readUntil(user.uid) });
     if (owner !== user.uid) return res.status(403).json({ error: "주문을 확인할 수 없어요. 다시 결제해 주세요." });
 
-    const r = await fetch("https://api.tosspayments.com/v1/payments/confirm", {
-      method: "POST",
-      headers: { Authorization: "Basic " + Buffer.from(TOSS_SK + ":").toString("base64"), "Content-Type": "application/json", "Idempotency-Key": orderId },
-      body: JSON.stringify({ paymentKey, orderId, amount }),
-    });
-    const j = await r.json().catch(() => ({}));
+    let r, j;
+    try {
+      r = await fetch("https://api.tosspayments.com/v1/payments/confirm", {
+        method: "POST",
+        headers: { Authorization: "Basic " + Buffer.from(TOSS_SK + ":").toString("base64"), "Content-Type": "application/json", "Idempotency-Key": orderId },
+        body: JSON.stringify({ paymentKey, orderId, amount }),
+        signal: AbortSignal.timeout(20000),
+      });
+      j = await r.json().catch(() => ({}));
+    } catch { // 답을 못 받았을 뿐 승인은 됐을 수 있음 → '실패'라고 하지 않음(같은 주문 번호로 다시 확인해도 두 번 결제되지 않음)
+      return res.status(504).json({ error: "결제 확인이 늦어지고 있어요. 결제는 됐을 수 있으니 다시 결제하지 말고 문의해 주세요.", pending: true });
+    }
     if (!r.ok || j.status !== "DONE") return res.status(400).json({ error: (j && j.message) || "결제 승인에 실패했어요.", code: j && j.code });
     await upstash(["SET", "order:" + orderId, "done:" + user.uid, "EX", String(86400 * 30)]);
     await upstash(["SET", "pay:" + orderId, JSON.stringify({ uid: user.uid, paymentKey, amount, at: Date.now(), method: j.method || "" })]);

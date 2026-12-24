@@ -18,7 +18,7 @@ const CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken
 let _certs = { at: 0, map: null };
 async function googleCerts() {
   if (_certs.map && Date.now() - _certs.at < 3600000) return _certs.map; // 1h 캐시
-  const r = await fetch(CERTS_URL);
+  const r = await fetch(CERTS_URL, { signal: AbortSignal.timeout(5000) });
   if (!r.ok) throw new Error("certs fetch");
   const map = await r.json();
   _certs = { at: Date.now(), map };
@@ -61,6 +61,7 @@ export async function upstash(cmd) {
     method: "POST",
     headers: { Authorization: "Bearer " + UTOK, "Content-Type": "application/json" },
     body: JSON.stringify(cmd),
+    signal: AbortSignal.timeout(5000),
   });
   if (!r.ok) throw new Error("upstash " + r.status);
   const j = await r.json();

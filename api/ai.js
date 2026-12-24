@@ -11,7 +11,7 @@
 // 어떤 키도 코드에 하드코딩하지 않는다.
 
 import { verifyToken } from "./redeem.js";
-import { memIncr } from "./_ratelimit.js";
+import { memIncr, secretOk } from "./_ratelimit.js";
 import { stockFacts, quotePrice, factsFromClient, indicators, checkNumbers, prettyModel, etDate } from "./_trust.js";
 // 토큰에서 sub(uid) 추출 — redeem.js 버전과 무관하게 자체 구현(크래시 방지)
 function _tokenSub(tok) {
@@ -82,7 +82,7 @@ const AI_BURST   = +(process.env.AI_BURST || 12);        // 10초당 최대 요�
 // 사용자가 '분석'으로 소비하는 작업만 일일 한도에 집계(번역·시세요약 등 배경 작업은 제외)
 const COUNTED = new Set(["summary","risk","scenario","stock_deep","portfolio_deep","compare","recommend","chat","portfolio","order_assist","filing_summary"]);
 async function uq(cmd) {
-  const r = await fetch(Q_URL, { method: "POST", headers: { Authorization: "Bearer " + Q_TOK, "Content-Type": "application/json" }, body: JSON.stringify(cmd) });
+  const r = await fetch(Q_URL, { method: "POST", headers: { Authorization: "Bearer " + Q_TOK, "Content-Type": "application/json" }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(4000) });
   if (!r.ok) throw new Error("upstash " + r.status);
   return (await r.json()).result;
 }
@@ -151,13 +151,13 @@ async function logRun(task, t0, model, e) {
   const row = JSON.stringify({ t: Date.now(), task: String(task).slice(0, 24), ok: !e, ms: Date.now() - t0, model, why });
   let tm; try { await Promise.race([uq(["LPUSH", "ai:run", row]).then((n) => (n > 240 ? uq(["LTRIM", "ai:run", 0, 199]) : 0)), new Promise((r) => { tm = setTimeout(r, 800); })]); } catch (x) {} finally { clearTimeout(tm); }
 }
-// 최근 24시간 중 마지막 20건의 요약(GET /api/ai?stats=1). AI를 부르지 않음. 이용량이 드러나지 않게 20건까지만 셈
-async function runStats() {
+// 최근 24시간 중 마지막 20건의 요약(GET /api/ai?stats=1). AI를 부르지 않음. 이용량이 드러나지 않게 20건까지만 세고, 답한 모델 이름은 비밀값이 있을 때만 붙임
+async function runStats(full) {
   if (!Q_URL || !Q_TOK) return null;
   const rows = (await _tmo(uq(["LRANGE", "ai:run", 0, 19]), 3000) || []).map((x) => { try { return JSON.parse(x); } catch (e) { return null; } }).filter((x) => x && Date.now() - x.t < 86400e3);
   const sec = rows.filter((x) => x.ok).map((x) => x.ms / 1000).sort((a, b) => a - b), at = (q) => (sec.length ? +sec[Math.min(sec.length - 1, Math.floor(sec.length * q))].toFixed(1) : null);
   const count = (list, k) => list.reduce((o, x) => { const v = x[k] || "?"; o[v] = (o[v] || 0) + 1; return o; }, {});
-  return { runs: rows.length, ok: sec.length, medianSec: at(0.5), slowestSec: at(1), failed: count(rows.filter((x) => !x.ok), "why"), models: count(rows.filter((x) => x.ok), "model") };
+  return { runs: rows.length, ok: sec.length, medianSec: at(0.5), slowestSec: at(1), failed: count(rows.filter((x) => !x.ok), "why"), ...(full ? { models: count(rows.filter((x) => x.ok), "model") } : {}) };
 }
 
 // ── 응답 캐시(동일 프롬프트 중복 호출 절감, 인스턴스 내 베스트에포트) ──
@@ -199,7 +199,7 @@ async function listModels() {
   if (discovered) return discovered;
   try {
     const r = await fetch("https://api.anthropic.com/v1/models?limit=100", {
-      headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01" },
+      headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01" }, signal: AbortSignal.timeout(8000),
     });
     if (!r.ok) { console.error("[ai] /v1/models", r.status); return []; }
     const j = await r.json();
@@ -355,7 +355,7 @@ async function nvidiaProvider(prompt, maxTokens, fast, until = Date.now() + NV_B
   throw last;
 }
 
-// NVIDIA 상태 진단(무료 키/모델 점검용) — GET /api/ai?diag=1
+// NVIDIA 상태 진단(무료 키/모델 점검용) — GET /api/ai?diag=1 (Authorization: Bearer <CRON_SECRET> 필요)
 // 실제로 쓰는 순서의 모델을 실제 답변 길이로 동시에 점검. 결과는 10분 기억하고, 운영에서 쓰는 모델 선택은 바꾸지 않음
 let nvProbe = null;
 async function nvidiaProbe() {
@@ -534,11 +534,15 @@ export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
       if ((req.query && req.query.stats) || /[?&]stats=/.test(String(req.url || ""))) {
-        try { const s = await runStats(); if (s) res.setHeader("Cache-Control", "public, max-age=0, s-maxage=60"); return res.status(200).json({ stats: s }); }
+        try { const full = secretOk(req), s = await runStats(full); res.setHeader("Cache-Control", s && !full ? "public, max-age=0, s-maxage=60" : "no-store"); return res.status(200).json({ stats: s }); }
         catch (e) { return res.status(503).json({ error: "기록을 읽지 못했어요." }); }
       }
       const order = providerOrder();
       const wantDiag = !!(req.query && (req.query.diag || req.query.test)) || (typeof req.url === "string" && /[?&](diag|test)=/.test(req.url));
+      // 누구나 보는 답은 AI를 쓸 수 있는지와 준비된 회사 수까지만. 모델·설정 점검은 정기 작업용 비밀값이 있어야 함
+      if (!wantDiag) return res.status(200).json({ ok: true, ready: order.length > 0, providers: order.length });
+      res.setHeader("Cache-Control", "no-store");
+      if (!secretOk(req)) return res.status(401).json({ error: "unauthorized" });
       return res.status(200).json({
         ok: true, providerOrder: order, primary: order[0] || null, activeProvider: lastProvider,
         nvidia: !!NVIDIA_KEY, anthropic: !!KEY, nvidiaModel: NVIDIA_KEY ? (goodNvModel || NV_MODELS[0]) : null, nvidiaCandidates: NVIDIA_KEY ? NV_MODELS : [],

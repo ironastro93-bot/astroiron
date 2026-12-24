@@ -2,7 +2,7 @@
 //   기본       저장소 파일의 비밀값 모양, 저장소에 넣지 않을 파일, 서버 외부 요청의 시간 제한
 //   --history  지금까지의 모든 커밋 기록에서도 비밀값을 찾음(약 20초)
 //   --live     운영 사이트에서 내부 파일이 막혀 있는지, 보안 헤더가 붙는지 확인
-// 찾은 비밀값은 앞 4글자만 표시한다. 비밀값·내부 파일 노출이 있으면 종료 코드 1.
+// 찾은 비밀값은 앞 4글자만 표시한다. 비밀값·내부 파일 노출이나 시간 제한 없는 요청이 있으면 종료 코드 1.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -35,7 +35,7 @@ if (has("--history")) {
   line(!old.size, `커밋 기록 전체의 비밀값: ${old.size}건${[...old.values()].map((x) => "\n    " + x).join("")}`);
 }
 
-// 3. 서버가 밖으로 보내는 요청의 시간 제한(알림만, 실패로 세지 않음)
+// 3. 서버가 밖으로 보내는 요청의 시간 제한(없으면 상대 서버가 멈출 때 우리 화면도 함께 멈춤)
 let all = 0; const open = [];
 for (const f of fs.readdirSync(path.join(ROOT, "api")).filter((x) => x.endsWith(".js"))) {
   const s = fs.readFileSync(path.join(ROOT, "api", f), "utf8"), rows = s.split("\n");
@@ -47,7 +47,7 @@ for (const f of fs.readdirSync(path.join(ROOT, "api")).filter((x) => x.endsWith(
     all++; if (!/signal/.test(s.slice(m.index, i))) open.push(`api/${f}:${n}`);
   }
 }
-console.log(open.length ? "!" : "✓", `서버 외부 요청 ${all}곳 중 시간 제한이 없는 곳: ${open.length}${open.length ? "\n    " + open.join(" ") : ""}`);
+line(!open.length, `서버 외부 요청 ${all}곳 중 시간 제한이 없는 곳: ${open.length}${open.length ? "\n    " + open.join(" ") : ""}`);
 
 // 4. 운영 사이트
 if (has("--live")) {

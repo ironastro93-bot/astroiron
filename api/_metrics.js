@@ -52,6 +52,16 @@ export function countBreadth(quotes) {
 }
 
 // 동부 시간 그날 16:00(정규장 마감)의 UTC 밀리초. 서머타임 반영
+export function zoneToMs(tz, y, mo, d, h, mi) { // 그 지역 시각 → UTC(서머타임 반영)
+  let guess = Date.UTC(y, mo - 1, d, h, mi);
+  for (let k = 0; k < 2; k++) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+    const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+    guess += Date.UTC(y, mo - 1, d, h, mi) - shown;
+  }
+  return guess;
+}
 export function closeMs(day) {
   const t = Date.parse(day + "T20:00:00Z"), h = +new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", hour: "2-digit", hour12: false });
   return t + (16 - h) * 3600e3;

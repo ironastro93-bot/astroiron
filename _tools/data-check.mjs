@@ -1,9 +1,11 @@
 // ASTRO IRON 데이터 정합성 테스트 — 같은 종목의 값이 화면마다 다르거나 서로 말이 안 되면 실패(exit 1)
 //   node _tools/data-check.mjs                     계산식 시험 + 운영 사이트 교차 검사
 //   node _tools/data-check.mjs --unit              계산식 시험만(인터넷 불필요)
+//   node _tools/data-check.mjs --cal               계산식 시험 + 중앙은행 일정을 은행 달력과 대조(은행 사이트를 읽음)
 //   node _tools/data-check.mjs --base http://127.0.0.1:4878 --only KO,TSM
 // 읽기 전용. Finnhub 한도(분당 60회)를 넘지 않게 종목을 두 개씩만 확인. 알림 발송 주소는 부르지 않음
-import { bigMoveDays, closeMs, countBreadth, metricIssues, rankNews, quoteStale, valuation } from "../api/_metrics.js";
+import { bigMoveDays, closeMs, countBreadth, metricIssues, rankNews, quoteStale, valuation, zoneToMs } from "../api/_metrics.js";
+import { CB_BANKS, cbGaps, worldCalendar } from "../api/_cb_dates.js";
 import { divTtm } from "../api/_fin_core.js";
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 const BASE = (arg("--base") || "https://astroiron.com").replace(/\/$/, "");
@@ -44,12 +46,39 @@ const near = (a, b, tol) => a != null && b != null && Math.abs(a / b - 1) <= tol
   const rk = rankNews([nw("Ford Motor unveils a new electric truck", 5), nw("Coca-Cola opens a new bottling plant in Texas", 4), nw("Coca-Cola raises full-year revenue guidance", 1), nw("Coca-Cola raises its full-year revenue guidance again", 2), nw("Is Coca-Cola a buy right now?", 3), nw("5 Stocks to Buy Like Coca-Cola", 6)], "KO", "Coca-Cola");
   ok("그날 뉴스: 다른 회사·추천 기사·중복은 빼고 구체적 소식 먼저", rk.length === 2 && /guidance/.test(rk[0].title) && /plant/.test(rk[1].title), JSON.stringify(rk.map((x) => x.title)));
   ok("한 글자 티커는 단어로 세지 않음", rankNews([nw("Model T turns 118 years old this week")], "T", "AT&T").length === 0 && rankNews([nw("AT&T dividend plan draws investor attention")], "T", "AT&T").length === 1);
+  const utc = (...a) => new Date(zoneToMs(...a)).toISOString().slice(0, 16);
+  ok("현지 시각 변환(겨울·여름)", utc("Europe/Berlin", 2027, 3, 18, 14, 15) === "2027-03-18T13:15" && utc("Europe/Berlin", 2027, 4, 29, 14, 15) === "2027-04-29T12:15" && utc("Europe/London", 2027, 6, 17, 12, 0) === "2027-06-17T11:00" && utc("Asia/Shanghai", 2027, 1, 20, 9, 0) === "2027-01-20T01:00" && utc("America/New_York", 2027, 7, 14, 8, 30) === "2027-07-14T12:30");
+  const cb = Object.entries(CB_BANKS).flatMap(([b, k]) => Object.entries(k.days).map(([y, l]) => ({ b, y, l: l.split(" ") })));
+  ok("중앙은행 일정: 개수·순서·날짜 모양", cb.every(({ b, l }) => l.length === (b === "lpr" ? 12 : 8) && l.every((x, i) => /^\d\d-\d\d$/.test(x) && (!i || x > l[i - 1]))) && cb.filter((x) => x.b === "lpr").every(({ l }) => l.every((x, i) => +x.slice(0, 2) === i + 1 && +x.slice(3) >= 20)), JSON.stringify(cb.filter(({ b, l }) => l.length !== (b === "lpr" ? 12 : 8))));
+  const J5 = Date.UTC(2027, 0, 5), wc = worldCalendar(J5), yr = Array.from({ length: 329 }, (_, i) => Date.UTC(2027, 0, 1 + i));
+  ok("중앙은행 일정이 이어지면 알리지 않음", yr.every((t) => !cbGaps(worldCalendar(t), t).length));
+  ok("중앙은행 일정이 끊기면 알림", cbGaps([], J5).length === 5 && cbGaps(wc.filter((e) => e.b !== "boe"), J5).join() === "영란은행 다음 일정" && cbGaps(wc.map((e) => ({ ...e, d: e.d.replace("2027", "2030") })), Date.UTC(2030, 11, 2)).includes("중국 LPR 2031년 일정"));
   ok("종목이 너무 적으면 집계하지 않음", countBreadth(base.slice(0, 200)) === null && countBreadth([]) === null);
 }
 console.log(`계산식 ${pass}개 통과, ${fails.length}개 실패`);
 
-// ── 2. 화면 교차 검사 ──
+// ── 2. 중앙은행 일정이 은행 달력과 같은가 ──
 if (!process.argv.includes("--unit")) {
+  const MON = "jan feb mar apr may jun jul aug sep oct nov dec".split(" "), two = (n) => String(n).padStart(2, "0"), md = (m, d) => two(+m || MON.indexOf(m.slice(0, 3).toLowerCase()) + 1) + "-" + two(d);
+  const rows = (h, from, re) => [...(h.split(from)[1] || "").split("</table>")[0].matchAll(re)];
+  const READ = {
+    ecb: (h, y) => [...h.matchAll(/(\d\d)\/(\d\d)\/(\d{4}) ?<\/dt> ?<dd> ?Governing Council of the ECB: monetary policy meeting[^<]*followed by press conference/g)].filter((m) => m[3] === y).map((m) => md(m[2], m[1])),
+    boe: (h, y) => rows(h, new RegExp(y + " (?:confirmed|provisional) dates"), /<tr> ?<td[^>]*>(?:<[^>]+>)* ?\w+ (\d+) ([A-Z]\w+)/g).map((m) => md(m[2], m[1])),
+    boj: (h, y) => rows(h, `id="p${y}"`, /<tr> ?<td>(\w+)\.? (\d+) ?\([^)]*\), ?(?:([A-Z]\w+)\.? )?(\d+)/g).map((m) => md(m[3] || m[1], m[4])),
+    bok: (h) => [...h.matchAll(/<th scope="row">(\d\d)월 (\d\d)일/g)].map((m) => m[1] + "-" + m[2]),
+    lpr: (h, y) => [...h.matchAll(/"showDateCN":"(\d{4})-(\d\d-\d\d)"/g)].filter((m) => m[1] === y).map((m) => m[2]).reverse(),
+  };
+  const URLS = { bok: (y) => "https://www.bok.or.kr/portal/singl/crncyPolicyDrcMtg/listYear.do?mtgSe=A&menuNo=200755&pYear=" + y, lpr: (y) => `https://www.chinamoney.com.cn/ags/ms/cm-u-bk-currency/LprHis?lang=CN&strStartDate=${y}-01-01&strEndDate=${y}-12-31` };
+  await Promise.all(Object.entries(CB_BANKS).flatMap(([b, k]) => Object.entries(k.days).map(async ([y, list]) => {
+    let h = ""; try { const r = await fetch(URLS[b] ? URLS[b](y) : k.src, { signal: AbortSignal.timeout(25000), headers: { "User-Agent": "Mozilla/5.0", Referer: new URL(k.src).origin + "/" } }); if (r.ok) h = (await r.text()).replace(/&nbsp;|&#160;|\s+/g, " ").replace(/ +/g, " "); } catch { /* 아래에서 알림 */ }
+    const got = READ[b](h, y), want = list.split(" ");
+    if (!got.length) return console.log(`  · ${k.name} ${y}년: ${h ? "은행 쪽에 아직 날짜가 없음" : "은행 사이트가 열리지 않음"} — 대조 건너뜀`);
+    ok(`${k.name} ${y}년 일정 = 은행 달력`, (b === "lpr" ? want.slice(0, got.length) : want).join(" ") === got.join(" "), got.join(" ")); // LPR은 이미 나온 날만 공개됨
+  })));
+}
+
+// ── 3. 화면 교차 검사 ──
+if (!process.argv.includes("--unit") && !process.argv.includes("--cal")) {
   const get = async (u) => { for (let i = 0; i < 2; i++) { try { const r = await fetch(BASE + u, { signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.text(); } catch { /* 한 번 더 */ } await new Promise((s) => setTimeout(s, 1500)); } return null; };
   const json = async (u) => { try { return JSON.parse(await get(u)); } catch { return null; } };
   {

@@ -23,7 +23,7 @@ async function redis(cmd) {
 // Firestore runQuery → [{ name, fields }]
 async function runQuery(sa, token, structuredQuery) {
   const url = `https://firestore.googleapis.com/v1/projects/${sa.project_id}/databases/(default)/documents:runQuery`;
-  const r = await fetch(url, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ structuredQuery }) });
+  const r = await fetch(url, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ structuredQuery }), signal: AbortSignal.timeout(20000) });
   const rows = await r.json().catch(() => []);
   if (!r.ok) throw new Error("firestore_query_failed:" + (rows?.error?.message || r.status));
   return (Array.isArray(rows) ? rows : []).map((x) => x.document).filter(Boolean);
@@ -53,10 +53,12 @@ export function buildMsg(items, lang, names) {
 }
 
 async function sendData(sa, token, devToken, msg) {
-  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+  let r;
+  try { r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
     method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify({ message: { token: devToken, data: { title: msg.title, body: msg.body, url: msg.url, type: "earnings_eve" }, webpush: { headers: { Urgency: "normal", TTL: "43200" }, fcmOptions: { link: msg.url } } } }),
-  });
+    signal: AbortSignal.timeout(10000),
+  }); } catch (e) { return { ok: false, dead: false }; } // 한 기기의 연결 실패·지연이 나머지 발송을 멈추지 않게
   if (r.ok) return { ok: true };
   const err = await r.json().catch(() => ({}));
   const st = err?.error?.status || err?.error?.message || r.status;
@@ -74,7 +76,7 @@ export default async function handler(req, res) {
 
   const day = addDays(etDay(Date.now()), 1); // 미국 동부 기준 "내일"
   try {
-    const cal = await fetch(`${FINNHUB}/calendar/earnings?from=${day}&to=${day}&token=${key}`).then((r) => r.json()).catch(() => null);
+    const cal = await fetch(`${FINNHUB}/calendar/earnings?from=${day}&to=${day}&token=${key}`, { signal: AbortSignal.timeout(10000) }).then((r) => r.json()).catch(() => null);
     const bySym = new Map();
     for (const e of cal?.earningsCalendar || []) if (e.symbol && e.date === day) bySym.set(String(e.symbol).toUpperCase(), e);
     if (!bySym.size) return res.status(200).json({ ok: true, day, earnings: 0, sent: 0 });
@@ -98,7 +100,7 @@ export default async function handler(req, res) {
     if (dry || !targets.length) return res.status(200).json({ ok: true, day, earnings: bySym.size, users: hits.size, devices: targets.length, dry });
 
     let names = {};
-    try { const j = await fetch("https://astroiron.com/api/finance?type=search_index").then((r) => r.json()); for (const [t, ko, enN] of j.items || []) names[t] = [ko, enN]; } catch { /* 이름 없으면 티커로 */ }
+    try { const j = await fetch("https://astroiron.com/api/finance?type=search_index", { signal: AbortSignal.timeout(8000) }).then((r) => r.json()); for (const [t, ko, enN] of j.items || []) names[t] = [ko, enN]; } catch { /* 이름 없으면 티커로 */ }
 
     let sent = 0, failed = 0, cleaned = 0;
     await pool(targets, 10, async (d) => {

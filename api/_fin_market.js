@@ -91,7 +91,7 @@ async function getCandles(sym, period) {
 let tickerCikMap = null;
 async function loadCikMap() {
   if (tickerCikMap) return tickerCikMap;
-  const r = await fetch("https://www.sec.gov/files/company_tickers.json", { headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" } });
+  const r = await fetch("https://www.sec.gov/files/company_tickers.json", { headers: { "User-Agent": "ASTRO IRON ironastro93@gmail.com" }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error("SEC " + r.status);
   const j = await r.json(), map = {};
   for (const k in j) map[j[k].ticker] = String(j[k].cik_str).padStart(10, "0");

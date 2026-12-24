@@ -1,5 +1,6 @@
 // 공식 발표: 연준·BLS·BEA 피드, 발표 일정, 원문 번역 (api/finance.js에서 분리)
 import { decodeEnt, withTimeout } from "./_fin_core.js";
+import { zoneToMs } from "./_metrics.js";
 
 // ── 키워드 뉴스 (비상장 기업 등): Finnhub 일반뉴스 필터 → Yahoo 폴백 ──
 // ── 공식 발표 (미국 정부·연준 — 공공 저작물, 출처 표기) ─────────────
@@ -54,16 +55,7 @@ async function officialNews() {
 
 // ── 주요 발표 일정 (BLS·BEA 공식 ICS + 연준 FOMC 일정 페이지) ──
 // 발표 시각은 미 동부시간 기준 → UTC ms로 변환해 내려주고, 화면에서 사용자 시간대로 표시한다.
-function etToMs(y, mo, d, h, mi) {
-  let guess = Date.UTC(y, mo - 1, d, h + 5, mi);
-  for (let k = 0; k < 2; k++) {
-    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
-      .formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
-    const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
-    guess += Date.UTC(y, mo - 1, d, h, mi) - shown;
-  }
-  return guess;
-}
+const etToMs = (...a) => zoneToMs("America/New_York", ...a);
 const REL_RULES = [
   { src: "bls", re: /^Employment Situation$/i, id: "jobs", t: "🇺🇸 고용보고서 (비농업·실업률)", c: "고용", match: "Employment Situation|payroll" },
   { src: "bls", re: /^Consumer Price Index$/i, id: "cpi", t: "🇺🇸 CPI 소비자물가", c: "물가", match: "\\bCPI\\b|Consumer Price" },
@@ -124,8 +116,9 @@ function parseBlsPage(html, id) {
   }).filter(Boolean);
 }
 let _relCache = null, _relTs = 0;
+const _relPart = []; // 출처마다 마지막으로 제대로 받은 일정
 async function releaseCalendar() {
-  if (_relCache && Date.now() - _relTs < 6 * 60 * 60 * 1000) return _relCache;
+  if (_relCache && Date.now() - _relTs < (_relCache.partial ? 5 : 360) * 60000) return _relCache;
   const get = async (u) => { const t = withTimeout(); try { const r = await fetch(u, { signal: t.signal, headers: OFFICIAL_UA }); return r.ok ? await r.text() : ""; } catch { return ""; } finally { t.done(); } };
   const ids = Object.keys(BLS_PAGES);
   const [bls, bea, fomc, ...pages] = await Promise.all([
@@ -136,9 +129,13 @@ async function releaseCalendar() {
   ]);
   const from = Date.now() - 3 * 86400000, to = Date.now() + 150 * 86400000;
   const seen = new Set();
-  const all = [].concat(parseIcs(bls, "bls"), ...pages.map((h, i) => parseBlsPage(h, ids[i])), parseIcs(bea, "bea"), parseFomcCalendar(fomc))
+  // 한 곳이라도 못 받으면(partial) 전에 받은 일정으로 채우고 5분 뒤 다시 받음. 빠진 목록을 6시간 동안 들고 있지 않게
+  const got = [parseIcs(bls, "bls"), ...pages.map((h, i) => parseBlsPage(h, ids[i])), parseIcs(bea, "bea"), parseFomcCalendar(fomc)];
+  got.forEach((x, i) => { if (x.length) _relPart[i] = x; });
+  const all = got.flatMap((x, i) => _relPart[i] || [])
     .filter((e) => e.at >= from && e.at <= to && !seen.has(e.id) && seen.add(e.id))
     .sort((a, b) => a.at - b.at);
+  all.partial = got.some((x) => !x.length);
   if (all.length) { _relCache = all; _relTs = Date.now(); }
   return all;
 }

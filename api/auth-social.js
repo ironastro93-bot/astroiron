@@ -52,19 +52,19 @@ function back(res, lang, hash) {
 async function kakaoProfile(code) {
   const form = new URLSearchParams({ grant_type: "authorization_code", client_id: KAKAO.id, redirect_uri: callback("kakao"), code });
   if (KAKAO.secret) form.set("client_secret", KAKAO.secret);
-  const t = await fetch("https://kauth.kakao.com/oauth/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" }, body: form });
+  const t = await fetch("https://kauth.kakao.com/oauth/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=utf-8" }, body: form, signal: AbortSignal.timeout(8000) });
   const tj = await t.json();
   if (!tj.access_token) throw new Error("kakao token");
-  const u = await (await fetch("https://kapi.kakao.com/v2/user/me", { headers: { Authorization: "Bearer " + tj.access_token } })).json();
+  const u = await (await fetch("https://kapi.kakao.com/v2/user/me", { headers: { Authorization: "Bearer " + tj.access_token }, signal: AbortSignal.timeout(8000) })).json();
   if (!u || !u.id) throw new Error("kakao profile");
   const acc = u.kakao_account || {};
   return { id: String(u.id), email: acc.email || "", name: (acc.profile && acc.profile.nickname) || (u.properties && u.properties.nickname) || "" };
 }
 async function naverProfile(code, state) {
   const q = new URLSearchParams({ grant_type: "authorization_code", client_id: NAVER.id, client_secret: NAVER.secret, code, state });
-  const tj = await (await fetch("https://nid.naver.com/oauth2.0/token?" + q)).json();
+  const tj = await (await fetch("https://nid.naver.com/oauth2.0/token?" + q, { signal: AbortSignal.timeout(8000) })).json();
   if (!tj.access_token) throw new Error("naver token");
-  const u = await (await fetch("https://openapi.naver.com/v1/nid/me", { headers: { Authorization: "Bearer " + tj.access_token } })).json();
+  const u = await (await fetch("https://openapi.naver.com/v1/nid/me", { headers: { Authorization: "Bearer " + tj.access_token }, signal: AbortSignal.timeout(8000) })).json();
   const r = (u && u.response) || {};
   if (!r.id) throw new Error("naver profile");
   return { id: String(r.id), email: r.email || "", name: r.nickname || r.name || "" };

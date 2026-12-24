@@ -1,4 +1,5 @@
-// ASTRO IRON — 공용 요청 횟수 제한
+// ASTRO IRON — 공용 요청 횟수 제한과 관리용 비밀값 확인
+import { createHash, timingSafeEqual } from "node:crypto";
 // Upstash(REST)가 설정돼 있으면 서버 전체가 같은 카운터를 쓰고, 없거나 장애면 인스턴스 메모리로 센다(최선 노력).
 // 파일 이름이 _로 시작해 Vercel 함수(공개 엔드포인트)로 배포되지 않는다.
 const RL_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "";
@@ -26,7 +27,7 @@ export function memIncr(key, windowSec, by = 1) {
 }
 
 async function redis(cmd) {
-  const r = await fetch(RL_URL, { method: "POST", headers: { Authorization: "Bearer " + RL_TOK, "Content-Type": "application/json" }, body: JSON.stringify(cmd) });
+  const r = await fetch(RL_URL, { method: "POST", headers: { Authorization: "Bearer " + RL_TOK, "Content-Type": "application/json" }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(1500) });
   if (!r.ok) throw new Error("upstash " + r.status);
   return (await r.json()).result;
 }
@@ -44,4 +45,19 @@ export async function allow(key, limit, windowSec, by = 1) {
     } catch (e) { /* 저장소 장애 → 메모리로 */ }
   }
   return memIncr(key, windowSec, by) <= limit;
+}
+
+// 로그인 없이 읽는 자료 주소용. 한도의 1/4까지는 이 서버의 메모리로만 세어(저장소 사용량·지연 없음) 보통 이용자는 저장소를 거치지 않고,
+// 그보다 많이 부르기 시작하면 나머지 3/4을 서버 전체가 같은 카운터로 센다
+export async function allowRead(key, limit, windowSec, by = 1) {
+  const own = Math.floor(limit / 4);
+  if (memIncr("m:" + key, windowSec, by) <= own) return true;
+  return allow(key, limit - own, windowSec, by);
+}
+
+// 정기 작업·점검 주소: Authorization: Bearer <CRON_SECRET>. 비밀값이 설정돼 있지 않으면 항상 거절
+export function secretOk(req) {
+  const want = process.env.CRON_SECRET || "", got = String((req && req.headers && req.headers.authorization) || "").replace(/^Bearer\s+/i, "");
+  const h = (x) => createHash("sha256").update(x).digest(); // 길이가 달라도 같은 시간에 비교
+  return !!want && timingSafeEqual(h(got), h(want));
 }

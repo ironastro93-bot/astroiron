@@ -1,4 +1,6 @@
 // 공통: 외부 요청(Finnhub·Yahoo)·시간 제한 (api/finance.js에서 분리)
+import { AsyncLocalStorage } from "node:async_hooks";
+import { memIncr } from "./_ratelimit.js";
 
 // ASTRO IRON — 금융 데이터 서버 (Finnhub + Yahoo + SEC EDGAR)
 // 원칙: 실시간 금융 데이터는 AI 없이 공식/무료 API에서 직접 가져온다.
@@ -74,7 +76,11 @@ async function fhShared(path, rule) {
   if (redis) { try { await snapCmd(["SET", "fh1:" + path, JSON.stringify(x), "EX", String(rule.keep)], 1000); } catch { /* 저장 실패는 무시 */ } }
   return j;
 }
+// Finnhub에 새로 묻는 양을 요청한 사람별로 나눔: 1분 한도를 모두가 함께 쓰므로 한 사람이 다 쓰지 못하게. 저장된 답은 세지 않음
+const caller = new AsyncLocalStorage(), FH_PER_CALLER = 45;
 async function fhLive(path) {
+  const who = caller.getStore();
+  if (who && memIncr("fh:" + who, 60) > FH_PER_CALLER) throw { code: 429, msg: "금융 데이터 요청이 많아요. 잠시 후 다시 시도해 주세요." };
   const t = withTimeout();
   try {
     const sep = path.includes("?") ? "&" : "?";
@@ -202,4 +208,4 @@ function divTtm(divs, price) {
   const ttm = l.reduce((s, x) => s + x.a, 0);
   return { ttm, n, freq: n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1, yld: price > 0 ? (ttm / price) * 100 : null };
 }
-export { earnCal, divHist, divTtm, KEY, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, fhLive, shareGet, shareSet, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };
+export { caller, earnCal, divHist, divTtm, KEY, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, fhLive, shareGet, shareSet, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };

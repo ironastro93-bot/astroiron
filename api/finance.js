@@ -1,8 +1,9 @@
 // ASTRO IRON — 금융 데이터 서버의 입구: 요청 종류(type)에 따라 기능별 파일(_fin_*.js)로 나눠 보냄
 // 서버 함수 수를 늘리지 않으려고 주소는 /api/finance 하나로 유지. '_'로 시작하는 파일은 주소가 되지 않음
 import { liveAffiliate, sponsorBox } from "./_monetize.js";
-import { KEY, divHist, divTtm, fh, yahooJson, yahooQuote, yahooSearch, yahooSpark } from "./_fin_core.js";
+import { KEY, caller, divHist, divTtm, fh, yahooJson, yahooQuote, yahooSearch, yahooSpark } from "./_fin_core.js";
 import { isClickbait, keywordNews, newsCategory, newsSentiment, worldHeat, worldNews } from "./_fin_news.js";
+import { worldCalendar } from "./_cb_dates.js";
 import { OFFICIAL_HOST, officialDetail, officialNews, releaseCalendar } from "./_fin_official.js";
 import { applyShell, goTarget, notFoundHtml } from "./_fin_html.js";
 import { REL_PAGES, calendarPage, releasePage } from "./_fin_release.js";
@@ -17,6 +18,7 @@ import { valuation } from "./_metrics.js";
 import { adrCapUsd, earnPage, fxToUsd, listCurrency, nextDiv, nextEarn, stockPage, usdRange } from "./_fin_stock.js";
 import { whatIfJson, whatIfPage } from "./_fin_whatif.js";
 import { compareOgPng, recapOgPng, stockOgPng } from "./_fin_og.js";
+import { allowRead, clientIp, secretOk } from "./_ratelimit.js";
 
 // ── IndexNow 자동 알림 (Vercel Cron, 하루 1번) ──
 // 사이트맵·주간/월간 사이트맵·RSS 주소 중 아직 안 보낸 것만 api.indexnow.org로 전송 → 참여 검색엔진(Bing·네이버 등)에 공유됨.
@@ -53,11 +55,19 @@ function withSponsor(b, slot, en) {
 const edge = (res, sec, stale) => res.setHeader("Cache-Control", `public, max-age=0, s-maxage=${sec}, stale-while-revalidate=${stale}`);
 const most = (rows, k) => rows.length > 0 && rows.filter((x) => x && x[k] != null).length >= rows.length * 0.8;
 
+// 한 사람(IP)이 1분에 쓸 수 있는 양. CDN이 대신 답한 요청은 여기까지 오지 않아 세지 않음.
+// 화면용 자료 3점(300번), 검색엔진도 읽는 페이지·사이트맵 1점(900번), 그리는 데 오래 걸리는 공유 이미지 15점(60번)
+const READ_LIMIT = 900, isPage = (t) => /_(page|og|sitemap)$/.test(t) || t === "aff" || t === "go";
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin","*");
-  res.setHeader("Access-Control-Allow-Methods","GET,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers","Content-Type");
-  if(req.method==="OPTIONS")return res.status(204).end();
+  if (req.method === "OPTIONS") return res.status(204).end();
+  const type = String((req.query && req.query.type) || ""), ip = clientIp(req), page = isPage(type);
+  if (type !== "indexnow_cron" && !(await allowRead("fin:" + ip, READ_LIMIT, 60, /_og$/.test(type) ? 15 : page ? 1 : 3))) {
+    res.setHeader("Retry-After", "60"); res.setHeader("Cache-Control", "no-store");
+    return page ? res.status(429).send("Too many requests. Please try again in a minute.") : res.status(429).json({ error: "요청이 너무 많아요. 1분쯤 뒤에 다시 시도해 주세요.", limited: true });
+  }
+  return page ? serve(req, res) : caller.run(ip, () => serve(req, res));
+}
+async function serve(req, res) {
   { const q = req.query || {}, slot = q.type === "weekly_page" ? "weekly" : q.type === "daily_page" ? "daily" : q.type === "release_page" && (q.k === "calendar" || q.k === "earnings") ? q.k : "";
     const _send = res.send.bind(res); res.send = (b) => _send(withSponsor(applyShell(b), slot, q.lang === "en")); } // HTML 페이지에 공통 상단바·하단바 + 영역 후원
   const { type, symbol, query, resolution, country, from, to } = req.query;
@@ -91,8 +101,7 @@ export default async function handler(req, res) {
       }
       case "aff_stats": { // curl -H "Authorization: Bearer $CRON_SECRET" "https://astroiron.com/api/finance?type=aff_stats&m=2027-01"
         res.setHeader("Cache-Control", "no-store");
-        const sec = process.env.CRON_SECRET || "";
-        if (!sec || String(req.headers.authorization || "") !== "Bearer " + sec) return res.status(401).json({ error: "unauthorized" });
+        if (!secretOk(req)) return res.status(401).json({ error: "unauthorized" });
         if (!SNAP_URL || !SNAP_TOK) return res.status(503).json({ error: "no store" });
         const ym = /^\d{4}-\d{2}$/.test(String(req.query.m || "")) ? String(req.query.m) : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
         const pair = (arr) => { const o = {}; for (let i = 0; i + 1 < (arr || []).length; i += 2) o[arr[i]] = +arr[i + 1]; return o; };
@@ -122,13 +131,15 @@ export default async function handler(req, res) {
         return res.status(200).json(b);
       }
       case "sparkline":
+        if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
         return res.status(200).json({ spark: (await getCandles(sym, "1M")).map((x) => x.c).slice(-20) });
       case "official_news":
         res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=1800");
         return res.status(200).json({ news: await officialNews(), license: "Public domain (U.S. Government / Federal Reserve Board). Source links included." });
-      case "release_cal":
-        res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
-        return res.status(200).json({ events: await releaseCalendar(), source: "BLS · BEA release schedules, Federal Reserve FOMC calendar" });
+      case "release_cal": {
+        const ev = await releaseCalendar(); res.setHeader("Cache-Control", ev.partial ? "public, s-maxage=300" : "public, s-maxage=21600, stale-while-revalidate=86400");
+        return res.status(200).json({ events: ev, partial: ev.partial || undefined, world: worldCalendar(), source: "BLS · BEA release schedules, Federal Reserve FOMC calendar; ECB, Bank of England, Bank of Japan, Bank of Korea, NIFC (China LPR)" });
+      }
       case "official_detail": {
         const u = String(req.query.url || "");
         if (!OFFICIAL_HOST.test(u)) return res.status(400).json({ error: "허용되지 않은 주소" });
@@ -266,7 +277,7 @@ export default async function handler(req, res) {
         return res.status(200).send(dailySitemap());
       case "indexnow_cron": { // Vercel Cron 전용 (Authorization: Bearer CRON_SECRET)
         res.setHeader("Cache-Control", "no-store");
-        if (!process.env.CRON_SECRET || String(req.headers.authorization || "") !== "Bearer " + process.env.CRON_SECRET) return res.status(401).json({ error: "unauthorized" });
+        if (!secretOk(req)) return res.status(401).json({ error: "unauthorized" });
         return res.status(200).json(await indexNowRun(req.query.dry === "1"));
       }
       case "weekly_sitemap":
@@ -274,7 +285,7 @@ export default async function handler(req, res) {
         res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
         return res.status(200).send(weeklySitemap());
       case "keyword_news":
-        return res.status(200).json({ news: await keywordNews(query || "SpaceX") });
+        return res.status(200).json({ news: await keywordNews(String(query || "SpaceX").trim().slice(0, 60)) });
       case "worldnews":
         { const w = await worldNews(country || "US"); res.setHeader("Cache-Control", !w.news.length ? "no-store" : w.partial ? "public, max-age=60, s-maxage=60" : "public, max-age=120, s-maxage=300, stale-while-revalidate=900"); return res.status(200).json({ news: w.news, country: String(country || "US").toUpperCase() }); }
       case "worldheat": {
@@ -336,11 +347,12 @@ export default async function handler(req, res) {
       case "spacex_stats":
         return res.status(200).json(await spacexStats());
       case "search": {
-        if (!query || query.length < 1) return res.status(200).json({ results: [] });
+        const sq = String(query || "").trim().slice(0, 40).toLowerCase(); // 같은 말은 같은 답을 나눠 쓰게 맞춤
+        if (!sq) return res.status(200).json({ results: [] });
         // Finnhub 우선(키 있을 때) → Yahoo 폴백
         if (KEY) {
           try {
-            const r = await fh(`/search?q=${encodeURIComponent(query)}`);
+            const r = await fh(`/search?q=${encodeURIComponent(sq)}`);
             const OK = ["Common Stock", "ETP", "ETF", "ADR", "REIT", "Preferred Stock"];
             const seen = new Set();
             const results = (r.result || [])
@@ -350,7 +362,7 @@ export default async function handler(req, res) {
             if (results.length) { edge(res, 86400, 86400); return res.status(200).json({ results }); }
           } catch { /* Yahoo로 폴백 */ }
         }
-        return res.status(200).json({ results: await yahooSearch(query) });
+        return res.status(200).json({ results: await yahooSearch(sq) });
       }
       case "quotes": { // 여러 종목 현재가를 한 번에(검색 추천·관심종목·알림). 최대 30개
         const qs = [...new Set(String(req.query.symbols || "").toUpperCase().split(",").map((x) => x.trim()).filter((x) => /^[A-Z0-9.\-]{1,7}$/.test(x)))].slice(0, 30);

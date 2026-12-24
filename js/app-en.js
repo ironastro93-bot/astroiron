@@ -1,9 +1,9 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 d91203a97b)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 71b88518c4)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
 window._rendered=false;
-function _showBootErr(msg){try{if(window._rendered)return;var a=document.getElementById("app");if(a)a.innerHTML='<div style="padding:26px 18px;font-size:12px;color:#c1121f;font-family:monospace;white-space:pre-wrap;word-break:break-word;line-height:1.5">⚠ Loading error (please send us a screenshot of this screen):\n\n'+String(msg).slice(0,500)+'</div>'}catch(e){}}
+function _showBootErr(msg){try{if(window._rendered)return;document.documentElement.classList.remove("rt");var a=document.getElementById("app");if(a)a.innerHTML='<div style="padding:26px 18px;font-size:12px;color:#c1121f;font-family:monospace;white-space:pre-wrap;word-break:break-word;line-height:1.5">⚠ Loading error (please send us a screenshot of this screen):\n\n'+String(msg).slice(0,500)+'</div>'}catch(e){}}
 window.addEventListener("error",function(ev){_showBootErr((ev&&ev.message||"")+"\n"+((ev&&ev.error&&ev.error.stack)||""))});
 window.addEventListener("unhandledrejection",function(ev){_showBootErr("promise: "+((ev&&ev.reason&&ev.reason.message)||(ev&&ev.reason)||ev))});
 const PRO_HASH="c7257f5ae3597dbf5dbfa1fb5c9876ed4cdf6d59f78306eba955dccb1fd0a255";
@@ -111,22 +111,30 @@ function _enData(x){if(typeof x==="string")return Object.prototype.hasOwnPropert
 function loadFilings(sym){const d=state.data;if(!d)return;d.filings=null;d.filingsFail=false;
   const done=()=>{if(state.data===d&&state.tab==="filings")render()};
   return finApi("filings",{symbol:sym}).then(r=>{d.filings=r.filings||[];done()}).catch(()=>{d.filings=[];d.filingsFail=true;done()})}
+// 요청 공통: ms 안에 답이 다 오지 않으면 멈추고, 연결이 잠깐 끊긴 경우만 한 번 다시 보냄. d는 JSON 답(아니면 null)
+async function reqJson(url,opt,ms,again){
+  const c=typeof AbortController==="function"?new AbortController():null,t=setTimeout(()=>{if(c)c.abort()},ms);
+  try{const res=await fetch(url,c?{...opt,signal:c.signal}:opt),x=await res.text();let d=null;try{d=JSON.parse(x)}catch{}return{res,d}}
+  catch(e){if(again&&!(c&&c.signal.aborted)){await new Promise(r=>setTimeout(r,700));return reqJson(url,opt,ms,false)}throw e}
+  finally{clearTimeout(t)}
+}
+const netErr=e=>new Error(e&&e.name==="AbortError"?"The server is taking too long. Please try again shortly.":"Could not connect to the server. Check your internet connection.");
+// 서버의 오류 문구는 한국어라, 영어 화면에서는 뜻이 같은 영어로 바꿔 보임
+const srvErr=(res,d)=>new Error(res.status===429?"Too many requests. Please try again in about a minute.":(d&&d.error&&!/[가-힣]/.test(d.error)?d.error:res.status===400?"Please check your input and try again.":"")||"Could not load the data. Please try again shortly. ("+res.status+")");
 async function finApi(type,params={}){return _enData(await _finApiRaw(type,params))}
 async function _finApiRaw(type,params={}){
   const qs=new URLSearchParams({type,...params}).toString();
-  let res;
-  try{res=await fetch("/api/finance?"+qs)}catch{throw new Error("Could not connect to the server. Check your internet connection.")}
-  if(res.status===404)throw new Error("The financial server (api/finance) was not deployed. Please deploy the api folder as well.");
-  const ct=res.headers.get("content-type")||"";
-  if(!ct.includes("application/json"))throw new Error("The server returned an invalid response.");
-  const d=await res.json();
-  if(!res.ok||d.error)throw new Error(d.error||("Error ("+res.status+")"));
+  let r;try{r=await reqJson("/api/finance?"+qs,undefined,25000,true)}catch(e){throw netErr(e)}
+  const {res,d}=r;
+  if(res.status===404&&!d)throw new Error("The financial server (api/finance) was not deployed. Please deploy the api folder as well.");
+  if(!d)throw res.ok?new Error("The server returned an invalid response."):srvErr(res,d);
+  if(!res.ok||d.error)throw srvErr(res,d);
   return d;
 }
 async function aiApi(task,context,question,history,extra){
   try{
-    const res=await fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({task,context,question,history,lang:"en",premium:isPro(),proToken:(function(){try{return localStorage.getItem("proToken")||""}catch(e){return ""}})(),...(extra||{})})});
-    const d=await res.json().catch(()=>({aiUnavailable:true}));
+    const {res,d:j}=await reqJson("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({task,context,question,history,lang:"en",premium:isPro(),proToken:(function(){try{return localStorage.getItem("proToken")||""}catch(e){return ""}})(),...(extra||{})})},75000); // 서버는 늦어도 60초 안에 답함
+    const d=j||{aiUnavailable:true};
     if(res.status===404)return{aiUnavailable:true};
     if(d&&d.limited&&d.error){try{toast(d.error)}catch(e){} }
     if(!res.ok||d.aiUnavailable)return{aiUnavailable:true,...d};
@@ -144,37 +152,48 @@ try{state.newsKo=localStorage.getItem("en_newsKo")==="1"}catch(e){state.newsKo=f
 const PARTS={chart:["candle","candles"],financials:["financials","financials","metrics"],news:["news","news"],recommend:["recommend","recommend"],earnings:["earnings","earnings"],peers:["peers","peers"]};
 function loadPart(k){
   const D=state.data,P=PARTS[k];if(!D||D.private||!P)return;const per=state.period,F=D.fail=D.fail||{};
-  const late=()=>k==="chart"&&state.period!==per,show=()=>{if(state.data===D&&(state.tab===k||(k==="financials"&&state.tab==="dividend")||(k==="peers"&&state.tab==="overview")))render()};
+  const late=()=>k==="chart"&&state.period!==per,show=()=>{if(state.data===D&&(state.tab===k||(k==="financials"&&state.tab==="dividend")||(k==="peers"&&state.tab==="overview")))keepTyping("app",render)};
   F[k]=false;D[P[1]]=null;
   return finApi(P[0],k==="chart"?{symbol:D.symbol,resolution:per}:{symbol:D.symbol}).then(r=>{if(late())return;const v=r[P[2]||P[1]];D[P[1]]=k==="peers"?(v||[]).filter(p=>p&&p!==D.symbol).slice(0,6):v;show();if(k==="news"&&state.data===D&&state.tab==="news")autoTransStock()}).catch(()=>{if(late())return;F[k]=true;if(k!=="financials")D[P[1]]=[];show()});
 }
 window.retryPart=(k)=>{loadPart(k);render()};
 function partFail(k){return '<div role="alert" style="padding:18px 0"><p style="font-size:14px;color:var(--sub);margin:0 0 10px">This could not be loaded. The data may exist; the connection failed for a moment.</p><button class="btn-sm" onclick="retryPart(\''+k+'\')">Try again</button></div>'}
-async function loadStock(sym){
-  const raw=String(sym!=null?sym:(state.symbol||""));
+let _lsN=0;const _seen=new Map(); // 몇 번째로 연 종목인지 · 방금 본 종목 8개(떠난 지 5분 안에 뒤로 오면 다시 받지 않음)
+const searchText=()=>state.q!=null?state.q:state.view==="stock"?state.symbol||"":""; // 검색창에 친 글(치는 동안 보고 있는 종목은 그대로)
+async function loadStock(sym,back){
+  const raw=String(sym!=null?sym:searchText());
   sym=raw.trim().toUpperCase().replace(/\s+/g,"");
-  if(!sym||state.loading)return;
+  if(!sym||(state.loading&&state.view==="stock"&&state.symbol===sym))return;
   if(PRIVATE[sym])return loadPrivate(sym);
   if(!/^[A-Z0-9.]{1,6}$/.test(sym)){
     const hit=resolveQuery(raw);
-    if(!hit){state.view="stock";state.error="No search results. Try searching by ticker (e.g. TSLA) or company name (e.g. Tesla, NVIDIA).";state.data=null;render();return}
+    if(!hit){_lsN++;closeAc();Object.assign(state,{view:"stock",symbol:"",q:raw.trim(),loading:false,data:null,error:"No search results. Try searching by ticker (e.g. TSLA) or company name (e.g. Tesla, NVIDIA)."});render();return}
     sym=hit;
   }else if(!TICKERSET.has(sym)){
     const ex=resolveExact(raw);if(ex)sym=ex;
   }
   if(PRIVATE[sym])return loadPrivate(sym);
-  trackEvent("search_ticker",{ticker:sym});
-  state.view="stock";state.symbol=sym;state.tab="overview";state.period="1d";state.co=0;state.loading=true;state.error=null;state.data=null;closeAc();render();
+  const n=++_lsN,c=back&&_seen.get(sym);
+  closeAc();Object.assign(state,{view:"stock",symbol:sym,q:null,tab:back&&TABS.some(t=>t[0]===back.tab)?back.tab:"overview",period:"1d",co:0,error:null,loading:true,data:null});
+  if(c&&Date.now()-c.t<3e5){
+    const D=c.d;state.loading=false;state.data=D;state.period=D.per||"1d";render();
+    Object.keys(PARTS).forEach(k=>{if(D[PARTS[k][1]]==null||(D.fail&&D.fail[k]))loadPart(k)});if(!D.filings||D.filingsFail)loadFilings(sym);
+    liveStock();return;
+  }
+  if(!(back&&back.k))trackEvent("search_ticker",{ticker:sym});
+  render();
   try{
     const [quote,profile]=await Promise.all([finApi("quote",{symbol:sym}),finApi("profile",{symbol:sym}).catch(()=>({}))]);
+    if(n!==_lsN)return; // 그 사이 다른 종목이나 화면으로 옮김
     if(quote.price==null){throw new Error("Could not find a quote. Check the ticker.")}
     pushRecent(sym,profile?.name||sym);
     state.data={symbol:sym,quote,profile,candles:null,news:null,financials:null,filings:null,recommend:null,earnings:null,peers:null,ai:null,aiState:"idle"};
+    _seen.delete(sym);_seen.set(sym,{d:state.data,t:Date.now()});if(_seen.size>8)_seen.delete(_seen.keys().next().value);
     state.loading=false;render();
-    ["chart","financials","news","recommend","earnings","peers"].forEach(loadPart);finApi("chart_events",{symbol:sym}).then(r=>{if(state.data&&state.data.symbol===sym){state.data.events=r;if(state.tab==="chart")render()}}).catch(()=>{});
+    ["chart","financials","news","recommend","earnings","peers"].forEach(loadPart);finApi("chart_events",{symbol:sym}).then(r=>{if(state.data&&state.data.symbol===sym){state.data.events=r;if(state.tab==="chart")keepTyping("app",render)}}).catch(()=>{});
     loadFilings(sym);
-    if(!window.EN_SITE&&window._usdkrw==null){const fxc=aiCache("fx",60);if(fxc){window._usdkrw=fxc}else{finApi("fx").then(r=>{if(r&&r.usdkrw){window._usdkrw=r.usdkrw;aiCacheSet("fx",r.usdkrw);if(state.view==="stock")render()}}).catch(()=>{})}}
-  }catch(e){state.loading=false;state.error=e.message;render()}
+    if(!window.EN_SITE&&window._usdkrw==null){const fxc=aiCache("fx",60);if(fxc){window._usdkrw=fxc}else{finApi("fx").then(r=>{if(r&&r.usdkrw){window._usdkrw=r.usdkrw;aiCacheSet("fx",r.usdkrw);if(state.view==="stock")keepTyping("app",render)}}).catch(()=>{})}}
+  }catch(e){if(n!==_lsN)return;state.loading=false;state.error=e.message;render()}
 }
 window.loadStock=loadStock;
 // 종목 상세: 장중(프리/정규/애프터, 화면 보일 때만) 시세 자동 갱신
@@ -203,14 +222,14 @@ if(!window._stockPoll)window._stockPoll=setInterval(liveStock,25000);
 // ═══ 비상장 기업 (SpaceX 등) ═══
 async function loadPrivate(sym){
   const info=PRIVATE[sym];if(!info)return;
-  state.view="stock";state.symbol=sym;state.loading=false;state.error=null;
-  state.data={symbol:sym,private:true,info,news:null,stats:null};closeAc();
+  _lsN++;const D={symbol:sym,private:true,info,news:null,stats:null};
+  Object.assign(state,{view:"stock",symbol:sym,q:null,loading:false,error:null,data:D});closeAc();
   try{pushRecent(sym,info.name)}catch{}
   render();
-  try{const r=await finApi("keyword_news",{query:info.name});state.data.news=r.news||[]}
-  catch{state.data.news=[]}
-  if(sym==="SPACEX"){try{state.data.stats=await finApi("spacex_stats")}catch{state.data.stats=null}}
-  render();
+  try{const r=await finApi("keyword_news",{query:info.name});D.news=r.news||[]}
+  catch{D.news=[]}
+  if(sym==="SPACEX"){try{D.stats=await finApi("spacex_stats")}catch{D.stats=null}}
+  if(state.data===D)render();
 }
 window.loadPrivate=loadPrivate;
 function spacexNewsHtml(news){
@@ -232,7 +251,7 @@ function renderPrivate(d){
 }
 
 async function changePeriod(p){
-  state.period=p;state.co=0;if(!state.data)return;const w=loadPart("chart");render();await w;
+  state.period=p;state.co=0;if(!state.data)return;state.data.per=p;const w=loadPart("chart");render();await w;
 }
 window.changePeriod=changePeriod;
 window.toggleInd=(k)=>{state.ind[k]=!state.ind[k];render()};
@@ -438,7 +457,7 @@ function acLabel(e){return showName(e.s,e.n)}
 let _idxP=null;
 function loadSearchIndex(){
   if(_idxP)return _idxP;
-  return _idxP=fetch("/api/finance?type=search_index").then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
+  return _idxP=reqJson("/api/finance?type=search_index",undefined,20000,true).then(({res,d})=>{if(!res.ok||!d)throw 0;return d}).then(j=>{
     const by=new Map(STOCKS.map(e=>[e.s,e]));
     (j.items||[]).forEach(([s,ko,en])=>{if(!/^[A-Z0-9.\-]{1,7}$/.test(s))return;const e=by.get(s);if(e){[ko,en].forEach(n=>{if(n&&n!==e.n&&!e.k.includes(n))e.k.push(n)})}else STOCKS.push({s:s,n:en||s,g:20,k:ko&&ko!==en?[ko]:[]})});
   }).catch(()=>{_idxP=null});
@@ -463,30 +482,36 @@ function resolveQuery(q){const r=localSearch(q);return (r.length&&r[0].strong)?r
 function resolveExact(q){const ql=(q||"").trim().toLowerCase();if(!ql)return null;for(const e of STOCKS){if(e.s.toLowerCase()===ql||e.n.toLowerCase()===ql||e.k.some(k=>k.toLowerCase()===ql))return e.s}return null}
 
 // ═══ 검색 자동완성 (구글식 즉시 표시) ═══
-let acItems=[],acSel=-1,acTimer=null;
+let acItems=[],acSel=-1,acTimer=null,_acN=0;
 function hlEsc(text,q){text=String(text||"");q=String(q||"");if(!q)return esc(text);const i=text.toLowerCase().indexOf(q.toLowerCase());if(i<0)return esc(text);return esc(text.slice(0,i))+'<b style="color:var(--steel)">'+esc(text.slice(i,i+q.length))+'</b>'+esc(text.slice(i+q.length))}
 function acLocalItems(q){return localSearch(q).slice(0,8).map(r=>({symbol:r.e.s,name:acLabel(r.e)}))}
 function showLocalAc(q){window._acQ=q;window._acWait=true;acItems=acLocalItems(q);acSel=-1;paintAc()}
 function suggestAc(){window._acQ="";const rec=getList("recent").slice(0,4).map(x=>({symbol:x.ticker,name:showName(x.ticker,x.name),tag:"Recent"}));const seen=new Set(rec.map(x=>x.symbol));const pop=STOCKS.slice().sort((a,b)=>b.g-a.g).filter(e=>!seen.has(e.s)&&e.s!=="SPACEX").slice(0,6).map(e=>({symbol:e.s,name:acLabel(e),tag:"Popular"}));acItems=[...rec,...pop];acSel=-1;paintAc()}
-function bindSearch(){
-  const inp=document.getElementById("tin");if(!inp)return;
-  inp.addEventListener("input",()=>{window._acMode="stock";state.symbol=inp.value.toUpperCase();clearTimeout(acTimer);const q=inp.value.trim();if(!q){suggestAc();return}showLocalAc(q);acTimer=setTimeout(()=>doAutocomplete(q),180)});
+function bindAc(id,mode,go){
+  const inp=document.getElementById(id);if(!inp)return;const wrap=document.getElementById("searchWrap");
+  const show=()=>{window._acMode=mode;const q=inp.value.trim();if(q)showLocalAc(q);else if(mode==="stock")suggestAc();else closeAc();return q};
   acAria(inp);
-  inp.addEventListener("focus",()=>{loadSearchIndex();window._acMode="stock";const q=inp.value.trim();if(!q)suggestAc();else showLocalAc(q)});
+  inp.addEventListener("input",()=>{if(mode==="stock")state.q=inp.value;clearTimeout(acTimer);const q=show();if(q)acTimer=setTimeout(()=>doAutocomplete(q),180)});
+  inp.addEventListener("focus",()=>{loadSearchIndex();show()});
   inp.addEventListener("keydown",e=>{
-    const box=document.getElementById("acBox");
-    if(box&&acItems.length){if(e.key==="ArrowDown"){e.preventDefault();acSel=(acSel+1)%acItems.length;paintAc()}else if(e.key==="ArrowUp"){e.preventDefault();acSel=(acSel-1+acItems.length)%acItems.length;paintAc()}else if(e.key==="Enter"){e.preventDefault();if(acSel>=0)loadStock(acItems[acSel].symbol);else loadStock();return}else if(e.key==="Escape")closeAc()}
-    else if(e.key==="Enter")loadStock();
+    if(e.isComposing)return; // 한글을 조합하는 중의 Enter는 글자 확정용
+    const n=acItems.length;
+    if(e.key==="Escape")closeAc();
+    else if(e.key==="Enter"){e.preventDefault();if(acSel>=0&&acItems[acSel])acPick(acSel);else go()}
+    else if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(!n){show();return}acSel=e.key==="ArrowDown"?(acSel+1)%n:(acSel<=0?n:acSel)-1;paintAc()}
   });
+  // Tab으로 검색 상자를 벗어나면 닫음(휴대폰에서 자판만 내린 경우는 옮겨 간 곳이 없으므로 목록을 그대로 둠)
+  if(wrap)wrap.addEventListener("focusout",e=>{if(e.relatedTarget&&!wrap.contains(e.relatedTarget))closeAc()});
 }
+function bindSearch(){bindAc("tin","stock",()=>loadStock())}
 async function doAutocomplete(q){
-  window._acQ=q;window._acWait=true;
-  await loadSearchIndex();
+  const n=_acN;window._acQ=q;window._acWait=true;
+  await loadSearchIndex();if(n!==_acN)return; // 그 사이 목록을 닫음
   {const el=document.getElementById(window._acMode==="compare"?"cmpIn":"tin");if(!el||el.value.trim()!==q||document.activeElement!==el)return}
   const loc=acLocalItems(q);
   if(loc.length){acItems=loc;paintAc()}
   const seen=new Set(loc.map(x=>x.symbol));
-  try{const r=await finApi("search",{query:q});
+  try{const r=await finApi("search",{query:q});if(n!==_acN)return;
     const el=document.getElementById(window._acMode==="compare"?"cmpIn":"tin");
     if(el&&el.value.trim()!==q)return; // Ignore if input has changed
     const srv=(r.results||[]).filter(x=>x&&x.symbol&&!seen.has(x.symbol));
@@ -517,7 +542,7 @@ function paintAc(){
   if(acSel>=0){const el=document.getElementById("ac-"+acSel);if(el)el.scrollIntoView({block:"nearest"})}
   acPrices();
 }
-function closeAc(){const b=document.getElementById("acBox");if(b)b.remove();const i=acInput();if(i&&i.hasAttribute("role")){i.setAttribute("aria-expanded","false");i.removeAttribute("aria-activedescendant");i.removeAttribute("aria-controls")}acItems=[];acSel=-1}
+function closeAc(){_acN++;clearTimeout(acTimer);const b=document.getElementById("acBox");if(b)b.remove();const i=acInput();if(i&&i.hasAttribute("role")){i.setAttribute("aria-expanded","false");i.removeAttribute("aria-activedescendant");i.removeAttribute("aria-controls")}acItems=[];acSel=-1}
 window.closeAc=closeAc;
 
 // ═══ 종목 결과 ═══
@@ -962,7 +987,7 @@ function navIcon(k){
 function renderHome(){
   const recent=getList("recent");const watch=getList("watchlist");
   document.getElementById("app").innerHTML=`<div style="margin-bottom:22px"><h1 style="display:inline">Market Pulse</h1>${mktSessionBadge()}<p class="lede">US stocks at a glance · News, calendar, and watchlist in one place.</p>
-    <div class="srow" id="searchWrap"><input id="tin" placeholder="Search ticker · company name · e.g., TSLA, Apple, RKLB" value="${esc(state.symbol)}" autocomplete="off" aria-label="Search ticker or company name"/><button class="btn" onclick="loadStock()">Analysis</button></div></div>
+    <div class="srow" id="searchWrap"><input id="tin" placeholder="Search ticker · company name · e.g., TSLA, Apple, RKLB" value="${esc(searchText())}" autocomplete="off" aria-label="Search ticker or company name"/><button class="btn" onclick="loadStock()">Analysis</button></div></div>
   ${morningBriefCardHtml()}
   <div id="idxBoard" class="idxgrid"><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div></div>
   <div id="pulseStrip" class="pstrip"><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div></div>
@@ -1144,23 +1169,37 @@ function maybeSummary(c){paintPulse();
 window.loadMktSummary=async()=>{const el=document.getElementById("mktSummary");if(!el||!window._mktCtx)return;el.innerHTML='<span style="color:var(--sub)">Summarizing…</span>';const r=await aiApi("market_summary",window._mktCtx);if(r.aiUnavailable||!r.summary){el.innerHTML=mktFailHtml();return}aiCacheSet("mkt",r.summary);el.innerHTML=esc(r.summary)+'<div style="font-size:11px;color:var(--faint);margin-top:8px">AI summary · For reference only, not investment advice</div>'};
 
 async function macroApi(group){
-  let res;
-  try{res=await fetch("/api/macro?group="+group)}catch{throw new Error("Server connection failed")}
-  if(res.status===404)throw new Error("The macro server has not been deployed.");
-  const d=_enData(await res.json().catch(()=>({error:"Response error"})));
+  let r;try{r=await reqJson("/api/macro?group="+group,undefined,20000,true)}catch(e){throw netErr(e)}
+  const res=r.res;
+  if(res.status===404&&!r.d)throw new Error("The macro server has not been deployed.");
+  const d=_enData(r.d||{});
   if(res.status===503&&d.noKey)throw {noKey:true,message:d.error};
-  if(!res.ok||d.error)throw new Error(d.error||"Error");
+  if(!r.d||!res.ok||d.error)throw srvErr(res,d);
   return d;
 }
 
 // ═══ 뷰: 종목 분석 ═══
+let _stSym=""; // 지금 그려져 있는 종목
 function renderStock(){
-  let h=`<div style="margin-bottom:24px"><div class="srow" id="searchWrap"><input id="tin" placeholder="Search ticker · company name · e.g. TSLA, Apple" value="${esc(state.symbol)}" autocomplete="off" aria-label="Search ticker or company name"/><button class="btn" onclick="loadStock()">Analysis</button></div></div>`;
+  let h=`<div style="margin-bottom:24px" id="stTop"><div class="srow" id="searchWrap"><input id="tin" placeholder="Search ticker · company name · e.g. TSLA, Apple" value="${esc(searchText())}" autocomplete="off" aria-label="Search ticker or company name"/><button class="btn" onclick="loadStock()">Analysis</button></div></div>`;
   if(state.loading)h+=`<div class="card" style="margin-bottom:32px"><div style="padding:22px 26px"><div class="skel" style="height:24px;width:40%;margin-bottom:10px"></div><div class="skel" style="height:40px;width:60%"></div></div></div>`;
-  if(state.error&&!state.loading)h+=`<div class="err" style="margin-bottom:32px" role="alert"><div style="font-weight:700;margin-bottom:4px">⚠ Could not load stocks</div><div style="color:var(--sub);line-height:1.6">${esc(state.error)}</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn-sm" onclick="loadStock('${esc(state.symbol)}')">Try again</button><button class="btn-g" onclick="goHome()">Home</button></div></div>`;
+  if(state.error&&!state.loading)h+=`<div class="err" style="margin-bottom:32px" role="alert"><div style="font-weight:700;margin-bottom:4px">⚠ Could not load stocks</div><div style="color:var(--sub);line-height:1.6">${esc(state.error)}</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn-sm" onclick="loadStock('${jsq(state.q||state.symbol)}')">Try again</button><button class="btn-g" onclick="goHome()">Home</button></div></div>`;
   if(state.data&&state.data.private)h+=renderPrivate(state.data);
   else if(state.data&&!state.loading)h+=renderStockResult();
-  document.getElementById("app").innerHTML=h;bindSearch();
+  const app=document.getElementById("app"),top=app.firstElementChild,a=document.activeElement;
+  if(!state.loading&&state.symbol&&_stSym===state.symbol&&top&&top.id==="stTop"&&a&&a.id==="tin"&&top.contains(a)){
+    // 검색칸에 쓰는 중에 자료가 도착하면 그 칸은 그대로 두고 아래만 바꿈(초점·조합 중인 한글·추천 목록이 끊기지 않게)
+    const t=document.createElement("template");t.innerHTML=h;t.content.firstElementChild.remove();while(top.nextSibling)top.nextSibling.remove();app.append(t.content);
+  }else{app.innerHTML=h;bindSearch()}
+  _stSym=state.symbol;
+}
+// 뒤늦게 온 자료로 다시 그릴 때, 쓰던 입력칸의 글·초점·커서를 이어 줌
+function keepTyping(id,draw){
+  const key=e=>e.id||e.getAttribute("oninput")||"",all=()=>{const b=document.getElementById(id);return b?[...b.querySelectorAll("input,select,textarea")].filter(e=>key(e)&&e.type!=="file"):[]};
+  const a=document.activeElement,was=all().map(e=>[e,e.value,e.checked,e===a?[e.selectionStart,e.selectionEnd]:0]);
+  draw();
+  const now=new Map(all().map(e=>[key(e),e]));
+  was.forEach(([old,v,c,at])=>{const e=now.get(key(old));if(!e||e===old)return;e.value=v;e.checked=c;if(at){e.focus({preventScroll:true});try{e.setSelectionRange(at[0],at[1])}catch(x){}}});
 }
 
 // ═══ 뷰: 시장 ═══
@@ -1379,18 +1418,19 @@ let _pfP=null;
 function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=e1cf6fd702";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load the portfolio. Please refresh.</div>'})}
 // ═══ 뷰: 계산기 ═══
+const calcIn=(id,name)=>`<label class="calcf"><span>${name}</span><input id="${id}" inputmode="decimal" autocomplete="off"/></label>`;
 window.calcExample=(k)=>{const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v};if(k==="r"){set("r_buy",180);set("r_sell",200);set("r_qty",10);calcReturn()}else if(k==="c"){set("c_p",1000);set("c_r",8);set("c_y",10);calcCompound()}else if(k==="d"){set("d_inv",10000);set("d_y",4);calcDiv()}};
 function renderCalc(){
   document.getElementById("app").innerHTML=`<h1>Investment calculators</h1><p class="lede">Quickly calculate returns, compound growth, and dividends. New here? Try the example in each calculator <b>Load example</b>below.</p>
   <div class="card" style="margin-bottom:16px;padding:20px"><h2 style="margin-bottom:8px">Return calculator</h2><div class="calchint"><b>How to use</b> · Enter the purchase price, current price (or sale price), and share count to calculate profit/loss and return.<br/><b>Example</b> · Buy at $180, current price $200, 10 shares → <b style="color:var(--up)">+$200 (+11.1%)</b></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><input id="r_buy" placeholder="Purchase price" inputmode="decimal" style="flex:1;min-width:100px;padding:10px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><input id="r_sell" placeholder="Current price / sale price" inputmode="decimal" style="flex:1;min-width:100px;padding:10px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><input id="r_qty" placeholder="Shares" inputmode="decimal" style="width:90px;padding:10px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/></div>
-    <div style="display:flex;gap:8px"><button class="btn-sm" onclick="calcReturn()">Calculate</button><button class="btn-g" onclick="calcExample('r')">Load example</button></div><div id="r_out" style="margin-top:12px"></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${calcIn("r_buy","Purchase price ($)")}${calcIn("r_sell","Current or sale price ($)")}${calcIn("r_qty","Shares")}</div>
+    <div style="display:flex;gap:8px"><button class="btn-sm" onclick="calcReturn()">Calculate</button><button class="btn-g" onclick="calcExample('r')">Load example</button></div><div id="r_out" role="status" style="margin-top:12px"></div></div>
   <div class="card" style="margin-bottom:16px;padding:20px"><h2 style="margin-bottom:8px">Compound growth calculator</h2><div class="calchint"><b>How to use</b> · Enter your principal, expected annual return (%), and investment period (years) to calculate future value with compounding.<br/><b>Example</b> · $1,000 principal, 8% annual return, 10 years → <b>About $2,159</b> (2.16x your principal)</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><input id="c_p" placeholder="Principal ($)" inputmode="decimal" style="flex:1;min-width:90px;padding:10px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><input id="c_r" placeholder="Annual return (%)" inputmode="decimal" style="flex:1;min-width:90px;padding:10px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><input id="c_y" placeholder="Period (years)" inputmode="decimal" style="width:90px;padding:10px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/></div>
-    <div style="display:flex;gap:8px"><button class="btn-sm" onclick="calcCompound()">Calculate</button><button class="btn-g" onclick="calcExample('c')">Load example</button></div><div id="c_out" style="margin-top:12px"></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${calcIn("c_p","Principal ($)")}${calcIn("c_r","Annual return (%)")}${calcIn("c_y","Period (years)")}</div>
+    <div style="display:flex;gap:8px"><button class="btn-sm" onclick="calcCompound()">Calculate</button><button class="btn-g" onclick="calcExample('c')">Load example</button></div><div id="c_out" role="status" style="margin-top:12px"></div></div>
   <div class="card" style="padding:20px"><h2 style="margin-bottom:8px">Dividend income calculator</h2><div class="calchint"><b>How to use</b> · Enter your investment amount and annual dividend yield (%) to calculate annual · quarterly · monthly dividends.<br/><b>Example</b> · $10,000 invested, 4% dividend yield → <b>$400/year</b> · $100/quarter · about $33/month</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><input id="d_inv" placeholder="Investment amount ($)" inputmode="decimal" style="flex:1;min-width:100px;padding:10px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/><input id="d_y" placeholder="Dividend yield (%)" inputmode="decimal" style="flex:1;min-width:100px;padding:10px 12px;border-radius:9px;border:1.5px solid var(--line-d);background:var(--card);color:var(--ink)"/></div>
-    <div style="display:flex;gap:8px"><button class="btn-sm" onclick="calcDiv()">Calculate</button><button class="btn-g" onclick="calcExample('d')">Load example</button></div><div id="d_out" style="margin-top:12px"></div></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${calcIn("d_inv","Investment ($)")}${calcIn("d_y","Dividend yield (%)")}</div>
+    <div style="display:flex;gap:8px"><button class="btn-sm" onclick="calcDiv()">Calculate</button><button class="btn-g" onclick="calcExample('d')">Load example</button></div><div id="d_out" role="status" style="margin-top:12px"></div></div>`;
 }
 const outBox=(html)=>`<div style="background:var(--soft);border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.7">${html}</div>`;
 window.calcReturn=()=>{const b=parseFloat(document.getElementById("r_buy").value),s=parseFloat(document.getElementById("r_sell").value),q=parseFloat(document.getElementById("r_qty").value)||1;if(!b||!s)return;const pnl=(s-b)*q,pct=(s-b)/b*100;const col=pnl>=0?"var(--up)":"var(--down)";document.getElementById("r_out").innerHTML=outBox(`Profit/loss: <b style="color:${col};font-family:Inter">${pnl>=0?"+":""}$${fmt(pnl)}</b> · Return: <b style="color:${col};font-family:Inter">${pct>=0?"+":""}${fmt(pct)}%</b>`)};
@@ -1887,18 +1927,91 @@ function setDocMeta(){
     try{gaPage()}catch(e){}
   }catch(e){}
 }
+// ═══ 주소와 뒤로가기 ═══
+// 화면을 옮기면 방문 기록을 하나 더해 뒤로가기로 앞 화면에 돌아가고, 보던 탭과 위치를 되살림.
+// 창(뉴스 읽기·로그인·주문 등)을 열 때도 하나 더해, 휴대폰의 뒤로가기가 사이트를 떠나지 않고 창만 닫음.
+// history.state: k 화면 번호, tab 종목 탭, q 찾지 못한 검색어, dlg 열린 창 수
+const _nav={rep:true,k:"",sym:"",pos:{},left:false,wait:0,dl:[]};
+function routeUrl(){
+  const b="/en/";
+  if(state.view==="stock")return state.symbol?b+"stock/"+state.symbol:b+"#stock";
+  return b+(state.view&&state.view!=="home"?"#"+state.view:"");
+}
+const navHere=()=>location.pathname+location.hash===routeUrl();
+function toY(y){try{window.scrollTo({top:y,left:0,behavior:"instant"})}catch(e){window.scrollTo(0,y)}}
+// 화면을 떠날 때: 보던 위치를 적어 둠
+function navLeave(){if(_nav.left)return;_nav.left=true;if(_nav.k)_nav.pos[_nav.k]=Math.round(window.scrollY);const c=_seen.get(_nav.sym);if(c)c.t=Date.now()}
 function syncHash(){try{
-  if(state.view==="stock"&&state.symbol){var p="/en/stock/"+state.symbol;if(location.pathname!==p||location.hash)history.replaceState(null,"",p);}
-  else if(state.view&&state.view!=="home"){var h="#"+state.view;if(location.hash!==h||location.pathname!=="/en/")history.replaceState(null,"","/en/"+h);}
-  else{if(location.pathname!=="/en/"||location.hash)history.replaceState(null,"","/en/");}
+  if(_nav.wait||!window._bootT)return; // 창을 닫아 되돌아가는 중(끝나면 다시 불림)이거나, 아직 처음 주소를 읽기 전
+  const st=history.state||{},here=navHere(),tab=state.view==="stock"&&state.tab!=="overview"?state.tab:"",q=state.view==="stock"&&!state.symbol?state.q||"":"";
+  _nav.left=false;_nav.sym=state.view==="stock"?state.symbol:"";
+  if(here&&st.k){_nav.k=st.k;if((st.tab||"")!==tab||(st.q||"")!==q)history.replaceState({...st,tab,q},"");return}
+  const next={k:_nav.rep&&st.k?st.k:Date.now().toString(36)+Math.random().toString(36).slice(2,6),tab,q,dlg:0};
+  if(here)history.replaceState(next,"");
+  else if(_nav.rep||st.dlg)history.replaceState(next,"",routeUrl()); // 처음 열 때·뒤로 왔을 때·창 안에서 옮길 때는 지금 기록을 바꿈
+  else history.pushState(next,"",routeUrl());
+  _nav.k=next.k;if(!here&&!_nav.rep)toY(0);
 }catch(e){}}
-function routeFromHash(){
-  const h=decodeURIComponent((location.hash||"").replace(/^#/,"")).trim();
-  if(h){if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym);return}}if(h==="market"){switchView("home");return}const vs=["home","watchlist","portfolio","paper","calc","alerts","my","cal","compare","news","map"];if(h==="board"){switchView("my");return}if(vs.includes(h)){switchView(h);return}loadStock(h.toUpperCase());return}
+function routeFromHash(back){
+  let h="";try{h=decodeURIComponent((location.hash||"").replace(/^#/,"")).trim()}catch(e){}
+  if(h){
+    if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym,back);return}}
+    if(h==="stock"&&back&&back.q){loadStock(back.q,back);return}
+    if(h==="market"||h==="stock"||/^(ct|loginerr)=/.test(h)){switchView("home");return}
+    if(h==="board"){switchView("my");return}
+    if(["home","watchlist","portfolio","paper","calc","alerts","my","cal","compare","news","map"].includes(h)){switchView(h);return}
+    loadStock(h.toUpperCase(),back);return}
   var mp=(location.pathname||"").match(/^\/en\/stock\/([A-Za-z0-9.]{1,6})\/?$/);
-  if(mp){loadStock(mp[1].toUpperCase());return}
+  if(mp){loadStock(mp[1].toUpperCase(),back);return}
   switchView("home")}
 window.routeFromHash=routeFromHash;
+// 주소에 맞는 화면을 열고 위치를 되살림(방문 기록은 늘리지 않음)
+function navRoute(){const s=history.state||{};_nav.rep=true;try{routeFromHash(s)}finally{_nav.rep=false}restoreY(_nav.pos[s.k]||0)}
+let _rsT=0;
+function restoreY(y){ // 자료가 채워지며 화면이 길어지는 동안 맞춤. 이용자가 움직이면 바로 멈춤
+  clearTimeout(_rsT);const t0=Date.now(),ev=["wheel","touchstart","mousedown","keydown"],stop=()=>{clearTimeout(_rsT);ev.forEach(n=>removeEventListener(n,stop,true))};let h=0,same=0;
+  ev.forEach(n=>addEventListener(n,stop,{capture:true,passive:true}));
+  (function step(){
+    if(Math.abs(window.scrollY-y)>2)toY(y);
+    const H=document.documentElement.scrollHeight;same=H===h&&Math.abs(window.scrollY-y)<=2?same+1:0;h=H;
+    if(!y||same>=4||Date.now()-t0>3000)stop();else _rsT=setTimeout(step,150);
+  })();
+}
+const DLG={newsReader:()=>closeNewsReader(),evInfoBg:e=>e.remove(),proModal:()=>hidePro(),inviteModal:()=>closeInvite(),briefModal:()=>closeBrief(),acctModal:()=>closeAcct(),axSheet:()=>axClose(),ppSheet:()=>closeSheet(),ppConfirmBg:e=>e.classList.remove("show")};
+const dlgOpen=id=>{const e=document.getElementById(id);return !!e&&(id==="evInfoBg"||id==="axSheet"||e.classList.contains("show"))};
+// 열린 창 수와 방문 기록을 맞춤: 새 창이 열리면 기록을 더하고, ✕로 닫으면 그만큼 되돌아감
+function dlgSync(){
+  if(_nav.wait)return;
+  _nav.dl=_nav.dl.filter(dlgOpen);for(const id in DLG)if(!_nav.dl.includes(id)&&dlgOpen(id))_nav.dl.push(id);
+  try{
+    const st=history.state||{},n=_nav.dl.length,d=st.dlg||0;
+    if(n>d)for(let i=d+1;i<=n;i++)history.pushState({...st,dlg:i},"");
+    else if(n<d){_nav.wait=setTimeout(navBack,1000);history.go(n-d)}
+  }catch(e){}
+}
+function navBack(){clearTimeout(_nav.wait);_nav.wait=0;syncHash();dlgSync()}
+function navPop(){
+  if(_nav.wait){navBack();return}
+  const s=history.state||{};
+  _nav.dl=_nav.dl.filter(dlgOpen);
+  while(_nav.dl.length>(s.dlg||0)){const id=_nav.dl.pop();try{DLG[id](document.getElementById(id))}catch(e){}}
+  if((s.dlg||0)>_nav.dl.length)try{history.replaceState({...s,dlg:_nav.dl.length},"")}catch(e){} // 앞으로 가기로 온, 이미 닫힌 창의 기록
+  if(s.k&&s.k===_nav.k)return; // 같은 화면에서 창만 닫힘
+  navLeave();navRoute();
+}
+function navInit(){
+  _nav.rep=false;
+  try{const s=history.state||{};if(s.dlg)history.replaceState({...s,dlg:0},"");
+    const nt=(performance.getEntriesByType("navigation")[0]||{}).type;_nav.pos=JSON.parse(sessionStorage.getItem("axPos")||"{}")||{};
+    if((nt==="back_forward"||nt==="reload")&&_nav.pos[s.k])restoreY(_nav.pos[s.k]);
+  }catch(e){}
+  addEventListener("popstate",navPop);
+  addEventListener("hashchange",()=>{if(!_nav.wait&&!navHere()){navLeave();navRoute()}});
+  addEventListener("pagehide",()=>{try{_nav.left=false;navLeave();_nav.left=false;const p=Object.entries(_nav.pos).slice(-40);sessionStorage.setItem("axPos",JSON.stringify(Object.fromEntries(p)))}catch(e){}});
+  try{const mo=new MutationObserver(l=>{l.forEach(m=>m.addedNodes.forEach(e=>{if(DLG[e.id])mo.observe(e,{attributes:true,attributeFilter:["class"]})}));dlgSync()});
+    mo.observe(document.body,{childList:true});for(const id in DLG){const e=document.getElementById(id);if(e)mo.observe(e,{attributes:true,attributeFilter:["class"]})}
+  }catch(e){}
+}
 
 // ═══ 종목 비교 ═══
 function cmpTable(list){
@@ -1932,7 +2045,7 @@ window.addCompare=()=>{const el=document.getElementById("cmpIn");let t=(el&&el.v
 window.delCompare=(t)=>{setList("compare",getList("compare").filter(x=>x!==t));renderCompare()};
 window.exportPortfolioCSV=()=>{const p=getList("portfolio");if(!p.length)return;const rows=[["Ticker","Shares","Average cost (USD)","Current price (USD)","Market value (USD)","Gain or loss (USD)","Return (%)"]];p.forEach(h=>{const q=pQ[h.ticker];const pnl=q?(q.price-h.price)*h.qty:"";const pct=q?((q.price-h.price)/h.price*100).toFixed(2):"";rows.push([h.ticker,h.qty,h.price,q?q.price:"",q?(q.price*h.qty).toFixed(2):"",pnl===""?"":pnl.toFixed(2),pct])});const csv="\ufeff"+rows.map(r=>r.join(",")).join("\r\n");const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="astroiron_portfolio.csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 window.addCompareTicker=(t)=>{t=(t||"").toUpperCase();const list=getList("compare");if(!/^[A-Z0-9.]{1,6}$/.test(t)||list.includes(t)||list.length>=3){closeAc();return}list.push(t);setList("compare",list);closeAc();renderCompare()};
-function bindCompareSearch(){const inp=document.getElementById("cmpIn");if(!inp)return;inp.addEventListener("input",()=>{window._acMode="compare";clearTimeout(acTimer);const q=inp.value.trim();if(!q){closeAc();return}showLocalAc(q);acTimer=setTimeout(()=>doAutocomplete(q),180)});acAria(inp);inp.addEventListener("focus",()=>{loadSearchIndex();window._acMode="compare";const q=inp.value.trim();if(q)showLocalAc(q)});inp.addEventListener("keydown",e=>{if(e.key==="Enter"){if(acSel>=0&&acItems[acSel]){addCompareTicker(acItems[acSel].symbol)}else addCompare()}else if(e.key==="ArrowDown"){acSel=Math.min(acSel+1,acItems.length-1);paintAc()}else if(e.key==="ArrowUp"){acSel=Math.max(acSel-1,0);paintAc()}else if(e.key==="Escape")closeAc()})}
+function bindCompareSearch(){bindAc("cmpIn","compare",()=>addCompare())}
 
 // ═══ 라우터 ═══
 // ═══ 뷰: 캘린더 (월 그리드 · 경제일정 + 개인일정) ═══
@@ -2063,10 +2176,12 @@ function ppSession(now){
   if(m>=240&&m<570)return{k:"pre",t:"Pre-market"};if(m>=570&&m<end)return{k:"reg",t:kind==="half"?"Regular session (1 p.m. close)":"Regular session"};
   if(m>=end&&m<end+240)return{k:"post",t:"After-hours"};return{k:"closed",t:"Market closed"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=0a2db64583";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=d038f30d81";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load paper trading. Please refresh.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){
+  if(!navHere())navLeave();
+  if(state.view!=="stock"&&state.loading){_lsN++;state.loading=false} // 받는 중에 다른 화면으로 옮기면 그 답은 버림
   if(state.view!=="home")stopHomePoll();
   if(state.view!=="news")stopNewsPoll();
   const nv=/^(watchlist|portfolio|alerts|paper|compare|calc)$/.test(state.view)?"my":state.view;
@@ -2093,7 +2208,7 @@ function render(){
 }
 window.render=render;
 window.switchView=(v)=>{state.view=v;state.error=null;closeAc();render()};
-window.goHome=()=>{state.symbol="";state.error=null;state.data=null;state.tab="overview";closeAc();switchView("home")};
+window.goHome=()=>{state.symbol="";state.q=null;state.error=null;state.data=null;state.tab="overview";closeAc();switchView("home")};
 
 // ═══ 다크모드 ═══
 function applyTheme(t){document.documentElement.setAttribute("data-theme",t);localStorage.setItem("theme",t);paintStars();paintParticles()}
@@ -2128,7 +2243,7 @@ function grantPro(days,msg){try{var cur=+localStorage.getItem("proExp")||0;var b
 function flushInviteCredit(){try{var ref=localStorage.getItem("pendingInvite");if(!ref)return;if(!(_fb&&_fb.ready&&_fb.db&&firebase&&firebase.firestore))return;_fb.db.collection("invites").doc(String(ref).slice(0,40)).set({count:firebase.firestore.FieldValue.increment(1),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).then(function(){localStorage.removeItem("pendingInvite")}).catch(function(){})}catch(e){}}
 function handleRef(){try{
   var u=new URL(location.href);var ref=u.searchParams.get("ref");if(!ref)return;
-  u.searchParams.delete("ref");history.replaceState(null,"",u.pathname+(u.search||"")+(u.hash||""));
+  u.searchParams.delete("ref");history.replaceState(history.state,"",u.pathname+(u.search||"")+(u.hash||""));
   if(ref===myRefCode()||localStorage.getItem("refWelcomed"))return;
   localStorage.setItem("refWelcomed","1");localStorage.setItem("referredBy",ref);localStorage.setItem("pendingInvite",ref);
   if(!isPro())grantPro(3,"Invite link welcome! You received 3 days of PRO");
@@ -2220,7 +2335,7 @@ async function initFirebase(){
     try{
       _fb.auth=firebase.auth();
       try{await _fb.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}catch(e){}
-      _fb.auth.onAuthStateChanged(function(u){var _pu=_fb.user?_fb.user.uid:null;_fb.user=u||null;if((u?u.uid:null)!==_pu){try{if(state.view==="my")render()}catch(e){}}if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(!u)setSync("off");if(u){try{cloudPull().then(function(){try{if(state.view!=="board")render()}catch(e){}})}catch(e){}}});
+      _fb.auth.onAuthStateChanged(function(u){var _pu=_fb.user?_fb.user.uid:null;_fb.user=u||null;if((u?u.uid:null)!==_pu){try{if(state.view==="my")render()}catch(e){}}if(u){try{localStorage.setItem("fbOn","1")}catch(e){}}try{updateAuthUI()}catch(e){}try{syncPremiumFromServer()}catch(e){}if(!u)setSync("off");if(u){try{cloudPull().then(function(){try{if(state.view!=="board")keepTyping("app",render)}catch(e){}})}catch(e){}}});
     }catch(e){}
     try{await _fb.db.enablePersistence({synchronizeTabs:true})}catch(e){}
     try{if(state.view==="my")render()}catch(e){}
@@ -2430,8 +2545,6 @@ function storeNote(kind){return '<div class="ud-note" role="status" data-ud="'+(
 function updateSyncUI(){document.querySelectorAll("[data-ud]").forEach(function(el){var h=noteInner(el.getAttribute("data-ud"));if(el._h!==h){el._h=h;el.innerHTML=h}})}
 function updateAuthUI(){var el=document.getElementById("authBtn");if(!el)return;if(_fb&&_fb.user){var nm=_fb.user.displayName||_fb.user.email||"My account";el.textContent="☁ "+String(nm).split(" ")[0].slice(0,10);el.title="Click to log out";}else{el.textContent="Sign in";el.title="Sign in with Google · Sync across devices";}el.style.display=""}
 // ═══ 시작(부트) · 방탄 ═══
-try{window.addEventListener("hashchange",()=>routeFromHash())}catch(e){}
-try{window.addEventListener("popstate",()=>routeFromHash())}catch(e){}
 window._deferredPrompt=null;
 try{window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window._deferredPrompt=e;var b=document.getElementById("installBtn");if(b)b.style.display=""})}catch(e){}
 window.pwaInstall=async function(){var e=window._deferredPrompt;if(!e){toast("Use “Add to Home Screen/Install app” in your browser menu");return}try{e.prompt();await e.userChoice}catch(_){}window._deferredPrompt=null;var b=document.getElementById("installBtn");if(b)b.style.display="none"};
@@ -2442,9 +2555,11 @@ function _boot(){
   // 1) 무조건 화면부터 그린다 (다른 무엇도 이걸 막지 못하게)
   try{handleRef()}catch(e){}
   try{applyThemeIcon()}catch(e){}
-  try{ if((location.pathname&&location.pathname!=="/en/"&&location.pathname!=="/en/index.html")||(location.hash&&location.hash.length>1)){routeFromHash()}else{render()} }
+  try{ if((location.pathname&&location.pathname!=="/en/"&&location.pathname!=="/en/index.html")||(location.hash&&location.hash.length>1)){routeFromHash(history.state||{})}else{render()} }
   catch(e){ try{state.view="home";render()}catch(_){ try{document.getElementById("app").innerHTML='<div style="padding:40px;text-align:center;color:#888">Could not load the page. Refresh and try again.</div>'}catch(__){} } }
   // 2) 부가기능은 렌더 이후, 각각 격리 (하나가 실패해도 앱은 뜬다)
+  try{ document.documentElement.classList.remove("rt") }catch(e){}
+  try{ navInit() }catch(e){}
   try{ if(getList("alerts").filter(a=>!a.done).length)startAlertPoll() }catch(e){}
   try{ checkEconReminders() }catch(e){}
   try{ if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})} }catch(e){}

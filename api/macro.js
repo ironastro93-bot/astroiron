@@ -4,6 +4,7 @@
 // 키 없으면 503 + 안내. 앱은 죽지 않음.
 
 import { yQuotes } from "./_fin_live.js";
+import { allowRead, clientIp } from "./_ratelimit.js";
 
 const FRED = "https://api.stlouisfed.org/fred/series/observations";
 const KEY = process.env.FRED_API_KEY;
@@ -84,10 +85,11 @@ async function fetchYahoo(sym) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin","*");
-  res.setHeader("Access-Control-Allow-Methods","GET,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers","Content-Type");
-  if(req.method==="OPTIONS")return res.status(204).end();
+  if (req.method === "OPTIONS") return res.status(204).end();
+  if (!(await allowRead("macro:" + clientIp(req), 120, 60))) {
+    res.setHeader("Retry-After", "60"); res.setHeader("Cache-Control", "no-store");
+    return res.status(429).json({ error: "요청이 너무 많아요. 1분쯤 뒤에 다시 시도해 주세요.", limited: true });
+  }
   const { group } = req.query;
   if (!KEY && !(SERIES[group] || []).every((x) => x[3] === "yahoo")) return res.status(503).json({ error: "거시 데이터 서버가 설정되지 않았어요. 운영자: FRED_API_KEY를 등록해 주세요.", noKey: true });
 

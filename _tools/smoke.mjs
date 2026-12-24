@@ -5,6 +5,7 @@
 //   node _tools/smoke.mjs --flows              + 관심종목·알림·포트폴리오·모의투자 실제 조작(한·영, 새 프로필, 로그인 없음)
 //   node _tools/smoke.mjs --no-http --flows    기능 흐름만
 //   node _tools/smoke.mjs --no-http --flows --lang ko   한 언어만(en과 동시에 돌리면 절반 시간). --part 1/2 · 2/2로 더 나눌 수 있음
+//   node _tools/smoke.mjs --no-http --flows --only 뒤로가기   이름에 그 글이 있는 흐름만
 //   node _tools/smoke.mjs --base http://localhost:5174 --sample 0
 //
 // 지키는 것
@@ -19,6 +20,7 @@ import { join } from "node:path";
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const BASE = String(opt("--base", "https://astroiron.com")).replace(/\/$/, "");
+const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)/.test(BASE);
 const SAMPLE = +opt("--sample", 15);
 const BROWSER = argv.includes("--browser");
 const GAP = 250; // 요청 사이 간격(ms)
@@ -150,7 +152,9 @@ async function browserChecks() {
   try {
     const port = await ownPort(prof), ver = port;
     if (!ver) return record("브라우저", "Chrome 시작", false, "디버깅 포트 응답 없음");
+    const [pi, pn] = opt("--part", "1/1").split("/").map(Number); let n = 0;
     for (const width of [375, 1440]) for (const p of B_PAGES) {
+      if (n++ % pn !== pi - 1) continue; // --part 1/2: 나눠서 동시에 돌릴 때
       const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
       const c = await cdpConnect(t.webSocketDebuggerUrl);
       const errs = [], bad = [], warn = [];
@@ -212,7 +216,7 @@ async function flowChecks() {
     const BAD = /\bNaN\b|undefined|\[object Object\]/;
     const [pi, pn] = opt("--part", "1/1").split("/").map(Number); let fi = 0; // --part 1/2: 나눠서 동시에 돌릴 때
     async function flow(name, fn) {
-      if (fi++ % pn !== pi - 1) return;
+      if (argv.includes("--only") ? !name.includes(opt("--only")) : fi++ % pn !== pi - 1) return; // --only 글: 이름에 그 글이 있는 흐름만
       errs.length = 0; let why = "";
       try { why = (await fn()) || ""; } catch (e) { why = "실행 오류: " + e.message; }
       if (!why && errs.length) why = "스크립트 예외: " + errs.slice(0, 2).join(" | ");
@@ -310,6 +314,60 @@ async function flowChecks() {
         if (!(await waitFor(`/\\$[0-9]/.test((document.querySelector("#acBox .ac-px")||{}).innerText||"")`, 9000))) return "추천에 현재가가 안 나옴";
         await type("zqxjkv"); if (!(await waitFor(`!!document.querySelector("#acBox .ac-none")`, 9000))) return "결과 없음 안내가 없음";
       });
+      const at = () => ev("location.pathname+location.hash"), arrive = (p, ms = 5000) => waitFor(`location.pathname+location.hash===${JSON.stringify(p)}&&!_nav.wait`, ms), back = async (p) => { await ev("history.back()"); return arrive(p); };
+      const ready = (sym) => waitFor(`!!state.data&&state.data.symbol==="${sym}"&&!!state.data.quote&&location.pathname==="${pre}/stock/${sym}"`);
+      await flow(`${lang} 뒤로가기: 앞 화면·보던 탭·위치로 돌아감, 앞으로 가기`, async () => {
+        const H = pre + "/", N = pre + "/stock/NVDA";
+        await nav(H); if (!(await waitFor(`document.querySelectorAll('#app [onclick^="loadStock("]').length>3&&document.documentElement.scrollHeight>2200`))) return "홈이 다 뜨지 않음";
+        await sleep(1500); await ev(`scrollTo({top:1200,behavior:"instant"})`); await sleep(200); const n = await ev("history.length");
+        await ev(`loadStock("NVDA")`); if (!(await ready("NVDA"))) return "종목 화면이 안 열림";
+        if ((await ev("scrollY")) > 40) return "새 화면이 맨 위에서 시작하지 않음";
+        await ev(`stab("chart")`); await ev(`switchView("news")`); await sleep(300);
+        if ((await at()) !== H + "#news" || (await ev("history.length")) !== n + 2) return "방문 기록이 맞지 않음: " + (await at()) + ", " + ((await ev("history.length")) - n) + "개";
+        if (!(await back(N))) return "뉴스에서 뒤로 갔는데 종목이 아님: " + (await at());
+        const s = await ev(`[state.view,state.symbol,state.tab,!!state.data,!!document.querySelector("#chSvg,.sd-tabs")]`); if (s.join() !== "stock,NVDA,chart,true,true") return "보던 탭이 되살아나지 않음: " + s;
+        if (!(await back(H)) || !(await waitFor(`state.view==="home"&&Math.abs(scrollY-1200)<60`, 5000))) return "홈의 보던 위치로 돌아가지 않음: " + (await at()) + " " + (await ev("scrollY"));
+        await ev("history.forward()"); if (!(await arrive(N)) || (await ev("state.tab")) !== "chart") return "앞으로 가기가 안 됨";
+      });
+      await flow(`${lang} 뒤로가기: 열린 창만 닫고 화면은 그대로`, async () => {
+        const N = pre + "/#news", shown = (id) => ev(`dlgOpen("${id}")`), d = () => ev("(history.state||{}).dlg||0");
+        await nav(pre + "/"); await ev(`switchView("news")`); await sleep(400);
+        await ev("openInvite()"); await sleep(300); if (!(await shown("inviteModal")) || (await d()) !== 1) return "창을 열어도 방문 기록이 늘지 않음";
+        if (!(await back(N)) || (await shown("inviteModal")) || (await ev("document.body.style.overflow")) || (await ev("state.view")) !== "news") return "뒤로가기로 창만 닫히지 않음";
+        await ev("openInvite()"); await sleep(300); await clickOn("closeInvite()"); await sleep(500); if ((await d()) !== 0 || (await shown("inviteModal"))) return "✕로 닫은 뒤 방문 기록이 남음";
+        await ev("openInvite();openBrief()"); await sleep(300); if ((await d()) !== 2) return "창 두 개의 기록이 맞지 않음";
+        await back(N); if (!(await shown("inviteModal")) || (await shown("briefModal"))) return "위에 있는 창부터 닫히지 않음"; await back(N); if (await shown("inviteModal")) return "아래 창이 안 닫힘";
+        await ev("openInvite()"); await sleep(300); await ev(`closeInvite();loadStock("AAPL")`); if (!(await ready("AAPL"))) return "창에서 종목으로 가지 못함";
+        if (!(await back(N)) || (await ev("state.view")) !== "news") return "창에서 연 종목에서 뒤로 가면 앞 화면이 아님: " + (await at());
+        await ev(`switchView("paper")`); if (!(await waitFor(`typeof openSheet==="function"`))) return "모의투자를 못 불러옴"; await ev(`window._fin=finApi;window.finApi=(...x)=>new Promise(r=>setTimeout(r,250)).then(()=>_fin(...x));openSheet("buy","AAPL")`); if (!(await waitFor(`dlgOpen("ppSheet")&&history.state.dlg===1`, 6000))) return "주문 창 기록이 없음";
+        if (!(await back(pre + "/#paper")) || (await shown("ppSheet"))) return "뒤로가기로 주문 창이 안 닫힘"; await sleep(1200); await ev("window.finApi=_fin;1"); // 시세가 늦게 와도 닫은 창이 다시 열리면 안 됨
+        if (await shown("ppSheet")) return "닫은 주문 창이 시세를 받은 뒤 다시 열림"; if ((await d()) !== 0 || (await at()) !== pre + "/#paper") return "주문 창을 닫은 뒤 화면이 바뀜";
+      });
+      await flow(`${lang} 종목을 연달아 고르면 마지막 종목, 치는 동안 주소 그대로, 목록은 Esc·Tab으로 닫힘`, async () => {
+        await nav(pre + "/"); await ev(`loadStock("MSFT");loadStock("TSLA")`); if (!(await ready("TSLA"))) return "마지막에 고른 종목이 안 열림: " + (await at());
+        await ev(`loadStock("AMD");switchView("calc")`); await sleep(2500); if ((await ev("state.view+state.loading")) !== "calcfalse" || (await at()) !== pre + "/#calc") return "받는 중에 옮긴 화면이 바뀜: " + (await at());
+        await ev(`loadStock("KO")`); if (!(await ready("KO"))) return "종목이 안 열림"; const u = await at();
+        await ev(`(()=>{const i=document.getElementById("tin");i.focus();i.value="appl";i.dispatchEvent(new Event("input",{bubbles:true}));render();return 1})()`); if ((await at()) !== u || (await ev("state.symbol+document.getElementById('tin').value")) !== "KOappl") return "검색어를 치면 주소·종목이 바뀜: " + (await at());
+        const key = async (k, code) => { for (const type of ["rawKeyDown", "keyUp"]) await c.send("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: code }); await sleep(200); }, open = () => ev(`!!document.getElementById("acBox")`);
+        await ev(`(()=>{const i=document.getElementById("tin");i.focus();i.dispatchEvent(new Event("input",{bubbles:true}));return 1})()`); if (!(await open())) return "추천 목록이 안 열림";
+        await ev(`loadPart("peers")`); if (!(await ev(`document.activeElement.id==="tin"&&document.getElementById("tin").value==="appl"`)) || !(await open())) return "자료가 늦게 오면 검색칸에서 쓰던 글이 끊김";
+        await key("Escape", 27); await sleep(1500); if (await open()) return "Esc로 닫은 목록이 다시 열림"; await key("ArrowDown", 40); if (!(await open())) return "아래 화살표로 목록이 안 열림";
+        await key("Tab", 9); await key("Tab", 9); if (await open()) return "Tab으로 벗어나도 목록이 화면을 가림";
+        await ev(`loadStock("없는회사zq")`); await sleep(300); const e = await ev(`[document.querySelector("#app .err")?1:0,document.getElementById("tin").value]`); if (e.join() !== "1,없는회사zq") return "찾지 못한 안내가 없음: " + e; if (!(await back(u))) return "찾지 못한 화면에서 뒤로 가지 못함";
+        if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "알림 가격 칸이 없음"; await ev(`(()=>{const i=document.getElementById("alPrice");i.focus();i.value="123";return 1})()`); await ev(`loadPart("peers")`); if ((await ev(`document.activeElement.id+document.getElementById("alPrice").value`)) !== "alPrice123") return "자료가 늦게 오면 쓰던 알림 가격이 지워짐";
+      });
+      await flow(`${lang} 좁은 화면(320px) 넘침 없음, 계산기 칸 이름, 바로 들어온 주소의 첫 화면`, async () => {
+        await c.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+        try {
+          for (const [p, ok] of [["/#compare", `!!document.getElementById("cmpIn")`], ["/#calc", `!!document.getElementById("d_y")`], ["/stock/KO", `!!state.data&&!!state.data.quote`], ["/#cal", `document.getElementById("app").innerText.length>300`], ["/#my", `document.getElementById("app").innerText.length>60`]]) {
+            await nav(pre + p); if (!(await waitFor(ok))) return p + " 화면이 안 뜸"; await sleep(400); const w = await ev("document.documentElement.scrollWidth"); if (w > 321) return p + " 화면이 옆으로 넘침: " + w + "px";
+            if (p === "/#calc") { const no = await ev(`[...document.querySelectorAll("#app input")].filter(i=>!(i.labels&&i.labels[0]&&i.labels[0].innerText.trim())).length`); if (no) return "이름 없는 계산기 칸 " + no + "개"; await setIn("r_buy", "180"); await setIn("r_sell", "200"); await setIn("r_qty", "10"); await clickOn("calcReturn()"); if (!/200/.test(await ev(`document.getElementById("r_out").innerText`))) return "수익률 계산이 안 됨"; }
+          }
+          await c.send("Network.enable"); await c.send("Network.setBlockedURLs", { urls: ["*/js/app-*"] }); // 앱 파일이 늦을 때
+          await nav(pre + "/stock/NVDA"); const v = await ev(`[getComputedStyle(document.querySelector("#app>*")).visibility,document.title]`); if (v[0] !== "hidden" || !/^NVDA/.test(v[1])) return "앱이 뜨기 전에 홈 글이 보임: " + v;
+          await sleep(7600); if ((await ev(`getComputedStyle(document.querySelector("#app>*")).visibility`)) !== "visible") return "앱을 못 불러와도 글이 계속 가려짐";
+        } finally { await c.send("Network.setBlockedURLs", { urls: [] }); await c.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); }
+      });
       await flow(`${lang} 관심종목 순서·그룹, % 알림 계산·수정`, async () => {
         await nav(pre + "/#watchlist");
         const r = await ev(`(async()=>{setList("watchlist",[{ticker:"AAPL",name:"Apple"},{ticker:"KO",name:"Coca-Cola"}]);wlEdit();wlMove("KO",-1);wlSetGroup("KO","A<b>");wlEdit();wlPick("Ab");const n=document.querySelectorAll("#wlList li").length;wlPick("");return [getList("watchlist").map(x=>x.ticker+(x.g||"")).join(),n]})()`);
@@ -325,6 +383,8 @@ async function flowChecks() {
       await flow(`${lang} 캘린더: CPI·고용 일정, 목록 검색 / 차트 확대·이동`, async () => {
         await nav(pre + "/#cal"); if (!(await waitFor(`typeof ECON_EVENTS!=="undefined"&&["bls-cpi","bls-jobs","fomc"].every(k=>ECON_EVENTS.some(e=>String(e.rid||"").startsWith(k)&&e.at>Date.now()))`, 15000))) return "앞으로의 CPI·고용·FOMC 일정이 없음";
         const n = await ev(`(()=>{calView("list");calFind("CPI");const n=document.querySelectorAll("#cvUp .cv-it").length;calView("month");return n})()`); if (!n) return "CPI로 찾은 일정이 없음";
+        // 화면만 이 폴더 것이고 자료는 운영에서 읽을 때(배포 전 자동 시험), 운영 서버에 아직 없는 자료는 건너뜀
+        const cb = LOCAL && !(await ev(`fetch("/api/finance?type=release_cal").then(r=>r.json()).then(d=>Array.isArray(d.world))`)) ? "" : await ev(`(()=>{const T=Date.now(),o={};for(const b of ["ecb","boe","boj","bok","lpr"]){const x=ECON_EVENTS.filter(e=>String(e.rid||"").startsWith(b+"-")&&Date.parse(e.d)>T-864e5)[0];if(!x)return b+" 다음 일정 없음";evInfo(x.t);const p=document.getElementById("evInfoBg"),n=p?p.innerText.trim().length:0;if(p)p.remove();if(n<60)return b+" 설명이 안 열림";o[b]=x.d}return ECON_EVENTS.some((x,i)=>ECON_EVENTS.some((y,j)=>j>i&&x.d===y.d&&x.t===y.t))?"같은 일정이 두 번 나옴":""})()`); if (cb) return "중앙은행 일정: " + cb;
         await nav(pre + "/stock/NVDA"); if (!(await waitFor(`!!(window.state||state).data&&!!((state.data.candles||[]).length)`, 20000))) return "차트 자료가 없음";
         const z = await ev(`(()=>{stab("chart");const a=_ch.v.length;chStep("in");const b=_ch.v.length;chStep("old");return [a,b,state.co]})()`); if (!(z[1] < z[0] && z[2] > 0)) return "확대·이동이 안 됨: " + JSON.stringify(z);
       });

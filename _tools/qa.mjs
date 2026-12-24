@@ -2,6 +2,7 @@
 //
 //   node _tools/qa.mjs data                 금융 데이터: 응답 시간·오류, 갱신 지연, 빠진 값·이상한 값, 서로 맞는지
 //   node _tools/qa.mjs ai                   AI 서버 코드(가짜 응답, 무료): 잘림·재시도·예비 모델 전환·오류 처리
+//   node _tools/qa.mjs guard                서버 코드(가짜 응답, 무료): 요청 제한, 점검 기능 잠금, 응답 없는 상대, 알림 발송이 한 기기 때문에 멈추지 않는지
 //   node _tools/qa.mjs journey [--lang ko]  실제 조작: 검색→종목→관심→새로고침, 포트폴리오 백업·복원, 뉴스 지도, 캘린더
 //   node _tools/qa.mjs layout [--lang en]   휴대폰·태블릿·PC × 밝은·어두운 테마: 넘침·오류·읽기 어려운 글자
 //   node _tools/qa.mjs calls                첫 화면·종목 화면이 같은 데이터를 두 번 부르는지, 화면 전환 시간
@@ -80,6 +81,66 @@ async function ai() {
     r = await call("chat", lang, () => ({ status: 500 })); rec(`${lang} 모든 모델 장애 시 오류 안내`, !r.error ? JSON.stringify(r).slice(0, 120) : /UPSTREAM/.test(r.error) ? "외부 AI의 오류 원문이 이용자에게 보임" : !/받지 못했어요|could not answer/.test(r.error) ? "예상과 다른 안내: " + r.error : lang === "en" && /[가-힣]/.test(r.error) ? "영어 화면에 한국어 오류: " + r.error : "", r.error);
   }
   globalThis.fetch = real; console.error = ce;
+}
+// ── 서버 보호 장치: 바깥 요청은 모두 가짜 응답(실제 알림·결제·외부 호출 없음) ──
+async function guard() {
+  for (const k of Object.keys(process.env)) if (/API_KEY|SECRET|^KV_|^UPSTASH|^FIREBASE|^AI_|_MODEL$/.test(k)) delete process.env[k];
+  const { generateKeyPairSync } = await import("node:crypto");
+  Object.assign(process.env, { FINNHUB_API_KEY: "test", NVIDIA_API_KEY: "test", CRON_SECRET: "right-secret", KAKAO_REST_KEY: "test", FIREBASE_PROJECT_ID: "test",
+    FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ project_id: "test", client_email: "t@test", private_key: generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } }).privateKey }) });
+  const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s }), realTimeout = AbortSignal.timeout; let hits = [], plan = () => J({}), noLimit = 0;
+  AbortSignal.timeout = (ms) => realTimeout.call(AbortSignal, Math.max(20, ms / 100)); // 기다리는 시간을 100분의 1로
+  globalThis.fetch = (u, o = {}) => { u = String(u?.url || u); hits.push(u); if (!o.signal) noLimit++; const r = plan(u, o); return r === "hang" ? new Promise((_, no) => o.signal && o.signal.addEventListener("abort", () => no(o.signal.reason))) : Promise.resolve(r); };
+  const call = async (h, { q = {}, ip = "1.1.1.1", auth, cookie, method = "GET" } = {}) => { const r = { code: 200, head: {}, body: null };
+    const res = { status(s) { r.code = s; return res; }, setHeader(k, v) { r.head[k.toLowerCase()] = v; }, getHeader: (k) => r.head[k.toLowerCase()], json(o) { r.body = o; return res; }, send(b) { r.body = b; return res; }, end(b) { r.body = b ?? r.body; }, redirect(c, u) { r.code = c; r.head.location = u; }, get statusCode() { return r.code; }, set statusCode(v) { r.code = v; } };
+    await h({ method, query: q, url: "/x?" + new URLSearchParams(q), headers: { "x-forwarded-for": ip, ...(auth ? { authorization: "Bearer " + auth } : {}), ...(cookie ? { cookie } : {}) } }, res); return r; };
+  const fin = (await import("../api/finance.js")).default, many = async (n, o) => { let ok = 0, last; for (let i = 0; i < n; i++) { last = await call(fin, o); if (last.code !== 429) ok++; } return { ok, last }; };
+
+  let m = await many(320, { q: { type: "sparkline", symbol: "bad!" }, ip: "2.0.0.1" });
+  rec("화면용 자료는 한 사람이 1분에 300번까지", m.ok === 300 && m.last.code === 429 && m.last.head["retry-after"] && /1분/.test(m.last.body.error) ? "" : `${m.ok}번 뒤 ${m.last.code}`);
+  m = await call(fin, { q: { type: "sparkline", symbol: "bad!" }, ip: "2.0.0.2" }); rec("다른 사람은 영향 없음", m.code === 400 ? "" : "응답 " + m.code);
+  m = await many(70, { q: { type: "stock_og", t: "!!" }, ip: "2.0.0.3" }); rec("공유 이미지는 1분에 60번까지", m.ok === 60 ? "" : m.ok + "번");
+  const macro = (await import("../api/macro.js")).default, cd = { chart: { result: [{ timestamp: [1, 2], indicators: { quote: [{ close: [10, 11] }] }, meta: { regularMarketTime: 2 } }] } }; plan = () => J(cd);
+  const mc = []; for (let i = 0; i < 125; i++) mc.push((await call(macro, { q: { group: "commodity" }, ip: "2.0.0.5" })).code); rec("금리·환율·원자재는 나오고 1분에 120번까지", mc.filter((c) => c === 200).length === 120 && mc[124] === 429 ? "" : [...new Set(mc)].join("/") + " · 200이 " + mc.filter((c) => c === 200).length + "번");
+  { // 발표 일정: 출처 한 곳이 끊겨도 그 일정이 사라지지 않고, 빠진 목록은 오래 저장하지 않음
+    const now = Date.now, t0 = now(), day = new Date(t0 + 40 * 864e5), Y = day.getUTCFullYear(), M = day.getUTCMonth(), ymd = Y + String(M + 1).padStart(2, "0") + "15";
+    const MO = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][M], T = (s) => new Response(s);
+    const ics = (n) => `BEGIN:VEVENT\nDTSTART;TZID=US-Eastern:${ymd}T083000\nSUMMARY:${n}\nEND:VEVENT\n`, fed = `${Y} FOMC Meetings <div class="fomc-meeting__month"><strong>${MO}</strong></div><div class="fomc-meeting__date">14-15</div>`;
+    let down = true, skip = 0; plan = (u) => /bls\.ics/.test(u) ? T(ics("Consumer Price Index")) : /bea\.gov/.test(u) ? T(ics("Personal Income and Outlays")) : /federalreserve/.test(u) ? (down ? J({}, 500) : T(fed)) : T(`<p>${MO} ${Y} ${MO.slice(0, 3)}. 15, ${Y} 08:30 AM</p>`);
+    Date.now = () => now() + skip; const at = async (d, min) => { down = d; skip += min * 6e4; const r = await call(fin, { q: { type: "release_cal" }, ip: "2.0.0.6" }); return [r.body.events.filter((e) => /^fomc/.test(e.id)).length, r.body.events.length > 1, /s-maxage=300$/.test(r.head["cache-control"])].join(); };
+    const seen = [await at(true, 0), await at(false, 1), await at(false, 6), await at(true, 400), await at(false, 6)].join(" / "); Date.now = now;
+    rec("일정 출처 한 곳이 끊겨도 전에 받은 일정을 유지하고 5분 뒤 다시 받음", seen === "0,true,true / 0,true,true / 1,true,false / 1,true,true / 1,true,false" ? "" : seen);
+  }
+  m = await many(400, { q: { type: "daily_sitemap" }, ip: "2.0.0.4" }); rec("검색엔진이 읽는 페이지는 1분 400번도 막지 않음", m.ok === 400 ? "" : m.ok + "번에서 막힘");
+  plan = (u) => (/finnhub/.test(u) ? J([{ headline: "h", source: "s", url: "https://x.test/" + hits.length, datetime: 1 }]) : J({}));
+  const sym = (i) => "T" + String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + Math.floor(i / 26)), codes = []; hits = [];
+  for (let i = 0; i < 52; i++) codes.push((await call(fin, { q: { type: "news", symbol: sym(i) }, ip: "3.0.0.1" })).code);
+  const fh = hits.filter((u) => /finnhub/.test(u)).length; rec("한 사람이 공용 데이터 한도(1분 60회)를 다 쓰지 못함", fh === 45 && codes.filter((c) => c === 429).length === 7 ? "" : `새 요청 ${fh}회, 429 ${codes.filter((c) => c === 429).length}회`, "새 요청 45회까지");
+  const a = await call(fin, { q: { type: "news", symbol: sym(0) }, ip: "3.0.0.1" }), b = await call(fin, { q: { type: "news", symbol: "ZZ" }, ip: "3.0.0.2" }); rec("한도를 넘어도 저장된 자료는 보이고 다른 사람은 새로 받음", a.code === 200 && a.body.news.length && b.code === 200 && b.body.news.length ? "" : a.code + "/" + b.code);
+  for (const t of ["aff_stats", "indexnow_cron"]) { const x = [await call(fin, { q: { type: t }, ip: "4.0.0.1" }), await call(fin, { q: { type: t }, ip: "4.0.0.1", auth: "wrong" })]; rec(t + ": 비밀값 없이는 거절", x.every((r) => r.code === 401) ? "" : x.map((r) => r.code).join("/")); }
+  const { secretOk, allow } = await import("../api/_ratelimit.js"), sec = (v) => secretOk({ headers: { authorization: v } });
+  rec("비밀값 확인", sec("Bearer right-secret") && !sec("Bearer right-secre") && !sec("Bearer right-secret2") && !sec("") && !secretOk({}) ? "" : "비교가 틀림");
+
+  const aiH = (await import("../api/ai.js")).default; hits = []; let g = await call(aiH);
+  rec("AI 상태 주소는 쓸 수 있는지와 회사 수만 알림", JSON.stringify(Object.keys(g.body)) === '["ok","ready","providers"]' && g.body.ready === true && g.body.providers === 1 && !hits.length ? "" : JSON.stringify(g.body).slice(0, 120));
+  for (const k of ["diag", "test"]) { g = await call(aiH, { q: { [k]: "1" } }); const w = await call(aiH, { q: { [k]: "1" }, auth: "wrong" }); rec(`AI 모델 점검(${k})은 비밀값 없이는 실행되지 않음`, g.code === 401 && w.code === 401 && !hits.length ? "" : `응답 ${g.code}/${w.code}, 외부 호출 ${hits.length}회`); }
+  plan = (u) => (/v1\/models/.test(u) ? J({ data: [] }) : J({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] })); g = await call(aiH, { q: { diag: "1" }, auth: "right-secret" }); rec("비밀값이 있으면 점검이 됨", g.code === 200 && g.body.nvidiaTest && g.body.nvidiaTest.ok ? "" : JSON.stringify(g.body).slice(0, 120));
+
+  plan = () => "hang"; const soc = (await import("../api/auth-social.js")).default, t0 = Date.now();
+  g = await call(soc, { q: { p: "kakao", code: "c", state: "s" }, cookie: "as_state=kakao.en.s" }); rec("로그인 회사가 응답하지 않으면 실패 안내로 돌아옴", g.code === 302 && /\/en\/#loginerr=failed/.test(g.head.location) && Date.now() - t0 < 3000 ? "" : g.code + " " + g.head.location);
+  process.env.UPSTASH_REDIS_REST_URL = "https://redis.test"; process.env.UPSTASH_REDIS_REST_TOKEN = "t";
+  const rl = await import("../api/_ratelimit.js?redis"); hits = []; const ok1 = await rl.allow("k", 1, 60), ok2 = await rl.allow("k", 1, 60); rec("횟수 저장소가 멈춰도 메모리로 계속 셈", ok1 && !ok2 && hits.length === 2 ? "" : [ok1, ok2, hits.length].join("/"));
+  hits = []; for (let i = 0; i < 25; i++) await rl.allowRead("r", 100, 60); rec("적게 쓰는 사람은 저장소를 거치지 않음", hits.length === 0 ? "" : hits.length + "회"); await rl.allowRead("r", 100, 60); rec("많이 쓰면 서버 전체가 함께 셈", hits.length === 1 ? "" : hits.length + "회");
+
+  // 알림: 가짜 기기 3대 중 1대가 응답하지 않아도 나머지는 받음
+  const dev = (i) => ({ document: { name: `projects/test/databases/(default)/documents/users/u${i}/devices/tok${i}`, fields: { lang: { stringValue: i === 3 ? "en" : "ko" } } } }), sent = [];
+  plan = (u, o) => { if (/oauth2\.googleapis/.test(u)) return J({ access_token: "a" }); if (/runQuery/.test(u)) return J(/"users"/.test(o.body) ? [1, 2, 3].map((i) => ({ document: { name: `projects/test/databases/(default)/documents/users/u${i}`, fields: { data: { mapValue: { fields: { watchlist: { arrayValue: { values: [{ mapValue: { fields: { ticker: { stringValue: "NVDA" } } } }] } } } } } } } })) : [1, 2, 3].map(dev));
+    if (/fcm\.googleapis/.test(u)) { const m = JSON.parse(o.body).message; if (m.token === "tok2") return "hang"; sent.push(m.token + ":" + m.data.title); return J({ name: "ok" }); }
+    if (/calendar\/earnings/.test(u)) { const d = /from=([\d-]+)/.exec(u)[1]; return J({ earningsCalendar: [{ symbol: "NVDA", date: d, hour: "amc" }] }); } if (/search_index/.test(u)) return J({ items: [["NVDA", "엔비디아", "NVIDIA"]] }); if (/redis/.test(u)) return J({ result: "OK" }); return J({}); };
+  for (const [n, f] of [["아침 브리핑", "push-daily"], ["실적 전날", "push-earnings"]]) { const h = (await import(`../api/${f}.js`)).default; sent.length = 0;
+    const no = await call(h, { ip: "5.0.0.1" }), r = await call(h, { ip: "5.0.0.1", auth: "right-secret" }); rec(`${n} 알림: 비밀값 없이는 거절, 한 기기가 멈춰도 나머지는 발송`, no.code === 401 && r.code === 200 && r.body.sent === 2 && r.body.failed === 1 && sent.length === 2 ? "" : JSON.stringify([no.code, r.code, r.body]).slice(0, 200), sent[0]); }
+  rec("서버가 바깥에 보낸 요청은 모두 시간 제한이 있음", noLimit ? noLimit + "회에 제한 없음" : "");
+  AbortSignal.timeout = realTimeout;
 }
 async function aiLive() {
   const [lang] = LANGS[0], q = await (await fetch(BASE + "/api/finance?type=quote&symbol=KO")).json();
@@ -188,9 +249,9 @@ async function calls() {
   for (const v of ["news", "cal", "watchlist", "home"]) r.push(v + " " + (await b.ev(`(async()=>{const t=performance.now();switchView("${v}");await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));return Math.round(performance.now()-t)})()`)) + "ms"); rec(`${L} 화면 전환 시간`, "", r.join(", "));
 }
 
-const run = { data, ai, "ai-live": aiLive, journey, layout, calls }[MODE];
-if (!run) { console.log("사용법: node _tools/qa.mjs data | ai | journey | layout | calls | ai-live  [--lang ko|en] [--base 주소] [--edge] [--max 초]"); process.exit(2); }
-console.log(`ASTRO IRON 품질 점검(${MODE}) · ${MODE === "ai" ? "로컬 코드" : BASE} · ${argv.includes("--edge") ? "Edge" : "Chrome"} · ${new Date().toISOString()}`);
+const run = { data, ai, guard, "ai-live": aiLive, journey, layout, calls }[MODE];
+if (!run) { console.log("사용법: node _tools/qa.mjs data | ai | guard | journey | layout | calls | ai-live  [--lang ko|en] [--base 주소] [--edge] [--max 초]"); process.exit(2); }
+console.log(`ASTRO IRON 품질 점검(${MODE}) · ${/^(ai|guard)$/.test(MODE) ? "로컬 코드" : BASE} · ${argv.includes("--edge") ? "Edge" : "Chrome"} · ${new Date().toISOString()}`);
 let done = false, ending = false; const end = async () => { if (ending) return; ending = true; await kill(); const f = out.filter((x) => x.bad).length, w = out.filter((x) => x.warn).length; console.log(`\n결과: ${out.length}개 중 실패 ${f} · 확인 필요 ${w}${done ? "" : " · 미완료(시간 초과 또는 중단)"}`); process.exit(f || !done ? 1 : 0); };
 process.on("SIGINT", end); process.on("SIGTERM", end); setTimeout(end, MAX);
 try { await run(); done = true; } catch (e) { console.log("중단: " + e.message); }

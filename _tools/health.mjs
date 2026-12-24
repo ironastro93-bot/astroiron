@@ -7,6 +7,7 @@
 // 이상이 있으면 1분 간격으로 3번까지 다시 확인하고, 계속 이상할 때만 실패로 본다. (실적 일정은 다시 열 때마다 빠진 종목을 이어 받으므로 이 과정에서 스스로 채워짐)
 // 지키는 것: 알림 발송 주소(/api/push-*)는 부르지 않는다. AI는 새 답변을 만들지 않고 이용자들이 받은 결과의 기록(/api/ai?stats=1)만 읽는다. 읽기만 하고, 요청 사이에 간격을 둔다.
 import { appendFileSync } from "node:fs";
+import { cbGaps } from "../api/_cb_dates.js";
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const BASE = String(opt("--base", "https://astroiron.com")).replace(/\/$/, ""), WAIT = +opt("--wait", 62) * 1000, TRIES = 3, DAY = 86400e3;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,6 +49,7 @@ const CHECKS = [
     need(!bad.length, bad.join(", ")); return S.join(", "); }],
   ["기업 공시(SEC)", async () => atLeast(((await api("filings&symbol=AAPL")).filings || []).length, 1, "공시")],
   ["경제 일정", async () => { const ev = ((await api("release_cal")).events || []).filter((e) => e.at > Date.now()); for (const [k, n] of [["bls-cpi", "CPI"], ["bls-jobs", "고용보고서"], ["bea-pce", "PCE"], ["fomc", "FOMC"]]) need(ev.some((e) => e.id.startsWith(k)), n + " 일정 없음"); return atLeast(ev.length, 3, "앞으로 남은 일정"); }],
+  ["중앙은행 일정", async () => { const w = (await api("release_cal")).world || [], g = cbGaps(w); need(!g.length, g.join(", ") + " 없음 — 은행 달력을 보고 api/_cb_dates.js에 더해야 함"); return atLeast(w.filter((e) => Date.parse(e.d) > Date.now()).length, 5, "앞으로 남은 일정"); }],
   ["공식 발표 뉴스", async () => atLeast(((await api("official_news")).news || []).length, 3, "발표")],
   ["미국 국채 금리", async () => { const i = JSON.parse(await get("/api/macro?group=treasury")).items || []; need(i.length >= 2 && i.every((x) => num(x.latest)), "금리 값 없음"); return recent(Math.max(...i.map((x) => Date.parse(x.date))), 7, "금리"); }],
   ["AI 답변(최근 이용 기록)", async () => { const s = JSON.parse(await get("/api/ai?stats=1")).stats; need(s, "기록 저장소가 연결되지 않음"); const n = `최근 ${s.runs}건 중 ${s.ok}건 성공`, why = Object.entries(s.failed || {}).map(([k, v]) => k + " " + v).join(", ");

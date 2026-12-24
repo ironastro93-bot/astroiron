@@ -517,12 +517,12 @@
       (watch.length ? '<section class="card h-sec" data-o="5"><div class="sec-h"><h2>' + T("내 관심종목", "My watchlist") + '</h2><button class="sec-link" onclick="switchView(\'watchlist\')">' + T("전체 보기", "See all") + ' →</button></div><div class="wl-row">' +
         watch.slice(0, 8).map(function (w) { return '<button type="button" class="wl" onclick="loadStock(\'' + e(w.ticker) + '\')">' + logo(w.ticker, 30) + '<span class="wl-sym">' + e(w.ticker) + '</span><span id="hwq_' + e(w.ticker) + '" class="wl-q">·</span></button>'; }).join("") + "</div>" + stamp(Q, "watch") + "</section>" : "") +
       (brief ? '<div class="h-brief" data-o="4">' + brief + "</div>" : "") +
-      blk({ o: 8, title: T("다가오는 일정", "Upcoming"), extra: '<button class="sec-link" onclick="switchView(\'cal\')">' + T("캘린더", "Calendar") + " →</button>", id: "hCal", src: [T("연준·BLS·BEA 공식 일정", "Fed, BLS & BEA schedules"), T("한국 시간", "Times in ET")] }) +
+      blk({ o: 8, title: T("다가오는 일정", "Upcoming"), extra: '<button class="sec-link" onclick="switchView(\'cal\')">' + T("캘린더", "Calendar") + " →</button>", id: "hCal", src: [T("연준·BLS·BEA와 각국 중앙은행 공식 일정", "Fed, BLS, BEA & central-bank schedules"), T("한국 시간", "Times in ET")] }) +
       blk({ o: 7, pair: 1, title: T("오늘의 뉴스", "Top stories"), extra: '<button class="sec-link" onclick="switchView(\'news\')">' + T("더보기", "More") + " →</button>", id: "hNews", src: [T("Finnhub 시장 뉴스", "Finnhub market news")], key: "h_news" }) +
       guide();
     document.getElementById("app").innerHTML = tapeHtml() +
       '<div class="h-top"><div class="h-greet"><h1>' + T("오늘의 미국 증시", "US markets today") + "</h1>" + (typeof mktSessionBadge === "function" ? mktSessionBadge() : "") + "</div>" +
-      '<div class="srow h-search" id="searchWrap"><svg class="h-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="tin" placeholder="' + T("종목·티커 검색 (예: 엔비디아, TSLA)", "Search stocks (e.g. NVDA, Apple)") + '" value="' + e(state.symbol || "") + '" autocomplete="off" aria-label="' + T("종목 검색", "Search stocks") + '"/><button class="btn" onclick="loadStock()">' + T("검색", "Search") + "</button></div></div>" +
+      '<div class="srow h-search" id="searchWrap"><svg class="h-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="tin" placeholder="' + T("종목·티커 검색 (예: 엔비디아, TSLA)", "Search stocks (e.g. NVDA, Apple)") + '" value="' + e(state.q || "") + '" autocomplete="off" aria-label="' + T("종목 검색", "Search stocks") + '"/><button class="btn" onclick="loadStock()">' + T("검색", "Search") + "</button></div></div>" +
       '<div id="pulseStatus" role="button" tabindex="0" onclick="pollHome()" title="' + T("지금 새로고침", "Refresh now") + '" class="h-status"><span class="live-dot" style="background:var(--faint)"></span> ' + T("실시간 연결 준비 중…", "Connecting to live data…") + "</div>" +
       storiesTop() + hero + whatIf() +
       '<div class="h-cols"><div class="h-main">' + main + '</div><div class="h-side">' + side + "</div></div>" + storiesMore();
@@ -1061,10 +1061,10 @@
     function relKind(e) { return (e.id.match(/^(?:bls|bea)-(\w+)-|^(fomc)-/) || []).slice(1).filter(Boolean)[0] || ""; }
     function relTitle(e) { if (!EN) return e.t; var k = relKind(e), base = EN_T[k] || e.t; return k === "gdp" ? base + (/Advance/i.test(e.note) ? " (Advance)" : /Second/i.test(e.note) ? " (Second)" : /Third/i.test(e.note) ? " (Third)" : "") : base; }
     function mergeRel(list) {
-      if (typeof ECON_EVENTS === "undefined" || !list.length) return;
+      if (typeof ECON_EVENTS === "undefined") return;
       var today = ymd(Date.now());
       // 공식 일정이 들어오면, 하드코딩된 미국 일정(오늘 이후)은 공식 일정으로 대체
-      for (var i = ECON_EVENTS.length - 1; i >= 0; i--) { var x = ECON_EVENTS[i]; if (!x.rid && x.d >= today && /^🇺🇸/.test(x.t)) ECON_EVENTS.splice(i, 1); }
+      if (list.length) for (var i = ECON_EVENTS.length - 1; i >= 0; i--) { var x = ECON_EVENTS[i]; if (!x.rid && x.d >= today && /^🇺🇸/.test(x.t)) ECON_EVENTS.splice(i, 1); }
       list.forEach(function (e) {
         if (ECON_EVENTS.some(function (x) { return x.rid === e.id; })) return;
         ECON_EVENTS.push({ d: ymd(e.at), t: relTitle(e), c: EN ? ({ "고용": "Employment", "물가": "Inflation", "성장": "Growth", "통화정책": "Monetary policy" }[e.c] || e.c) : e.c,
@@ -1076,17 +1076,36 @@
       try { if (state.view === "cal" && typeof render === "function") render(); } catch (x) {}
       try { if (state.view === "news" && state.newsOfficial) renderOfficial(); } catch (x) {}
       try { if (window._homeCalPaint) window._homeCalPaint(); } catch (x) {}
+      try { checkEconReminders(); } catch (x) {} // 🔔를 눌러 둔 날의 일정은 여기서 들어오므로 다시 확인
+    }
+    // 미국 밖 중앙은행의 금리 결정일(은행이 공개한 일정, 서버의 _cb_dates.js): 제목, 현지 시간대(정해진 발표 시각이 있을 때), 도시 또는 발표 안내, 함께 나오는 보고서
+    var CBN = {
+      ecb: [T("🇪🇺 ECB 기준금리 결정", "🇪🇺 ECB rate decision"), "Europe/Berlin", T("프랑크푸르트", "Frankfurt")],
+      boe: [T("🇬🇧 BoE 기준금리 결정", "🇬🇧 BoE rate decision"), "Europe/London", T("런던", "London"), T("통화정책보고서", "Monetary Policy Report")],
+      boj: [T("🇯🇵 BoJ 금융정책결정회의", "🇯🇵 BoJ monetary policy meeting"), "", T("회의가 끝나면 바로 발표", "Released right after the meeting"), T("전망 보고서", "Outlook Report")],
+      bok: [T("🇰🇷 한국은행 기준금리 결정", "🇰🇷 Bank of Korea rate decision"), "", T("회의 당일 발표", "Announced the same day")],
+      lpr: [T("🇨🇳 PBoC 대출우대금리(LPR)", "🇨🇳 PBoC loan prime rate (LPR)"), "Asia/Shanghai", T("베이징", "Beijing")]
+    };
+    function mergeWorld(list) {
+      if (typeof ECON_EVENTS === "undefined") return;
+      (list || []).forEach(function (w) {
+        var n = CBN[w.b]; if (!n || ECON_EVENTS.some(function (x) { return x.rid === w.id || (!x.rid && x.d === w.d && x.t === n[0]); })) return;
+        var there = w.at ? new Date(w.at).toLocaleTimeString("en-GB", { timeZone: n[1], hour: "2-digit", minute: "2-digit" }) : "";
+        ECON_EVENTS.push({ d: w.at ? ymd(w.at) : w.d, at: w.at, rid: w.id, t: n[0], c: T("통화정책", "Monetary policy"),
+          note: (w.at ? T("한국시간 ", "") + hm(w.at) + T(" 발표 (" + n[2] + " " + there + ")", " (" + there + " in " + n[2] + ")") : n[2]) + (w.rep && n[3] ? " · " + n[3] : "") });
+      });
     }
     async function loadRel() {
       var cached = null;
       try { cached = JSON.parse(localStorage.getItem("relCal") || "null"); } catch (x) {}
-      if (cached && Date.now() - cached.ts < 6 * 3600e3 && cached.events) { REL = cached.events; mergeRel(REL); return; }
+      if (cached && Date.now() - cached.ts < 6 * 3600e3 && cached.events && cached.world) { REL = cached.events; mergeWorld(cached.world); mergeRel(REL); return; }
       try {
-        var d = await finApi("release_cal");
-        REL = (d && d.events) || [];
-        if (REL.length) { try { localStorage.setItem("relCal", JSON.stringify({ ts: Date.now(), events: REL })); } catch (x) {} }
-        mergeRel(REL);
-      } catch (x) { if (cached && cached.events) { REL = cached.events; mergeRel(REL); } }
+        var d = await finApi("release_cal"), kind = function (e) { return e.id.replace(/-\d+$/, ""); }, has = {}, part = d && d.partial;
+        REL = (d && d.events) || []; REL.forEach(function (e) { has[kind(e)] = 1; });
+        if (part && cached && cached.events) REL = REL.concat(cached.events.filter(function (e) { return !has[kind(e)]; })); // 출처 한 곳이 잠깐 끊긴 목록: 전에 받은 일정으로 채우고 저장하지 않음
+        if (REL.length && !part) { try { localStorage.setItem("relCal", JSON.stringify({ ts: Date.now(), events: REL, world: d.world || [] })); } catch (x) {} }
+        mergeWorld(d && d.world); mergeRel(REL);
+      } catch (x) { if (cached && cached.events) { REL = cached.events; mergeWorld(cached.world); mergeRel(REL); } }
     }
 
     // 알림: '주요 발표 알림'을 켰거나, 캘린더에서 그 날짜에 🔔를 눌렀으면 대상

@@ -44,7 +44,9 @@ function sendFile(res, p, code = 200) {
   res.end(fs.readFileSync(f));
   return true;
 }
+let turn = 0;
 async function callLocal(name, query, req, res) {
+  req.headers["x-forwarded-for"] = "10.0.0." + (turn++ % 200); // 시험 여러 개를 한꺼번에 돌려도 요청 제한에 걸리지 않게(제한은 qa.mjs guard가 시험)
   const { default: handler } = await import(pathToFileURL(path.join(ROOT, "api", name + ".js")).href);
   Object.assign(req, { query, cookies: {} });
   res.status = (c) => { res.statusCode = c; return res; };

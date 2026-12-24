@@ -181,8 +181,9 @@ async function ppLoadQuote(t){
   PP.loadingQ=true;PP.qErr=false;PP.quote=null;PP.mini=null;var h=document.getElementById("ppQuoteLine");if(h)h.innerHTML='<span style="color:var(--faint)">⟦현재가 불러오는 중…¦Loading current price…⟧</span>';
   var q=null;try{q=await finApi("quote",{symbol:t})}catch(e){}
   if(PP.ticker!==t)return; // 그사이 다른 종목으로 바꿨으면 늦게 온 시세는 버림
+  PP.loadingQ=false;var sh=document.getElementById("ppSheet");if(!sh||!sh.classList.contains("show"))return; // 창을 닫았으면 다시 열지 않음
   if(q&&q.price>0){paperQ[t]=q;PP.quote=q;PP.quoteAt=Date.now()}else PP.qErr=true;
-  PP.loadingQ=false;paintSheet();if(PP.qErr)return;
+  keepTyping("ppSheet",paintSheet);if(PP.qErr)return;
   var d=[];try{d=((await finApi("candle",{symbol:t,resolution:"1d"})).candles||[]).slice(-40)}catch(e){}
   if(PP.ticker===t){PP.mini=d;paintMini()}
 }

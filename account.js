@@ -159,10 +159,10 @@
     if (h.indexOf("#ct=") === 0) {
       var p = new URLSearchParams(h.slice(1));
       sessionStorage.setItem("axCt", p.get("ct") || ""); sessionStorage.setItem("axCtName", p.get("n") || "");
-      history.replaceState(null, "", location.pathname + location.search);
+      history.replaceState(history.state, "", location.pathname + location.search);
     } else if (h.indexOf("#loginerr=") === 0) {
       var c = h.slice(10);
-      history.replaceState(null, "", location.pathname + location.search);
+      history.replaceState(history.state, "", location.pathname + location.search);
       if (c !== "cancelled") setTimeout(function () { say(c === "unconfigured" ? T("이 로그인 방식은 아직 준비 중이에요.", "This sign-in option isn't ready yet.") : T("로그인에 실패했어요. 다시 시도해 주세요.", "Sign-in failed. Please try again.")); }, 600);
     }
     var ct = sessionStorage.getItem("axCt");
@@ -256,7 +256,7 @@
   (function handlePayReturn() {
     var q = new URLSearchParams(location.search), k = q.get("pay");
     if (!k) return;
-    history.replaceState(null, "", location.pathname + location.hash);
+    history.replaceState(history.state, "", location.pathname + location.hash);
     if (k === "fail") {
       var code = q.get("code") || "";
       if (code !== "PAY_PROCESS_CANCELED" && code !== "USER_CANCEL") setTimeout(function () { say(T("결제가 완료되지 않았어요", "Payment wasn't completed") + (q.get("message") ? " · " + q.get("message") : "")); }, 600);
@@ -271,8 +271,12 @@
       await ensureFb();
       if (!(await waitUser(10000))) return say("로그인 상태를 확인하지 못했어요. 로그인 후 고객센터로 문의해 주세요.");
       try {
-        var r = await fetch("/api/pay?a=toss-confirm", { method: "POST", headers: { Authorization: "Bearer " + (await idToken()), "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        var j = await r.json();
+        var r, j;
+        for (var n = 0; n < 3; n++) { // 확인이 늦으면 같은 주문 번호로 다시 물어봄(두 번 결제되지 않음)
+          if (n) await new Promise(function (ok) { setTimeout(ok, 4000); });
+          r = await fetch("/api/pay?a=toss-confirm", { method: "POST", headers: { Authorization: "Bearer " + (await idToken()), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+          j = await r.json(); if (!j.pending) break;
+        }
         if (!r.ok || !j.ok) return say(j.error || "결제 승인에 실패했어요.");
         sessionStorage.setItem("axPaid", body.orderId);
         try { trackEvent("purchase", { provider: "toss", value: 4900, currency: "KRW", transaction_id: body.orderId }); } catch (e) {}

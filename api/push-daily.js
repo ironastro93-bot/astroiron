@@ -53,6 +53,7 @@ export async function getAccessToken(sa) {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=" + encodeURIComponent(jwt),
+    signal: AbortSignal.timeout(8000),
   });
   const d = await res.json().catch(() => ({}));
   if (!res.ok || !d.access_token) throw new Error("token_exchange_failed:" + (d.error || res.status));
@@ -66,6 +67,7 @@ async function listDeviceTokens(sa, accessToken) {
     method: "POST",
     headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "devices", allDescendants: true }] } }),
+    signal: AbortSignal.timeout(20000),
   });
   const rows = await res.json().catch(() => []);
   if (!res.ok) throw new Error("firestore_query_failed:" + (rows && rows.error && rows.error.message || res.status));
@@ -95,11 +97,15 @@ async function sendOne(sa, accessToken, token, msg) {
       },
     },
   };
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch (e) { return { ok: false, dead: false, status: "network" }; } // 한 기기의 연결 실패·지연이 나머지 발송을 멈추지 않게
   if (res.ok) return { ok: true };
   const err = await res.json().catch(() => ({}));
   const status = (err && err.error && (err.error.status || err.error.message)) || res.status;
@@ -113,6 +119,7 @@ export async function deleteDoc(accessToken, docName) {
     await fetch("https://firestore.googleapis.com/v1/" + docName, {
       method: "DELETE",
       headers: { Authorization: "Bearer " + accessToken },
+      signal: AbortSignal.timeout(5000),
     });
   } catch (e) { /* best-effort */ }
 }
