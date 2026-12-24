@@ -238,6 +238,18 @@ async function stamps(root) { // 홈 HTML의 ?v=가 실제 파일과 맞는지. 
   }
   return bad.length ? bad.join(", ") + " → node _tools/stamp-assets.js" : "";
 }
+// 서버 파일이 다른 파일의 함수를 가져오지 않고 쓰는 곳(문법 검사로는 안 잡히고 실행해야 드러남)
+export function missingImports(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const src = fs.readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => [f, fs.readFileSync(path.join(dir, f), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|\s\/\/ .*$/gm, "")]), names = new Set(), out = [];
+  for (const [, s] of src) {
+    for (const m of s.matchAll(/^export (?:async )?(?:function\*?|const|let|class) (\w+)/gm)) names.add(m[1]);
+    for (const m of s.matchAll(/^export \{([^}]*)\}/gm)) m[1].split(",").forEach((x) => names.add(x.trim().split(/\s+as\s+/).pop()));
+  }
+  for (const [f, s] of src) for (const n of names) if (n && new RegExp(`(?<![\\w.$"'\`])${n}\\((?![^()]*\\)\\s*\\{)`).test(s) && !new RegExp(`(?:function\\*?|const|let|var|class)\\s+${n}\\b|import\\s*\\{[^}]*\\b${n}\\b[^}]*\\}|[{,(]\\s*${n}\\s*[,}=)]`).test(s)) out.push(`api/${f}: ${n} 함수를 가져오지(import) 않고 씀`);
+  return out;
+}
+
 export async function coreChecks(root, files) {
   const bad = [], any = (re) => files.some((f) => re.test(f));
   for (let i = 0; i < files.length; i += 8) bad.push(...await Promise.all(files.slice(i, i + 8).map((f) => syntax(root, f))));
@@ -246,9 +258,11 @@ export async function coreChecks(root, files) {
   bad.push(...await Promise.all([
     run(root, ["_tools/build-lang.mjs", "--check"]).then((e) => e && `한·영 파일이 원본과 다름: ${brief((e.match(/Error: ([\s\S]*?)(?:\n\s+at |$)/) || [, e])[1], 4)}`),
     stamps(root),
+    ...missingImports(path.join(root, "api")),
     any(/^api\/|^_tools\/data-check/) && test("계산식 검사", ["_tools/data-check.mjs", "--unit"]),
     any(/^_tools\/(app-src\/app\.js|userdata-check)/) && test("사용자 데이터 검사", ["_tools/userdata-check.mjs"]),
     any(/^api\/(ai|_trust)\.js|^_tools\/qa\.mjs/) && test("AI 서버 검사", ["_tools/qa.mjs", "ai"]),
+    any(/^api\/|^_tools\/qa\.mjs/) && test("서버 보호 검사", ["_tools/qa.mjs", "guard"]),
   ]));
   return bad.filter(Boolean);
 }
@@ -303,7 +317,7 @@ export async function edited(input) {
   return e ? "방금 고친 파일에 문법 오류가 있습니다. 다른 작업보다 먼저 고치세요.\n" + e : "";
 }
 
-const changed = (root) => [...new Set([(git(root, "diff", "--name-only", "-z", "--diff-filter=ACMR", "HEAD") || ""), (git(root, "ls-files", "--others", "--exclude-standard", "-z") || "")].join("\0").split("\0"))].filter((f) => /\.((m|c)?js|json|html|css)$/.test(f));
+const changed = (root, all) => [...new Set([(git(root, ...(all ? ["ls-files", "-z"] : ["diff", "--name-only", "-z", "--diff-filter=ACMR", "HEAD"])) || ""), (git(root, "ls-files", "--others", "--exclude-standard", "-z") || "")].join("\0").split("\0"))].filter((f) => /\.((m|c)?js|json|html|css)$/.test(f));
 export async function stop(input) {
   const root = rootOf(input.cwd || ROOT);
   if (!root || input.stop_hook_active) return "";
@@ -323,8 +337,8 @@ if (/[\\/]guard\.mjs$/i.test(process.argv[1] || "")) {
   const mode = process.argv[2], say = (o) => process.stdout.write(JSON.stringify(o));
   const pre = ([permissionDecision, permissionDecisionReason]) => say({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason } });
   if (mode === "check") {
-    const files = changed(ROOT), bad = await coreChecks(ROOT, files);
-    console.log(bad.length ? "✗ " + bad.join("\n✗ ") : `✓ 핵심 검사 통과(바뀐 코드 ${files.length}개)`);
+    const all = process.argv.includes("--all"), files = changed(ROOT, all), bad = await coreChecks(ROOT, files);
+    console.log(bad.length ? "✗ " + bad.join("\n✗ ") : `✓ 핵심 검사 통과(${all ? "전체" : "바뀐"} 코드 ${files.length}개)`);
     process.exitCode = bad.length ? 1 : 0;
   } else {
     let input = {};

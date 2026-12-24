@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { file, findSecrets, isSecretPath, newCtx, rules } from "./guard.mjs";
+import { file, findSecrets, isSecretPath, missingImports, newCtx, rules } from "./guard.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, "../.."), GUARD = path.join(HERE, "guard.mjs");
 const HOME = os.homedir().replace(/\\/g, "/"), TMP = os.tmpdir().replace(/\\/g, "/");
@@ -98,6 +98,14 @@ await Promise.all([...commits.map(oneCommit), lost(),
   say("edited", { tool_name: "Edit", tool_input: { file_path: path.join(ROOT, "_tools/app-src/app.js") } }).then((r) => is("원본(⟦한국어¦English⟧)도 두 언어로 검사", r, null)),
 ]);
 
+{ // 서버 파일이 가져오지 않고 쓴 함수를 잡는지(문법 검사는 통과하는 오류)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guard-test-")), put = (f, s) => fs.writeFileSync(path.join(dir, f), s);
+  put("_a.js", "export function limit() {}\r\nexport const one = 1, pick = 2;\r\n");
+  put("b.js", "export default async () => { await limit(); };\r\n"); is("가져오지 않고 쓴 함수를 잡음", missingImports(dir).join(), "api/b.js: limit 함수를 가져오지(import) 않고 씀");
+  put("b.js", 'import { limit } from "./_a.js";\r\n// limit() 설명\r\nexport default async () => { await limit(); };\r\n'); is("가져온 함수는 그대로 둠", missingImports(dir).join(), "");
+  put("b.js", "const x = { limit() {} }; x.limit(); // limit()\r\n"); is("같은 이름의 자기 함수는 그대로 둠", missingImports(dir).join(), "");
+  is("지금 저장소의 서버 파일에는 없음", missingImports(path.join(ROOT, "api")).join(), ""); fs.rmSync(dir, { recursive: true, force: true });
+}
 for (const b of bad) console.log("✗", b);
 console.log(`훅 시험: ${ok}개 통과, ${bad.length}개 실패`);
 process.exitCode = bad.length ? 1 : 0;
