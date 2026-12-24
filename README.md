@@ -14,7 +14,9 @@
 | `robots.txt`, `sitemap.xml`, `ads.txt`, `google…html` | 검색엔진·광고 인증 | 예 |
 | `vercel.json` | 주소 연결(rewrites)·이동(redirects)·보안 헤더 | 설정 |
 | `firestore.rules` | Firebase 보안 규칙 (Firebase 콘솔에 따로 적용) | 아니오 |
-| `docs/` | 설계서·배포 가이드 등 문서 | 아니오 |
+| `_tools/` | 앱 원본(`app-src/`), 언어별 파일 만들기, 로컬 서버, 점검 도구 | 아니오 |
+| `CLAUDE.md`, `.claude/` | Claude Code 작업 지침·규칙·스킬·훅 | 아니오 |
+| `docs/` | 구조 지도, 로드맵, 감사·작업·배포 기록 | 아니오 |
 | `marketing/` | 홍보 영상·배너·SNS 이미지 | 아니오 |
 | `drafts/` | 아직 사이트에 반영 안 된 작업 (영어판) | 아니오 |
 | `_archive/` | 예전 버전·안 쓰는 파일 보관 | 아니오 |
