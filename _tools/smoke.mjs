@@ -354,10 +354,10 @@ async function flowChecks() {
         if (!h || h.qty !== 10 || h.price !== 180) return "AAPL 10주 $180 저장 안 됨: " + JSON.stringify(pf);
         await clickOn("refreshPort()");
         const lbl = lang === "한국어" ? "평가금액" : "Market value";
-        const txt = await waitFor(`(()=>{const t=document.getElementById("app").innerText;return t.includes(${JSON.stringify(lbl)})?t:""})()`);
-        if (!txt) return "평가금액이 안 나옴";
-        const px = await quote("AAPL"); const m = txt.match(new RegExp(lbl + "\\s*\\$([0-9,]+)"));
-        if (!m) return "평가금액 숫자를 찾지 못함";
+        const amount = new RegExp(lbl + "\\s*\\$([0-9,]+)"); // 이름만 보고 읽으면 시세가 오기 전 화면("평가금액 기준" 등)을 읽게 됨
+        const txt = await waitFor(`(()=>{const t=document.getElementById("app").innerText;return ${amount}.test(t)?t:""})()`);
+        if (!txt) return "평가금액 숫자가 안 나옴";
+        const px = await quote("AAPL"), m = txt.match(amount);
         if (Math.abs(num(m[1]) - px * 10) > Math.max(2, px * 10 * 0.005)) return `평가금액 $${m[1]} ≠ 실제 ${px}×10=$${(px * 10).toFixed(0)}`;
         if (BAD.test(txt)) return "화면에 '" + txt.match(BAD)[0] + "' 노출";
       });
