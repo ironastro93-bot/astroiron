@@ -1,2 +1,11 @@
 node_modules/
 
+# 비밀값(값은 Vercel 환경변수에만 둠)
+.env*
+*.pem
+
+# Claude Code의 이 PC 전용 파일(.claude의 나머지는 함께 씀)
+.claude/settings.local.json
+.claude/launch.json
+.claude/*.lock
+.claude/worktrees/

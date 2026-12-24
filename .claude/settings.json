@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(.env*)",
+      "Edit(.env*)",
+      "Read(*.pem)",
+      "Read(*service-account*.json)",
+      "Read(*serviceAccount*.json)",
+      "Edit(js/app-*.js)",
+      "Edit(js/paper-*.js)",
+      "Edit(js/portfolio-*.js)"
+    ],
+    "ask": [
+      "Bash(git push *main*)",
+      "PowerShell(git push *main*)",
+      "Bash(vercel *)",
+      "PowerShell(vercel *)",
+      "Bash(npx vercel *)",
+      "PowerShell(npx vercel *)",
+      "Bash(firebase deploy *)",
+      "PowerShell(firebase deploy *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs", "shell"],
+            "timeout": 90
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__terminal__run_in_terminal|mcp__plugin_desktop-commander_desktop-commander__start_process",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs", "shell"],
+            "timeout": 90
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs", "file"],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs", "edited"],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs", "stop"],
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  }
+}
