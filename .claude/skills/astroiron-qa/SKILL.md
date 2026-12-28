@@ -28,7 +28,7 @@ node _tools/smoke.mjs --no-http --flows --lang en --base http://localhost:5178
 | CSS·배치 | `qa.mjs layout --lang ko|en` |
 | 검색·종목·지도·캘린더 | `qa.mjs journey` |
 | 첫 화면·불러오기 | `qa.mjs calls`, `audit.mjs` |
-| 서버 자료 | `data-check.mjs`, `health.mjs`, 운영 응답과 비교 |
+| 서버 자료 | `data-check.mjs`, `health.mjs`, 운영 응답과 비교. 둘은 차례로 돌린다(동시에 돌리면 한 사람당 요청 제한에 걸려 429가 나옴) |
 | AI | `qa.mjs ai`, 필요하면 `ai-live` 한 번(무료 횟수 1회 사용) |
 | 정적 페이지·메타 | `seo-check.mjs --base http://localhost:5178` |
 

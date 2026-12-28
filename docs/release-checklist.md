@@ -26,7 +26,7 @@
 ## 올린 뒤
 - [ ] Vercel 배포 성공, 바뀐 파일의 `?v=`가 새 값
 - [ ] `node _tools/smoke.mjs`(63쪽), 바뀐 흐름 `--flows`
-- [ ] 자료가 바뀌었으면 `data-check.mjs`, `health.mjs`
+- [ ] 자료가 바뀌었으면 `data-check.mjs`, 끝난 뒤 `health.mjs`(동시에 돌리면 요청 제한에 걸림)
 - [ ] 운영 주소에서 바뀐 기능을 직접 조작(한국어·영어, 휴대폰·PC)
 - [ ] `/api/push-*`는 부르지 않았다
 - [ ] 결과를 QA에, 상태를 TASKS와 PROJECT-STATUS에 적었다
