@@ -1073,7 +1073,7 @@
       });
       ECON_EVENTS.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.at || 0) - (b.at || 0); });
       try { if (typeof renderEconCal === "function") renderEconCal(); } catch (x) {}
-      try { if (state.view === "cal" && typeof render === "function") render(); } catch (x) {}
+      try { if (state.view === "cal") keepTyping("app", render); } catch (x) {} // 쓰던 일정 제목이 지워지지 않게
       try { if (state.view === "news" && state.newsOfficial) renderOfficial(); } catch (x) {}
       try { if (window._homeCalPaint) window._homeCalPaint(); } catch (x) {}
       try { checkEconReminders(); } catch (x) {} // 🔔를 눌러 둔 날의 일정은 여기서 들어오므로 다시 확인
@@ -1082,17 +1082,19 @@
     var CBN = {
       ecb: [T("🇪🇺 ECB 기준금리 결정", "🇪🇺 ECB rate decision"), "Europe/Berlin", T("프랑크푸르트", "Frankfurt")],
       boe: [T("🇬🇧 BoE 기준금리 결정", "🇬🇧 BoE rate decision"), "Europe/London", T("런던", "London"), T("통화정책보고서", "Monetary Policy Report")],
-      boj: [T("🇯🇵 BoJ 금융정책결정회의", "🇯🇵 BoJ monetary policy meeting"), "", T("회의가 끝나면 바로 발표", "Released right after the meeting"), T("전망 보고서", "Outlook Report")],
-      bok: [T("🇰🇷 한국은행 기준금리 결정", "🇰🇷 Bank of Korea rate decision"), "", T("회의 당일 발표", "Announced the same day")],
+      boj: [T("🇯🇵 BoJ 금융정책결정회의", "🇯🇵 BoJ monetary policy meeting"), "", T("회의가 끝나면 바로 발표", "Released right after the meeting, # in Tokyo"), T("전망 보고서", "Outlook Report")],
+      bok: [T("🇰🇷 한국은행 기준금리 결정", "🇰🇷 Bank of Korea rate decision"), "", T("회의 당일 발표", "Announced after the meeting, # in Seoul")],
       lpr: [T("🇨🇳 PBoC 대출우대금리(LPR)", "🇨🇳 PBoC loan prime rate (LPR)"), "Asia/Shanghai", T("베이징", "Beijing")]
     };
     function mergeWorld(list) {
       if (typeof ECON_EVENTS === "undefined") return;
       (list || []).forEach(function (w) {
-        var n = CBN[w.b]; if (!n || ECON_EVENTS.some(function (x) { return x.rid === w.id || (!x.rid && x.d === w.d && x.t === n[0]); })) return;
+        // 발표 시각이 없는 도쿄·서울 일정: 미국 동부에서는 전날 저녁이므로 영어판은 전날에 두고 현지 날짜를 적음
+        var n = CBN[w.b], d = w.at ? ymd(w.at) : EN ? new Date(Date.parse(w.d) - 864e5).toISOString().slice(0, 10) : w.d;
+        if (!n || ECON_EVENTS.some(function (x) { return x.rid === w.id || (!x.rid && x.d === d && x.t === n[0]); })) return;
         var there = w.at ? new Date(w.at).toLocaleTimeString("en-GB", { timeZone: n[1], hour: "2-digit", minute: "2-digit" }) : "";
-        ECON_EVENTS.push({ d: w.at ? ymd(w.at) : w.d, at: w.at, rid: w.id, t: n[0], c: T("통화정책", "Monetary policy"),
-          note: (w.at ? T("한국시간 ", "") + hm(w.at) + T(" 발표 (" + n[2] + " " + there + ")", " (" + there + " in " + n[2] + ")") : n[2]) + (w.rep && n[3] ? " · " + n[3] : "") });
+        ECON_EVENTS.push({ d: d, at: w.at, rid: w.id, t: n[0], c: T("통화정책", "Monetary policy"),
+          note: (w.at ? T("한국시간 ", "") + hm(w.at) + T(" 발표 (" + n[2] + " " + there + ")", " (" + there + " in " + n[2] + ")") : n[2].replace("#", new Date(w.d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }))) + (w.rep && n[3] ? " · " + n[3] : "") });
       });
     }
     async function loadRel() {

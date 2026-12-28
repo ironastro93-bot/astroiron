@@ -22,7 +22,8 @@ function fhGet(path) {
   return p;
 }
 // 화면과 같은 공용 저장분을 씀: 재무·회사 정보는 이미 받아 둔 것을 재사용하고(무료 한도 1분 60회), 시세는 항상 새로 받음
-async function fhFetch(path) { try { return await fh(path); } catch (e) { return null; } }
+// 못 받으면 null, 원래 없는 자료면 undefined
+async function fhFetch(path) { try { return await fh(path); } catch (e) { return e && e.gone ? undefined : null; } }
 
 // 52주 위치·고점/저점 대비 등 파생값(규칙 지표와 숫자 대조에 함께 씀)
 function derive(f) {
@@ -72,7 +73,7 @@ export async function stockFacts(sym, withNews) {
   const a = Array.isArray(rec) && rec[0];
   if (a) f.analysts = { period: String(a.period || "").slice(0, 7), buy: (a.strongBuy || 0) + (a.buy || 0), hold: a.hold || 0, sell: (a.sell || 0) + (a.strongSell || 0) };
   if (withNews) f.news = (Array.isArray(nw) ? nw : []).slice(0, 6).map((x) => String((x && x.headline) || "").slice(0, 160)).filter(Boolean);
-  return { facts: derive(f), asOf: isNum(q.t) && q.t > 0 ? q.t * 1000 : Date.now(), analysts: !!f.analysts };
+  return { facts: derive(f), asOf: isNum(q.t) && q.t > 0 ? q.t * 1000 : Date.now(), analysts: !!f.analysts, partial: m === null || p === null || rec === null || (withNews && nw === null) };
 }
 
 // 서버 시세만 빠르게(5분 메모리 재사용) — 공용 캐시가 오래됐는지 판단할 때 사용

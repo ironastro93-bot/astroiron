@@ -1,7 +1,7 @@
 // ASTRO IRON — 금융 데이터 서버의 입구: 요청 종류(type)에 따라 기능별 파일(_fin_*.js)로 나눠 보냄
 // 서버 함수 수를 늘리지 않으려고 주소는 /api/finance 하나로 유지. '_'로 시작하는 파일은 주소가 되지 않음
 import { liveAffiliate, sponsorBox } from "./_monetize.js";
-import { KEY, caller, divHist, divTtm, fh, yahooJson, yahooQuote, yahooSearch, yahooSpark } from "./_fin_core.js";
+import { KEY, caller, divHist, divTtm, earnCal, fh, yahooJson, yahooQuote, yahooSearch, yahooSpark } from "./_fin_core.js";
 import { isClickbait, keywordNews, newsCategory, newsSentiment, worldHeat, worldNews } from "./_fin_news.js";
 import { worldCalendar } from "./_cb_dates.js";
 import { OFFICIAL_HOST, officialDetail, officialNews, releaseCalendar } from "./_fin_official.js";
@@ -65,13 +65,13 @@ export default async function handler(req, res) {
     res.setHeader("Retry-After", "60"); res.setHeader("Cache-Control", "no-store");
     return page ? res.status(429).send("Too many requests. Please try again in a minute.") : res.status(429).json({ error: "요청이 너무 많아요. 1분쯤 뒤에 다시 시도해 주세요.", limited: true });
   }
-  return page ? serve(req, res) : caller.run(ip, () => serve(req, res));
+  return caller.run(ip, () => serve(req, res));
 }
 async function serve(req, res) {
   { const q = req.query || {}, slot = q.type === "weekly_page" ? "weekly" : q.type === "daily_page" ? "daily" : q.type === "release_page" && (q.k === "calendar" || q.k === "earnings") ? q.k : "";
     const _send = res.send.bind(res); res.send = (b) => _send(withSponsor(applyShell(b), slot, q.lang === "en")); } // HTML 페이지에 공통 상단바·하단바 + 영역 후원
   const { type, symbol, query, resolution, country, from, to } = req.query;
-  const sym = (symbol || "").toUpperCase();
+  const sym = String(symbol || "").toUpperCase();
   const notFound = () => { res.setHeader("Content-Type", "text/html; charset=utf-8"); res.setHeader("Cache-Control", "public, s-maxage=300"); return res.status(404).send(notFoundHtml(req.query.lang === "en")); };
 
   try {
@@ -112,14 +112,14 @@ async function serve(req, res) {
       case "watch_events": { // 캘린더용: 관심종목 실적(추정)·배당락일
         const list = String(req.query.symbols || "").toUpperCase().split(",").filter((x) => /^[A-Z0-9.]{1,6}$/.test(x)).slice(0, 40);
         // 공급자 예정일이 있으면 그 날짜, 없으면 지난 주기로 추정(실적 일정 화면과 같은 자료)
-        const listed = {}; for (const x of await stockNames().then(upcomingEarnList).catch(() => [])) if (!x.est) listed[x.t] = x.day;
+        const up = await stockNames().then(upcomingEarnList).catch(() => null), listed = {}; let failed = !up || up.partial ? 1 : 0; for (const x of up || []) if (!x.est) listed[x.t] = x.day;
         const out = await pooled(list, 8, async (s) => {
-          const ev = await chartEvents(s).catch(() => null); if (!ev) return null;
+          const ev = await chartEvents(s).catch(() => null); if (!ev || ev.partial) failed++; if (!ev) return null;
           const today = etDayOf(Date.now()), d = { ev, next: listed[s] || null };
           return { s, ne: nextEarn(d), nd: nextDiv(d), divs: (ev.div || []).filter((x) => x.d > addDays(today, -400)) };
         });
-        res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
-        return res.status(200).json({ items: out.filter(Boolean) });
+        res.setHeader("Cache-Control", failed ? "public, s-maxage=60" : "public, s-maxage=21600, stale-while-revalidate=86400"); // 덜 받은 답은 오래 두지 않음
+        return res.status(200).json({ items: out.filter(Boolean), failed: failed || undefined });
       }
       case "chart_events":
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커를 확인해 주세요." });
@@ -159,10 +159,10 @@ async function serve(req, res) {
       case "stock_page": {
         const t = String(req.query.t || "").toLowerCase(), en = req.query.lang === "en";
         if (!/^[a-z0-9-]{1,8}$/.test(t)) return notFound();
-        const html = await stockPage(t, en);
+        const { html, partial } = await stockPage(t, en);
         if (!html) return notFound();
         res.setHeader("Content-Type", "text/html; charset=utf-8");
-        res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
+        res.setHeader("Cache-Control", partial ? "public, s-maxage=60, stale-while-revalidate=60" : "public, s-maxage=3600, stale-while-revalidate=86400"); // 시세·재무 일부를 못 받은 페이지는 1분만
         return res.status(200).send(html);
       }
       case "stock_og": {
@@ -182,7 +182,7 @@ async function serve(req, res) {
         if (out.redirect) return res.redirect(308, out.redirect);
         if (s) res.setHeader("X-Robots-Tag", "noindex, follow"); // 자동 생성 얇은 페이지: 검색 색인 제외(링크는 따라감)
         res.setHeader("Content-Type", "text/html; charset=utf-8");
-        res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=86400`);
+        res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 3600 ? 86400 : 60}`);
         return res.status(200).send(out.html);
       }
       case "monthly_page": {
@@ -227,7 +227,7 @@ async function serve(req, res) {
         if (out.retry) { res.setHeader("Retry-After", "600"); res.setHeader("Cache-Control", "no-store"); return res.status(503).send("Temporarily unavailable. Please try again shortly."); }
         res.setHeader("X-Robots-Tag", "noindex, follow"); // 자동 생성 얇은 페이지: 검색 색인 제외(링크는 따라감)
         res.setHeader("Content-Type", "text/html; charset=utf-8");
-        res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=86400`);
+        res.setHeader("Cache-Control", `public, s-maxage=${out.ttl}, stale-while-revalidate=${out.ttl >= 3600 ? 86400 : 60}`);
         return res.status(200).send(out.html);
       }
       case "compare_og": {
@@ -296,39 +296,40 @@ async function serve(req, res) {
       case "earnings_cal": {
         const esyms = String(query || "").split(",").map((x) => x.trim().toUpperCase()).filter((x) => /^[A-Z0-9.]{1,6}$/.test(x)).slice(0, 25);
         const ef = /^\d{4}-\d{2}-\d{2}$/.test(from || "") ? from : "", et = /^\d{4}-\d{2}-\d{2}$/.test(to || "") ? to : "";
-        if (!KEY || !esyms.length || !ef || !et) return res.status(200).json({ earnings: [] });
-        const eout = []; let efail = 0;
-        await Promise.all(esyms.map(async (sm) => {
-          try { const j = await fh(`/calendar/earnings?from=${ef}&to=${et}&symbol=${sm}`); (j && j.earningsCalendar || []).forEach((e) => eout.push({ ticker: sm, date: e.date, hour: e.hour || "", epsEst: e.epsEstimate })); } catch { efail++; }
-        }));
-        if (eout.length && !efail) edge(res, 1800, 3600);
-        return res.status(200).json({ earnings: eout, failed: efail });
+        const days = (Date.parse(et) - Date.parse(ef)) / 86400e3; // 화면은 한 달씩 물음
+        if (!KEY || !esyms.length || !(days >= 0 && days <= 100)) return res.status(200).json({ earnings: [] });
+        // 종목마다 묻지 않고 그 기간의 전체 일정을 한 번 받아 고름(실적 일정 화면과 같은 자료, 모두가 나눠 씀)
+        let rows; try { rows = await earnCal(ef, et); } catch { return res.status(200).json({ earnings: [], failed: 1 }); }
+        const eout = rows.filter((e) => e && esyms.includes(e.symbol)).map((e) => ({ ticker: e.symbol, date: e.date, hour: e.hour || "", epsEst: e.epsEstimate }));
+        if (eout.length) edge(res, 1800, 3600);
+        return res.status(200).json({ earnings: eout, failed: 0 });
       }
       case "watch_news": {
         const wsyms = String(query || "").split(",").map((x) => x.trim().toUpperCase()).filter((x) => /^[A-Z0-9.]{1,6}$/.test(x)).slice(0, 20);
         if (!KEY || !wsyms.length) return res.status(200).json({ news: [] });
         const wto = new Date().toISOString().slice(0, 10), wfrom = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
-        const wall = [];
+        const wall = []; let failed = 0;
         await Promise.all(wsyms.map(async (sm) => {
-          try { const n = await fh(`/company-news?symbol=${sm}&from=${wfrom}&to=${wto}`); (n || []).slice(0, 6).forEach((x) => { if (x.headline && x.url) wall.push({ title: x.headline, source: x.source, url: x.url, datetime: x.datetime, image: x.image || "", related: [sm], category: sm }); }); } catch { /* skip */ }
+          try { const n = await fh(`/company-news?symbol=${sm}&from=${wfrom}&to=${wto}`); (n || []).slice(0, 6).forEach((x) => { if (x.headline && x.url) wall.push({ title: x.headline, source: x.source, url: x.url, datetime: x.datetime, image: x.image || "", related: [sm], category: sm }); }); } catch { failed++; }
         }));
         wall.sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
         const wseen = new Set(); const wout = [];
         for (const it of wall) { const k = (it.url || it.title || "").slice(0, 60); if (!k || wseen.has(k)) continue; wseen.add(k); wout.push(it); }
-        if (wout.length) edge(res, 300, 600);
-        return res.status(200).json({ news: wout.slice(0, 50) });
+        if (wout.length) { if (failed) edge(res, 30, 30); else edge(res, 300, 600); }
+        return res.status(200).json({ news: wout.slice(0, 50), failed: failed || undefined });
       }
       case "market_news": {
-        let items = [];
+        let items = [], part = !KEY, source = "Finnhub"; // part: 일부 분류를 못 받았거나 다른 출처로 대신함
         if (KEY) {
           try {
             const cats = ["general", "forex", "merger"];
-            const results = await Promise.all(cats.map((c) => fh(`/news?category=${c}`).catch(() => [])));
+            const results = await Promise.all(cats.map((c) => fh(`/news?category=${c}`).catch(() => { part = true; return []; })));
             const merged = [].concat(...results.map((r) => r || []));
             items = merged.map((x) => ({ title: x.headline, source: x.source, url: x.url, datetime: x.datetime, related: String(x.related || "").split(",").filter(Boolean).slice(0, 4), image: x.image || "" }));
           } catch { /* Yahoo 폴백 */ }
         }
         if (!items.length) {
+          part = true; source = "Yahoo Finance";
           const j = await yahooJson(`https://query1.finance.yahoo.com/v1/finance/search?q=stock%20market&newsCount=25&quotesCount=0`);
           items = (j?.news || []).map((x) => ({ title: x.title, source: x.publisher, url: x.link, datetime: x.providerPublishTime, related: (x.relatedTickers || []).slice(0, 4), image: "" }));
         }
@@ -341,8 +342,8 @@ async function serve(req, res) {
           out.push({ ...it, category: newsCategory(it.title), sentiment: newsSentiment(it.title) });
         }
         out.sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
-        if (out.length) edge(res, 60, 120);
-        return res.status(200).json({ news: out.slice(0, 60), source: KEY ? "Finnhub" : "Yahoo Finance" });
+        if (out.length) { if (part) edge(res, 20, 30); else edge(res, 60, 120); }
+        return res.status(200).json({ news: out.slice(0, 60), source });
       }
       case "spacex_stats":
         return res.status(200).json(await spacexStats());
@@ -447,6 +448,7 @@ async function serve(req, res) {
       default: return res.status(400).json({ error: "지원하지 않는 데이터 유형입니다." });
     }
   } catch (e) { if (process.env.DEBUG_FIN) console.error(e);
-    return res.status(e.code || 500).json({ error: e.msg || "금융 데이터를 불러오지 못했어요." });
+    const c = e && e.code, late = e && /^(Timeout|Abort)Error$/.test(e.name); // 시간 초과 예외의 code(20·23)는 응답 번호가 아님
+    return res.status(late ? 504 : Number.isInteger(c) && c >= 400 && c <= 599 ? c : 500).json({ error: (e && e.msg) || "금융 데이터를 불러오지 못했어요." });
   }
 }

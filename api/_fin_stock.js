@@ -103,7 +103,8 @@ async function foreignFacts(sym, m, prof, price) {
 async function stockData(sym) {
   const hit = _stockCache.get(sym);
   if (hit && Date.now() - hit.t < 20 * 60000) return hit.d;
-  const safe = (p) => p.catch(() => null);
+  let miss = 0; // 못 받은 자료 수(gone: 다시 물어도 없는 자료는 빼고)
+  const safe = (p) => p.catch((e) => { if (!(e && e.gone)) miss++; return null; });
   const today = new Date(), iso = (d) => d.toISOString().slice(0, 10);
   const fq = async () => { // Finnhub 시세(앱과 같은 출처) → 실패 시 Yahoo
     if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc, t: x.t ? x.t * 1000 : null }; } catch { /* fallback */ } }
@@ -141,10 +142,10 @@ async function stockData(sym) {
       .map((x) => ({ title: x.headline, url: x.url, source: x.source, dt: x.datetime })),
     next: ((cal && cal.earningsCalendar) || []).map((e) => e.date).filter(Boolean).sort()[0] || null,
     hist: hist || [], ev: ev || null, hl: hl || null, cur: (cur && cur.cur) || "USD",
-    at: Date.now(),
+    at: Date.now(), partial: miss > 0 || !yq || !!(ev && ev.partial),
   };
   if (_stockCache.size > 300) _stockCache.clear();
-  _stockCache.set(sym, { t: Date.now(), d });
+  _stockCache.set(sym, { t: Date.now() - (d.partial ? 19 * 60000 : 0), d }); // 덜 받은 자료는 1분만
   return d;
 }
 // 이름 + 티커 표기: 이름이 곧 티커면 한 번만(UPS), 이름에 괄호가 있으면 합쳐서(알파벳(구글, GOOGL))
@@ -334,7 +335,7 @@ async function earnPage(t, en) {
     h1: en ? `${name} (${sym}) Earnings` : `${name}(${sym}) 실적 발표`,
     lead: en ? "Next report date, how the stock reacted to past reports, and EPS versus estimates." : "다음 실적 발표일, 지난 실적 발표 때 주가 반응, 주당순이익(EPS) 실제·예상치를 정리했습니다.",
     body, disc: en ? "Not investment advice. Estimated dates are not confirmed by the company; data may be delayed." : "투자 권유가 아닙니다. 추정 날짜는 회사가 확정한 일정이 아니며, 데이터는 지연될 수 있습니다." });
-  return { html, ttl: 3600 };
+  return { html, ttl: d.partial || (days.length && !(re.px || []).length) ? 60 : 3600 }; // 시세·재무나 주가 흐름을 덜 받았으면 1분만
 }
 // 종목이 들어간 비교 쌍 (관련 링크용)
 function compareFor(t) { return CMP_ALL.filter((s) => s.split("-vs-").includes(t)); }
@@ -383,7 +384,7 @@ function stockTitle(t0, name, sym, d, en, g5, past) {
 }
 async function stockPage(t, en) {
   const tpl = await stockTemplate(t, en);
-  if (!tpl) return null;
+  if (!tpl) return { html: "" };
   const sym = t.toUpperCase();
   const name = ((tpl.match(/<h1>([^<]+?)\s*<span/) || [])[1] || sym).trim().replace(/&amp;/g, "&"); // 템플릿의 &amp; → & (출력할 때 다시 이스케이프)
   let block = "", up = { html: "", faq: [] }, sd = null, wi = { html: "", faq: [], g5: null }, st = null, rcH = "";
@@ -418,7 +419,7 @@ async function stockPage(t, en) {
   }
   { const dup = `${name}${en ? " " : ""}(${sym})`, lb = symLabel(name, sym, en); if (dup !== lb) for (const [a, b] of new Set([[dup, lb], [escH(dup), escH(lb)]])) html = html.split(a).join(b); } // "UPS(UPS)", "알파벳(구글)(GOOGL)" 정리
   { const sb = SHARE_BAR[en ? "en" : "ko"], fq = html.search(/<div class="card"><h2>(?:자주 묻는 질문|FAQ)<\/h2>/); html = fq > 0 ? html.slice(0, fq) + sb + html.slice(fq) : html.replace('<footer class="sf"', sb + '<footer class="sf"'); }
-  return html;
+  return { html, partial: !block || !sd || sd.partial };
 }
 
 export { adrCapUsd, curMoney, earnPage, foreignFacts, fxToUsd, listCurrency, usdRange, nextDiv, nextEarn, sparkPath, stockData, stockHist, stockPage, stockTemplate };

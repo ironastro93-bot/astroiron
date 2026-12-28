@@ -210,13 +210,25 @@ async function flowChecks() {
     const waitFor = async (expr, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await ev(expr); if (v) return v; } catch {} await sleep(400); } return null; };
     const LS = (k) => ev(`JSON.parse(localStorage.getItem(${JSON.stringify(k)})||"null")`);
     const setIn = (id, v) => ev(`(()=>{const e=document.getElementById(${JSON.stringify(id)});e.value=${JSON.stringify(v)};e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return 1})()`);
+    // 실제 마우스로 누름: 그 자리를 다른 것이 가리고 있으면 이유를 돌려줌(정상은 빈 글)
+    const click = async (x, y) => { for (const type of ["mousePressed", "mouseReleased"]) await c.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }); await sleep(350); };
+    const tap = async (sel) => {
+      let p, was = ""; // 창이 올라오는 중이면 멈출 때까지 기다림
+      for (let i = 0; i < 15; i++) {
+        p = await ev(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.getClientRects().length);if(!e)return null;e.scrollIntoView({block:"nearest",behavior:"instant"});const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);return [x,y,e.contains(t),t?t.id||t.className||t.tagName:"화면 밖"]})()`);
+        const now = p ? Math.round(p[0]) + "," + Math.round(p[1]) : ""; if (p && p[2] && now === was) { await click(p[0], p[1]); return ""; } was = now; await sleep(200);
+      }
+      return sel + (p ? " 단추를 누를 수 없음(그 자리: " + p[3] + ")" : " 단추가 없음");
+    };
+    const key = async (k, code, text) => { for (const type of [text ? "keyDown" : "rawKeyDown", "keyUp"]) await c.send("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: code, ...(type === "keyDown" ? { text } : {}) }); await sleep(200); };
+    const slowApi = (ms) => ev(`window._fin=window._fin||finApi;window.finApi=(...x)=>new Promise(r=>setTimeout(r,${ms})).then(()=>_fin(...x));1`); // 서버 자료가 늦게 올 때
     const clickOn = (prefix) => ev(`(()=>{const e=[...document.querySelectorAll("[onclick]")].find(x=>x.getAttribute("onclick").startsWith(${JSON.stringify(prefix)}));if(!e)return false;e.click();return true})()`);
     const appText = () => ev(`(document.getElementById("app")||document.body).innerText`);
     const quote = (s) => ev(`fetch("/api/finance?type=quote&symbol=${s}").then(r=>r.json()).then(j=>j.price)`);
     const BAD = /\bNaN\b|undefined|\[object Object\]/;
     const [pi, pn] = opt("--part", "1/1").split("/").map(Number); let fi = 0; // --part 1/2: 나눠서 동시에 돌릴 때
     async function flow(name, fn) {
-      if (argv.includes("--only") ? !name.includes(opt("--only")) : fi++ % pn !== pi - 1) return; // --only 글: 이름에 그 글이 있는 흐름만
+      if (argv.includes("--only") ? !opt("--only").split("|").some((s) => name.includes(s)) : fi++ % pn !== pi - 1) return; // --only "글|글": 이름에 그 글이 있는 흐름만
       errs.length = 0; let why = "";
       try { why = (await fn()) || ""; } catch (e) { why = "실행 오류: " + e.message; }
       if (!why && errs.length) why = "스크립트 예외: " + errs.slice(0, 2).join(" | ");
@@ -335,6 +347,8 @@ async function flowChecks() {
         await ev("openInvite()"); await sleep(300); if (!(await shown("inviteModal")) || (await d()) !== 1) return "창을 열어도 방문 기록이 늘지 않음";
         if (!(await back(N)) || (await shown("inviteModal")) || (await ev("document.body.style.overflow")) || (await ev("state.view")) !== "news") return "뒤로가기로 창만 닫히지 않음";
         await ev("openInvite()"); await sleep(300); await clickOn("closeInvite()"); await sleep(500); if ((await d()) !== 0 || (await shown("inviteModal"))) return "✕로 닫은 뒤 방문 기록이 남음";
+        await ev("openInvite()"); await sleep(300); await ev(`window._hg=history.go.bind(history);history.go=n=>setTimeout(()=>_hg(n),1400);closeInvite();1`); await sleep(3200); await ev("delete history.go;1"); // 브라우저가 1초 넘게 늦게 되돌아가는 느린 기기
+        if ((await at()) !== N || (await ev("state.view")) !== "news") return "느린 기기에서 창을 닫으면 앞 화면으로 넘어감: " + (await at());
         await ev("openInvite();openBrief()"); await sleep(300); if ((await d()) !== 2) return "창 두 개의 기록이 맞지 않음";
         await back(N); if (!(await shown("inviteModal")) || (await shown("briefModal"))) return "위에 있는 창부터 닫히지 않음"; await back(N); if (await shown("inviteModal")) return "아래 창이 안 닫힘";
         await ev("openInvite()"); await sleep(300); await ev(`closeInvite();loadStock("AAPL")`); if (!(await ready("AAPL"))) return "창에서 종목으로 가지 못함";
@@ -342,13 +356,117 @@ async function flowChecks() {
         await ev(`switchView("paper")`); if (!(await waitFor(`typeof openSheet==="function"`))) return "모의투자를 못 불러옴"; await ev(`window._fin=finApi;window.finApi=(...x)=>new Promise(r=>setTimeout(r,250)).then(()=>_fin(...x));openSheet("buy","AAPL")`); if (!(await waitFor(`dlgOpen("ppSheet")&&history.state.dlg===1`, 6000))) return "주문 창 기록이 없음";
         if (!(await back(pre + "/#paper")) || (await shown("ppSheet"))) return "뒤로가기로 주문 창이 안 닫힘"; await sleep(1200); await ev("window.finApi=_fin;1"); // 시세가 늦게 와도 닫은 창이 다시 열리면 안 됨
         if (await shown("ppSheet")) return "닫은 주문 창이 시세를 받은 뒤 다시 열림"; if ((await d()) !== 0 || (await at()) !== pre + "/#paper") return "주문 창을 닫은 뒤 화면이 바뀜";
+        await nav(pre + "/"); await ev(`switchView("news")`); await sleep(400); await ev("openInvite()"); await sleep(300); await c.send("Page.reload"); await sleep(1500);
+        if (!(await waitFor(`document.readyState==="complete"&&typeof _nav==="object"&&!_nav.wait&&state.view==="news"&&!((history.state||{}).dlg)`, 20000))) return "창을 연 채 새로고침하면 창 기록이 남음"; if (!(await back(pre + "/"))) return "창을 연 채 새로고침한 뒤 뒤로가기가 헛돎: " + (await at());
+        await ev(`location.hash="google_vignette";1`); // 다 불러오기 전에 바꾸면 브라우저가 기록을 더하지 않고 덮어쓰므로 위에서 기다림
+        await sleep(400); if ((await ev("state.view")) !== "home" || !(await back(pre + "/")) || (await ev("state.view")) !== "home") return "전면 광고의 주소 표시가 화면을 바꿈: " + (await ev("state.view"));
+        await nav(pre + "/stock/AAPL#google_vignette"); if (!(await ready("AAPL")) || (await at()) !== pre + "/stock/AAPL") return "전면 광고의 주소 표시가 붙은 주소로 열면 종목이 안 나옴: " + (await at());
+      });
+      await flow(`${lang} 키보드: 연 창 안에서 시작하고 닫으면 제자리로, 뉴스의 원문 링크는 읽기 창을 열지 않음`, async () => {
+        const at = () => ev("document.activeElement.outerHTML.slice(0,90)"), inside = (id) => ev(`(()=>{const e=document.getElementById("${id}"),a=document.activeElement;return !e||!e.contains(a)?"":a===e?"창":"단추"})()`);
+        const go = async (name, sel, id, esc = true) => { // 단추에서 Enter → Tab 한 번에 창 안의 단추 → Esc → 그 단추로
+          if (!(await waitFor(`(()=>{const e=${sel};if(!e||e.disabled)return false;e.focus();return document.activeElement===e})()`, 15000))) return name + ": 여는 단추가 없음"; const from = await at(); await ev("window._moved=0"); // 앞 창이 닫히며 내려가는 움직임은 빼고 셈
+          await key("Enter", 13, "\r"); if (!(await waitFor(`dlgOpen("${id}")`, 5000))) return name + ": Enter로 안 열림"; if (!(await waitFor(`document.getElementById("${id}").contains(document.activeElement)`, 1000))) return name + ": 열어도 초점이 뒤 화면에 남음(" + (await at()) + ")"; if (await ev("_moved")) return name + ": 창이 열리며 깜빡임";
+          await key("Tab", 9); if ((await inside(id)) !== "단추") return name + ": Tab을 눌러도 창 안의 단추로 가지 않음(" + (await at()) + ")"; if (!esc) return "";
+          await key("Escape", 27); await sleep(400); return (await ev(`dlgOpen("${id}")`)) ? name + ": Esc로 안 닫힘" : (await at()) === from ? "" : name + ": 닫은 뒤 초점이 돌아오지 않음(" + (await at()) + ")";
+        };
+        await nav(pre + "/"); await ev(`(()=>{const b=document.getElementById("cookieBar");if(b)b.remove();window._moved=0;document.addEventListener("transitionrun",e=>{if(e.target.matches("#axSheet,.ax,#ppSheetCard"))_moved++},true);return 1})()`); let w = await go("화면 설정", `document.getElementById("themeBtn")`, "axSheet"); if (w) return w;
+        const day = `(l=>l.filter(e=>e.dataset.ev!==l[0].dataset.ev).at(-1))([...document.querySelectorAll("#app [data-ev]")])`; await ev(`switchView("cal")`); if ((w = await go("일정 설명", day, "evInfoBg", false))) return w;
+        await ev(`keepTyping("app",render);1`); await key("Escape", 27); await sleep(400); if (await ev(`dlgOpen("evInfoBg")||document.activeElement.dataset.ev!==${day}.dataset.ev`)) return "일정 설명을 연 동안 화면이 다시 그려지면, 닫은 뒤 다른 곳으로 감: " + (await at());
+        await ev(`switchView("news")`); if ((w = await go("뉴스 읽기", `document.querySelectorAll(".ncard")[1]`, "newsReader"))) return w;
+        if (await ev(`(()=>{document.querySelector('.ncard a[target="_blank"]').dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));return dlgOpen("newsReader")})()`)) return "원문 링크에서 Enter를 누르면 읽기 창도 열림";
+        await ev(`switchView("paper")`); if (!(await waitFor(`typeof openSheet==="function"`))) return "모의투자를 못 불러옴"; await ev(`window._fin=finApi;window.finApi=(t,o)=>t==="quote"?Promise.resolve({symbol:o.symbol,name:o.symbol,price:200,changePercent:1}):_fin(t,o);1`);
+        for (const n of [1, 2]) { // 두 번째부터는 확인 창이 문서에서 주문 창보다 앞에 있음
+          await ev(`openSheet("buy","AAPL")`); await waitFor("!!PP.quote", 5000); await setIn("ppQtyIn", "1"); if ((w = await go(n + "번째 주문 확인", `document.getElementById("ppSubmit")`, "ppConfirmBg"))) return w; await key("Escape", 27); await sleep(400);
+        }
+      });
+      await flow(`${lang} 모의투자: 취소한 주문은 체결되지 않고 화면도 막히지 않음, 시세보다 먼저 적은 수량, Esc`, async () => {
+        await nav(pre + "/#paper"); if (!(await waitFor(`typeof openSheet==="function"&&!!document.querySelector("#app [onclick^='openSheet']")`))) return "모의투자 화면이 안 열림";
+        await ev(`(()=>{const b=document.getElementById("cookieBar");if(b)b.remove();return 1})()`); let w;
+        const held = () => ev(`JSON.stringify([getList("paperPos"),getList("paperOrders")])`), shown = (id) => ev(`dlgOpen("${id}")`), h0 = await held(), priced = () => waitFor(`!!PP.quote&&PP.quote.price>0&&!document.getElementById("ppSubmit").disabled`, 15000);
+        await slowApi(700); await ev(`openSheet("buy","AAPL")`); await setIn("ppQtyIn", "10"); if (!(await priced())) return "시세보다 먼저 수량을 적으면 주문 단추가 안 켜짐";
+        let r = await ev(`[document.getElementById("ppQtyIn").value,Math.abs(+document.getElementById("ppAmt").value-10*PP.quote.price)<0.02,document.getElementById("ppRange").value+"%"===document.getElementById("ppSlideFill").style.width]`); if (r.join() !== "10,true,true") return "먼저 적은 수량의 금액·막대가 맞지 않음: " + r;
+        await ev("closeSheet()"); await sleep(400); await ev(`openSheet("buy","AAPL")`); await setIn("ppAmt", "2000"); if (!(await priced())) return "시세보다 먼저 금액을 적으면 주문 단추가 안 켜짐";
+        r = await ev(`[document.getElementById("ppQtyIn").value,String(Math.floor(2000/PP.quote.price))]`); if (r[0] !== r[1]) return "먼저 적은 금액의 수량이 맞지 않음: " + r;
+        if ((w = await tap("#ppSubmit"))) return w; if (!(await shown("ppConfirmBg"))) return "확인 창이 안 열림";
+        const p = await ev(`(()=>{const r=document.querySelectorAll("#ppConfirmBg button")[1].getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
+        if ((w = await tap("#ppConfirmBg button"))) return w; if (await shown("ppConfirmBg")) return "취소를 눌러도 확인 창이 안 닫힘"; await ev("ppSubmit()"); await ev("closeSheet()"); await sleep(500); await click(p[0], p[1]); await sleep(1200);
+        if ((await held()) !== h0) return "취소한 주문이 체결됨"; if ((w = await tap("#bnav button:nth-child(2)"))) return "주문을 취소한 뒤 화면이 막힘: " + w; if ((await ev("state.view")) === "paper") return "주문을 취소한 뒤 메뉴가 안 눌림";
+        await ev(`switchView("paper")`); await sleep(300); if ((w = await tap("#app [onclick^='openSheet']"))) return w; if (!(await shown("ppSheet"))) return "주문 창이 안 열림"; await ev("ppTkChange('AAPL')"); await setIn("ppQtyIn", "1"); if (!(await priced())) return "두 번째 주문의 시세가 안 옴"; if ((w = await tap("#ppSubmit"))) return w; if (!(await waitFor(`dlgOpen("ppConfirmBg")`, 4000))) return "두 번째 주문의 확인 창이 안 열림";
+        await key("Escape", 27); if ((await shown("ppConfirmBg")) || !(await shown("ppSheet"))) return "Esc 한 번에 위의 창 하나만 닫혀야 함"; await key("Escape", 27); if (await shown("ppSheet")) return "Esc로 주문 창이 안 닫힘"; await sleep(500);
+        if (!/^openSheet/.test(await ev(`document.activeElement.getAttribute("onclick")||""`))) return "주문 창을 닫은 뒤 초점이 열었던 단추로 돌아오지 않음: " + (await ev("document.activeElement.outerHTML.slice(0,80)"));
+        if (!(await waitFor(`typeof axSheet==="function"`))) return "계정 창을 못 불러옴"; if ((w = await tap("#app [onclick^='openSheet']"))) return w; await ev(`axSheet("t","<p>t</p>");1`); await sleep(400); await key("Escape", 27); if ((await shown("axSheet")) || !(await shown("ppSheet"))) return "주문 창 위의 계정 창에서 Esc를 누르면 계정 창만 닫혀야 함"; await key("Escape", 27); if (await shown("ppSheet")) return "계정 창을 닫은 뒤 Esc로 주문 창이 안 닫힘";
+      });
+      await flow(`${lang} 모의 주문 창: 시세를 기다리는 동안 적은 종목·금액을 지우지 않음, 앞 창의 시세가 섞이지 않음`, async () => {
+        await nav(pre + "/#paper"); if (!(await waitFor(`typeof openSheet==="function"`))) return "모의투자 화면이 안 열림";
+        await ev(`window.finApi=(f=>(t,o)=>t!=="quote"?f(t,o):new Promise((ok,no)=>setTimeout(()=>{const p={AAPL:200,KO:60}[o.symbol];p?ok({symbol:o.symbol,name:o.symbol,price:p,changePercent:1}):no(new Error("-"))},700)))(finApi);1`); // 시세는 언제나 0.7초 뒤에 옴
+        const val = (id) => ev(`(document.getElementById("${id}")||{value:"없음"}).value`), state = () => ev(`[(document.getElementById("ppTk")||{value:"없음"}).value,document.activeElement.id,PP.ticker,PP.quote?PP.quote.price:"",document.getElementById("ppQuoteLine").innerText].join("|")`), pick = /^종목을 고르세요$|^Choose a stock$/, none = /찾지 못했어요|No quote found/;
+        const write = async (t) => { await ev(`(()=>{const i=document.getElementById("ppTk");i.focus();i.select();return 1})()`); await c.send("Input.insertText", { text: t }); }, priced = () => waitFor("!!PP.quote&&PP.quote.price>0", 5000); let r;
+        for (const [t, why] of [["ZZZZQ", "시세가 없는"], ["AAPL", "시세가 온"]]) {
+          await ev(`openSheet("buy")`); await sleep(250); await write(t); await key("Enter", 13, "\r"); await write("KO"); await sleep(900); r = (await state()).split("|");
+          if (r.slice(0, 4).join("|") !== "KO|ppTk||" || !(t === "AAPL" ? pick : none).test(r[4])) return why + " 종목을 기다리는 동안 고쳐 쓴 종목이 지워지거나 앞 종목이 보임: " + r.join("|");
+          await key("Enter", 13, "\r"); if (!(await priced()) || (await ev("PP.ticker+PP.quote.price")) !== "KO60") return "고쳐 쓴 종목으로 주문 창이 안 열림: " + (await state()); await ev("closeSheet()"); await sleep(400);
+        }
+        await ev(`openSheet("buy")`); await sleep(250); await write("AAP"); await clickOn("ppSetSide('sell')"); await clickOn("ppSetType('limit')"); if ((await val("ppTk")) !== "AAP" || (await ev("PP.side+PP.otype")) !== "selllimit") return "매도·지정가로 바꾸면 적던 종목이 지워짐: " + (await state()); await ev("closeSheet()"); await sleep(400);
+        await ev(`openSheet("buy","AAPL")`); if (!(await clickOn("ppSlide(100)"))) return "최대 단추가 없음"; if (!(await priced())) return "시세가 안 옴"; if ((await val("ppQtyIn")) !== "") return "시세가 오기 전에 누른 '최대'가 수량을 " + (await val("ppQtyIn")) + "주로 만듦"; await clickOn("ppSlide(100)"); if (!(+(await val("ppQtyIn")) > 0)) return "시세가 온 뒤에도 '최대'가 안 됨"; await ev("closeSheet()"); await sleep(400);
+        await ev(`openSheet("buy","AAPL")`); await sleep(350); await ev(`closeSheet();openSheet("buy","AAPL")`); await sleep(500); await setIn("ppAmt", "20"); await sleep(800); if ((await val("ppAmt")) !== "20" || !(await ev("!!PP.quote"))) return "닫은 창의 시세가 먼저 와서 적던 금액이 바뀜: " + (await val("ppAmt")); await ev("closeSheet()"); await sleep(400);
+        await ev(`openSheet("buy","AAPL");closeSheet();openSheet("buy")`); r = (await state()).split("|")[4]; await sleep(900); if (!pick.test(r) || !pick.test((await state()).split("|")[4])) return "종목을 고르지 않은 창에 앞 창의 시세 안내가 남음: " + r; await ev("closeSheet()"); await sleep(400);
+        // 시세가 오거나 매도로 바꿔 창을 다시 그려도, 아래에서 다시 올라오지 않고 쓰던 칸이 그 자리에 있음
+        await ev(`window._slid=0;document.addEventListener("transitionrun",e=>{if(e.target.id==="ppSheetCard"&&e.propertyName==="transform")_slid++},true);openSheet("buy","AAPL");1`); await sleep(250);
+        await ev(`(()=>{const c=document.getElementById("ppSheetCard"),i=document.getElementById("ppAmt");i.focus({preventScroll:true});c.scrollTop=40;window._y=i.getBoundingClientRect().top;return 1})()`); if (!(await priced())) return "시세가 안 옴"; await sleep(400);
+        r = await ev(`[_slid,Math.round(document.getElementById("ppAmt").getBoundingClientRect().top-_y),document.activeElement.id].join()`); if (r !== "0,0,ppAmt") return "시세가 오면 창이 아래에서 다시 올라오거나 쓰던 칸이 움직임: " + r;
+        await ev(`(()=>{const b=[...document.querySelectorAll("#ppSheet button")].find(b=>/ppSetSide..sell/.test(b.getAttribute("onclick")));b.focus();b.click();return 1})()`); await sleep(400); if (await ev("_slid")) return "매도로 바꾸면 창이 아래에서 다시 올라옴";
+      });
+      if (!pre) await flow(`${lang} 결제하고 돌아왔을 때: 확인이 늦으면 기다리라고 하고, 거절은 이유를 보임(가짜 로그인·가짜 답)`, async () => {
+        // answers: 확인 요청에 차례로 줄 답([상태, 내용], 마지막 답은 되풀이). null은 연결 끊김
+        const back = async (order, answers, until, uid = "t") => {
+          const { identifier } = await c.send("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const A=${JSON.stringify(answers)},F=window.fetch,S=window.setTimeout;window._asked=[];window._said=[];window.setTimeout=(f,ms,...a)=>S(f,ms===4000?500:ms===20000?3000:ms,...a);
+            window.fetch=(u,o)=>{const s=String(u&&u.url||u);if(s.includes("/api/me"))return Promise.resolve(new Response('{"premium":false}'));if(!s.includes("toss-confirm"))return F(u,o);_asked.push(JSON.parse(o.body).orderId);const x=A[Math.min(_asked.length,A.length)-1];return x?Promise.resolve(new Response(JSON.stringify(x[1]),{status:x[0]})):Promise.reject(new TypeError("Failed to fetch"))};
+            const t=setInterval(()=>{try{const say=toast;_fb.ready=true;_fb.auth=_fb.auth||{};_fb.user={uid:"${uid}",email:"",getIdToken:async()=>"t"};window.toast=m=>{_said.push(m);say(m)};clearInterval(t)}catch(e){}},20)})()` });
+          try { await nav(order ? "/?pay=toss&paymentKey=pk&amount=4900&orderId=" + order : "/"); await waitFor(until, 8000); await sleep(700); } finally { await c.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }); }
+          return ev(`({asked:_asked.join(),said:_said.join(" / "),sheet:(document.querySelector("#axSheet .ax")||{dataset:{}}).dataset.id||"",text:(document.getElementById("axSheet")||{}).innerText||"",url:location.search,memo:!!localStorage.getItem("axPay")})`);
+        }, wait = [504, { error: "확인이 늦어지고 있어요", pending: true }], no = [400, { error: "한도초과로 결제하지 못했어요" }], bad = /실패|오류|완료되지/;
+        let r = await back("AItest0001", [wait], "_asked.length>=4"); if (r.asked !== Array(4).fill("AItest0001").join() || r.sheet !== "paywait" || !/다시 결제하지 말아/.test(r.text) || bad.test(r.said + r.text) || r.url) return "결과를 모를 때의 안내가 맞지 않음: " + JSON.stringify(r);
+        r = await back("AItest0002", [no], "_asked.length>=1"); if (r.asked !== "AItest0002" || r.sheet || !/한도초과/.test(r.said)) return "거절된 이유가 안 보임: " + JSON.stringify(r);
+        r = await back("AItest0003", [wait, no], "_asked.length>=2"); if (r.asked !== "AItest0003,AItest0003" || r.sheet || !/한도초과/.test(r.said)) return "기다리다가 거절되면 안내 창이 남음: " + JSON.stringify(r);
+        r = await back("AItest0004", [wait, null, [200, { ok: true, premiumUntil: 0 }], [200, { ok: true, premiumUntil: Date.UTC(2031, 5, 15) }]], "_asked.length>=4"); if (r.asked.split(",").length !== 4 || r.sheet !== "paid" || !/2031/.test(r.text) || bad.test(r.said)) return "끊김·지연 뒤에 확인된 결제가 안 보임: " + JSON.stringify(r);
+        r = await back("AItest0004", [no], "false||performance.now()>1500"); if (r.asked) return "이미 확인한 주문을 새로고침 뒤 다시 확인함: " + JSON.stringify(r);
+        // 연결이 끊긴 채 나갔다가 다시 들어오면 이어서 확인. 다른 사람으로 로그인했으면 묻지 않고, 답을 들은 뒤에는 다시 묻지 않음
+        const paid = [200, { ok: true, premiumUntil: Date.UTC(2031, 5, 15) }], still = "false||performance.now()>1500", seen = [];
+        for (const [o, a, until, uid] of [["AItest0005", [null], "_asked.length>=4"], ["", [wait], "_asked.length>=4"], ["", [paid], still, "other"], ["", [[401, { error: "로그인이 필요해요." }]], "_asked.length>=1"], ["", [paid], "_asked.length>=1"], ["", [paid], still], ["AItest0006", [null], "_asked.length>=4"], ["", [no], "_asked.length>=1"], ["", [no], still]]) { r = await back(o, a, until, uid); seen.push([r.asked.split(",").filter(Boolean).length, r.sheet || "-", r.memo ? "남김" : "지움", /앞서 한 결제: 한도초과/.test(r.said) ? "거절 알림" : r.said && !o ? "다른 알림: " + r.said : ""].join(" ").trim()); }
+        if (seen.join(" / ") !== "4 paywait 남김 / 4 paywait 남김 / 0 - 남김 / 1 - 남김 / 1 paid 지움 / 0 - 지움 / 4 paywait 남김 / 1 - 지움 거절 알림 / 0 - 지움") return "끊긴 결제를 다시 들어왔을 때 이어서 확인하지 못함: " + seen.join(" / ");
+        r = await back("AItest0007", [wait, wait, wait, wait, no], "_asked.length>=4&&(window._dsp||(axDisplay(),window._dsp=_asked.length))&&_asked.length>=5"); if (r.sheet !== "display" || !/한도초과/.test(r.said) || (await ev("window._dsp")) !== 4) return "결제가 거절되면 그사이 열어 둔 화면 설정 창까지 닫힘: " + JSON.stringify(r).slice(0, 200);
+      });
+      await flow(`${lang} 늦게 온 자료가 쓰던 글을 지우지 않음(캘린더·계산기·포트폴리오), 손대지 않은 칸은 새 값, 한글 조합`, async () => {
+        const val = (id) => ev(`(()=>{const e=document.getElementById("${id}");return e?e.value:"없음"})()`), redraw = () => ev(`keepTyping("app",()=>{window._drew=(window._drew||0)+1;render()});1`);
+        await nav(pre + "/"); await ev(`setList("watchlist",[{ticker:"AAPL",name:"Apple"}]);1`); await slowApi(900); await ev(`switchView("cal")`); if (!(await waitFor(`!!document.getElementById("calTitle")`))) return "일정 입력칸이 없음";
+        await ev(`(()=>{window._divCal=null;const i=document.getElementById("calTitle");i.focus();i.value="실적 확인";i.setSelectionRange(2,2);return 1})()`); if (!(await waitFor("!!window._divCal", 15000))) return "캘린더 자료가 안 옴";
+        let r = await ev(`(()=>{const a=document.activeElement;return a.id+"|"+a.value+"|"+a.selectionStart})()`); if (r !== "calTitle|실적 확인|2") return "자료가 늦게 오면 쓰던 일정 제목이 지워짐: " + r;
+        if (!(await waitFor(`document.querySelectorAll("#app [data-ev]").length>1`))) return "캘린더에 일정이 없음"; r = await ev(`(()=>{const l=()=>[...document.querySelectorAll("#app [data-ev]")],i=l().length-1,b=l()[i];b.focus();keepTyping("app",render);return [b.isConnected,l().indexOf(document.activeElement)===i].join()})()`); if (r !== "false,true") return "자료가 늦게 오면 단추에 있던 초점이 사라짐: " + r;
+        // 한글을 조합하는 중('회' 다음 '사')에 다시 그려도 글자가 두 번 들어가지 않음. 조합하다 멈춰 있으면 잠시 뒤에 그림
+        for (const stop of [false, true]) {
+          await ev(`(()=>{const i=document.getElementById("calTitle");i.focus();i.value="회";i.setSelectionRange(1,1);window._drew=0;return 1})()`); await c.send("Input.imeSetComposition", { text: "사", selectionStart: 1, selectionEnd: 1 }); await redraw();
+          if (await ev("window._drew")) return "한글을 조합하는 중에 칸을 바꿈"; if (stop) await sleep(1300); else { await c.send("Input.insertText", { text: "사" }); await sleep(300); }
+          r = await ev(`document.activeElement.id+"|"+document.getElementById("calTitle").value+"|"+window._drew`); if (r !== "calTitle|회사|1") return "한글 조합이 깨짐(" + (stop ? "멈춤" : "끝냄") + "): " + r;
+        }
+        await ev(`window.finApi=_fin;loadStock("KO")`); if (!(await waitFor(`!!state.data&&state.data.symbol==="KO"&&!!state.data.quote`))) return "종목이 안 열림";
+        await ev(`localStorage.removeItem("${pre ? "en_" : ""}aic_stk3_KO");window._ai=aiApi;window.aiApi=()=>new Promise(r=>setTimeout(()=>r({aiUnavailable:true,error:"-"}),900));runAiAnalysis();switchView("calc");1`); await sleep(300); await ev(`document.getElementById("r_buy").value="123";1`); await sleep(1200); await ev("window.aiApi=_ai;1");
+        if ((await ev("state.view")) !== "calc" || (await val("r_buy")) !== "123") return "AI 분석이 늦게 오면 계산기에 쓰던 값이 지워짐: " + (await val("r_buy"));
+        const pf = (q, p) => ev(`setList("portfolio",[{ticker:"AAPL",name:"Apple",qty:${q},price:${p}}]);1`); await pf(10, 180); await ev(`switchView("portfolio")`); if (!(await waitFor(`typeof pfEdit==="function"`))) return "포트폴리오가 안 열림"; await ev(`pfEdit("AAPL")`);
+        await pf(25, 200); await redraw(); r = [await val("peQ"), await val("peP")].join(); if (r !== "25,200") return "다른 기기에서 바뀐 수량이 옛 값으로 되돌아감: " + r;
+        await ev(`document.getElementById("peQ").value="12";document.getElementById("pT").value="MS";1`); await pf(30, 210); await redraw(); r = [await val("peQ"), await val("peP"), await val("pT")].join(); if (r !== "12,210,MS") return "쓰던 수량이 지워지거나 나머지 칸이 옛 값임: " + r;
+        r = await ev(`(()=>{const F=window.fetch,u=_fb.user;window.fetch=(a,b)=>String(a&&a.url||a).includes("/api/me")?new Promise(r=>setTimeout(()=>r(new Response('{"premium":false}')),300)):F(a,b);_fb.user={uid:"t",email:"",getIdToken:async()=>"t"};const done=syncPremiumFromServer().finally(()=>{window.fetch=F;_fb.user=u}),i=document.getElementById("pT");i.focus();i.value="NVDA 엔비";i.setSelectionRange(4,4);return done.then(()=>{const a=document.activeElement;return a.id+"|"+a.value+"|"+a.selectionStart})})()`); if (r !== "pT|NVDA 엔비|4") return "로그인 확인이 끝나면 쓰던 글이 지워짐: " + r;
+        await ev(`window.finApi=(t,o)=>t==="quotes"?Promise.resolve({quotes:{AAPL:{price:200},KO:{price:60}}}):_fin(t,o);setList("alerts",[{id:1,ticker:"AAPL",name:"Apple",dir:"ge",price:100},{id:2,ticker:"KO",name:"Coca-Cola",dir:"ge",price:900}]);switchView("alerts");alEdit(2);document.getElementById("aePrice").value="777.5";1`); await ev("checkAlerts()"); await sleep(300);
+        r = await ev(`[getList("alerts").find(a=>a.id===1).done,(document.getElementById("aePrice")||{}).value,document.activeElement.id].join()`); if (r !== "true,777.5,aePrice") return "알림을 고치는 중에 다른 알림이 목표가에 닿으면 적던 값이 지워짐: " + r; await ev(`window._alEd=null;setList("alerts",[]);1`);
+        await ev(`setList("portfolio",[]);setList("watchlist",[]);window.finApi=(t,o)=>t==="chart_events"?Promise.reject(new Error("-")):_fin(t,o);loadStock("PEP")`); if (!(await waitFor(`!!state.data&&state.data.symbol==="PEP"&&!!state.data.quote`))) return "종목이 안 열림"; await ev(`loadStock("KO")`); if (!(await waitFor(`!!state.data&&state.data.symbol==="KO"&&!!state.data.quote`))) return "종목이 안 열림"; await ev(`window.finApi=_fin;history.back()`);
+        if (!(await waitFor(`!!state.data&&state.data.symbol==="PEP"&&!!state.data.events`, 12000))) return "못 받은 실적·배당 표시를 뒤로 왔을 때 다시 받지 않음";
       });
       await flow(`${lang} 종목을 연달아 고르면 마지막 종목, 치는 동안 주소 그대로, 목록은 Esc·Tab으로 닫힘`, async () => {
         await nav(pre + "/"); await ev(`loadStock("MSFT");loadStock("TSLA")`); if (!(await ready("TSLA"))) return "마지막에 고른 종목이 안 열림: " + (await at());
         await ev(`loadStock("AMD");switchView("calc")`); await sleep(2500); if ((await ev("state.view+state.loading")) !== "calcfalse" || (await at()) !== pre + "/#calc") return "받는 중에 옮긴 화면이 바뀜: " + (await at());
         await ev(`loadStock("KO")`); if (!(await ready("KO"))) return "종목이 안 열림"; const u = await at();
         await ev(`(()=>{const i=document.getElementById("tin");i.focus();i.value="appl";i.dispatchEvent(new Event("input",{bubbles:true}));render();return 1})()`); if ((await at()) !== u || (await ev("state.symbol+document.getElementById('tin').value")) !== "KOappl") return "검색어를 치면 주소·종목이 바뀜: " + (await at());
-        const key = async (k, code) => { for (const type of ["rawKeyDown", "keyUp"]) await c.send("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: code }); await sleep(200); }, open = () => ev(`!!document.getElementById("acBox")`);
+        const open = () => ev(`!!document.getElementById("acBox")`);
         await ev(`(()=>{const i=document.getElementById("tin");i.focus();i.dispatchEvent(new Event("input",{bubbles:true}));return 1})()`); if (!(await open())) return "추천 목록이 안 열림";
         await ev(`loadPart("peers")`); if (!(await ev(`document.activeElement.id==="tin"&&document.getElementById("tin").value==="appl"`)) || !(await open())) return "자료가 늦게 오면 검색칸에서 쓰던 글이 끊김";
         await key("Escape", 27); await sleep(1500); if (await open()) return "Esc로 닫은 목록이 다시 열림"; await key("ArrowDown", 40); if (!(await open())) return "아래 화살표로 목록이 안 열림";
@@ -372,6 +490,11 @@ async function flowChecks() {
         await nav(pre + "/#watchlist");
         const r = await ev(`(async()=>{setList("watchlist",[{ticker:"AAPL",name:"Apple"},{ticker:"KO",name:"Coca-Cola"}]);wlEdit();wlMove("KO",-1);wlSetGroup("KO","A<b>");wlEdit();wlPick("Ab");const n=document.querySelectorAll("#wlList li").length;wlPick("");return [getList("watchlist").map(x=>x.ticker+(x.g||"")).join(),n]})()`);
         if (r[0] !== "KOAb,AAPL" || r[1] !== 1) return "순서·그룹이 맞지 않음: " + JSON.stringify(r);
+        // 그룹을 적고 Tab으로 다음 칸, 이어서 마우스로 바로 '완료'
+        await ev(`(()=>{const b=document.getElementById("cookieBar");if(b)b.remove();setList("watchlist",[{ticker:"AAPL",name:"Apple"},{ticker:"KO",name:"Coca-Cola"}]);wlEdit();document.querySelector(".wl-gi").focus();return 1})()`); await c.send("Input.insertText", { text: "반도체" }); await key("Tab", 9);
+        const g = await ev(`(()=>{const a=document.activeElement,l=a.closest("[data-t]");return [l?l.dataset.t:"",a.tagName,getList("watchlist")[0].g,(document.querySelector('.wl-g [data-g="반도체"]')||{}).textContent,document.querySelectorAll("#wlGs option").length].join()})()`); if (g !== "AAPL,BUTTON,반도체,반도체 1,1") return "그룹을 적고 다음 칸으로 가면 초점이 사라지거나 묶음이 안 바뀜: " + g;
+        await ev(`document.querySelectorAll(".wl-gi")[1].focus();1`); await c.send("Input.insertText", { text: "<음료>" }); const w = await tap('#app [onclick="wlEdit()"]'); if (w) return w; const e = await ev(`[window._wlEdit,getList("watchlist")[1].g,document.querySelectorAll(".wl-g [data-g]").length].join()`); if (e !== "false,음료,3") return "그룹을 적고 바로 '완료'를 누르면 한 번에 안 끝남: " + e;
+        await ev(`wlPick("음료");wlEdit();document.querySelector(".wl-gi").focus();document.querySelector(".wl-gi").select();1`); await c.send("Input.insertText", { text: "반도체" }); await key("Tab", 9); const k = await ev(`[...document.querySelectorAll(".wl-g [data-g]")].map(b=>b.textContent+(b.classList.contains("on")?"*":"")).join("/")+"|"+document.querySelectorAll("#wlList li").length`); await ev("wlEdit()"); if (!/\/반도체 2\/음료 0\*\|1$/.test(k) || (await ev(`document.querySelectorAll("#wlList li").length`)) !== 2) return "보던 묶음에서 그룹을 바꾸면 편집 중에 줄이 사라지거나, 끝낸 뒤 전체가 안 보임: " + k; await ev(`wlPick("");1`);
         await nav(pre + "/stock/NVDA"); if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "알림 입력칸이 없음";
         await setIn("alDir", "dn"); await setIn("alPrice", "10"); await clickOn("addAlert('NVDA'"); await sleep(300);
         const a = ((await LS("alerts")) || [])[0]; if (!a || a.pct !== 10 || a.dir !== "le" || Math.abs(a.price / a.from - 0.9) > 0.001) return "10% 하락 목표가가 맞지 않음: " + JSON.stringify(a);
@@ -384,7 +507,7 @@ async function flowChecks() {
         await nav(pre + "/#cal"); if (!(await waitFor(`typeof ECON_EVENTS!=="undefined"&&["bls-cpi","bls-jobs","fomc"].every(k=>ECON_EVENTS.some(e=>String(e.rid||"").startsWith(k)&&e.at>Date.now()))`, 15000))) return "앞으로의 CPI·고용·FOMC 일정이 없음";
         const n = await ev(`(()=>{calView("list");calFind("CPI");const n=document.querySelectorAll("#cvUp .cv-it").length;calView("month");return n})()`); if (!n) return "CPI로 찾은 일정이 없음";
         // 화면만 이 폴더 것이고 자료는 운영에서 읽을 때(배포 전 자동 시험), 운영 서버에 아직 없는 자료는 건너뜀
-        const cb = LOCAL && !(await ev(`fetch("/api/finance?type=release_cal").then(r=>r.json()).then(d=>Array.isArray(d.world))`)) ? "" : await ev(`(()=>{const T=Date.now(),o={};for(const b of ["ecb","boe","boj","bok","lpr"]){const x=ECON_EVENTS.filter(e=>String(e.rid||"").startsWith(b+"-")&&Date.parse(e.d)>T-864e5)[0];if(!x)return b+" 다음 일정 없음";evInfo(x.t);const p=document.getElementById("evInfoBg"),n=p?p.innerText.trim().length:0;if(p)p.remove();if(n<60)return b+" 설명이 안 열림";o[b]=x.d}return ECON_EVENTS.some((x,i)=>ECON_EVENTS.some((y,j)=>j>i&&x.d===y.d&&x.t===y.t))?"같은 일정이 두 번 나옴":""})()`); if (cb) return "중앙은행 일정: " + cb;
+        const cb = LOCAL && !(await ev(`fetch("/api/finance?type=release_cal").then(r=>r.json()).then(d=>Array.isArray(d.world))`)) ? "" : await ev(`(()=>{const T=Date.now(),o={};for(const b of ["ecb","boe","boj","bok","lpr"]){const x=ECON_EVENTS.filter(e=>String(e.rid||"").startsWith(b+"-")&&Date.parse(e.d)>T-864e5)[0];if(!x)return b+" 다음 일정 없음";evInfo(x.t);const p=document.getElementById("evInfoBg"),n=p?p.innerText.trim().length:0;if(p)p.remove();if(n<60||/not ready yet|준비되지 않았어요/.test(p.innerText))return b+" 설명이 안 열림";o[b]=x.d}const en=document.documentElement.lang==="en",far=ECON_EVENTS.find(e=>{const m=/^(boj|bok)-(\\d{4})(\\d\\d)(\\d\\d)$/.exec(e.rid||"");return m&&!e.at&&(Date.parse(m[2]+"-"+m[3]+"-"+m[4])-Date.parse(e.d)!==(en?864e5:0)||en&&!/ in (Tokyo|Seoul)/.test(e.note))});if(far)return "도쿄·서울 일정의 날짜가 맞지 않음 "+far.rid+" "+far.d+" "+far.note;return ECON_EVENTS.some((x,i)=>ECON_EVENTS.some((y,j)=>j>i&&x.d===y.d&&x.t===y.t))?"같은 일정이 두 번 나옴":""})()`); if (cb) return "중앙은행 일정: " + cb;
         await nav(pre + "/stock/NVDA"); if (!(await waitFor(`!!(window.state||state).data&&!!((state.data.candles||[]).length)`, 20000))) return "차트 자료가 없음";
         const z = await ev(`(()=>{stab("chart");const a=_ch.v.length;chStep("in");const b=_ch.v.length;chStep("old");return [a,b,state.co]})()`); if (!(z[1] < z[0] && z[2] > 0)) return "확대·이동이 안 됨: " + JSON.stringify(z);
       });

@@ -132,7 +132,9 @@ async function releaseCalendar() {
   // 한 곳이라도 못 받으면(partial) 전에 받은 일정으로 채우고 5분 뒤 다시 받음. 빠진 목록을 6시간 동안 들고 있지 않게
   const got = [parseIcs(bls, "bls"), ...pages.map((h, i) => parseBlsPage(h, ids[i])), parseIcs(bea, "bea"), parseFomcCalendar(fomc)];
   got.forEach((x, i) => { if (x.length) _relPart[i] = x; });
-  const all = got.flatMap((x, i) => _relPart[i] || [])
+  // 전에 받은 일정은 새로 받은 쪽에 그 발표가 하나도 없을 때만 씀(날짜가 바뀐 발표가 두 번 나오지 않게)
+  const kind = (e) => e.id.replace(/-\d+$/, ""), fresh = new Set(got.flat().map(kind));
+  const all = got.flatMap((x, i) => (x.length ? x : (_relPart[i] || []).filter((e) => !fresh.has(kind(e)))))
     .filter((e) => e.at >= from && e.at <= to && !seen.has(e.id) && seen.add(e.id))
     .sort((a, b) => a.at - b.at);
   all.partial = got.some((x) => !x.length);

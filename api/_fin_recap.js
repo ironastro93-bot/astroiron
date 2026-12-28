@@ -71,8 +71,8 @@ async function snapSet(key, d) {
   const { names, ...rest } = d; // 종목 이름표는 매번 따로 불러오므로 빼고 저장
   try { await snapCmd(["SET", key, JSON.stringify(rest)], 3000); _snapState = "saved"; } catch { /* 저장 실패는 무시 */ }
 }
-// 거의 다 받은 자료만 저장: 지수 8개·종목 90% 이상, 실적 일정도 받은 경우
-const recapFull = (d, tks, earn) => d.assets.length >= 8 && d.stocks.length >= Math.max(100, tks.length * 0.9) && (!KEY || !!earn) && ![...d.assets, ...d.sectors, ...d.stocks].some((x) => x.m.est); // 잠정치가 있으면 곧 다시 받음
+// 거의 다 받은 자료만 저장: 3대 지수를 포함한 지수 8개·종목 90% 이상, 실적 일정도 받은 경우
+const recapFull = (d, tks, earn) => d.assets.length >= 8 && ["^GSPC", "^IXIC", "^DJI"].every((s) => d.assets.some((x) => x.sym === s)) && d.stocks.length >= Math.max(100, tks.length * 0.9) && (!KEY || !!earn) && ![...d.assets, ...d.sectors, ...d.stocks].some((x) => x.m.est); // 잠정치가 있으면 곧 다시 받음
 const estNote = (d, en) => { const l = d.assets.filter((a) => a.m.est).map((a) => (en ? a.en : a.ko)); if ([...d.sectors, ...d.stocks].some((x) => x.m.est)) l.push(en ? "some sectors and stocks" : "일부 섹터·종목"); return l.length ? `<p class="note">${en ? `Preliminary: the official close for ${escH(l.join(", "))} is not available yet, so the last intraday value is shown.` : `잠정치: ${escH(l.join(", "))}의 공식 종가가 아직 나오지 않아 장중 마지막 값을 표시했습니다.`}</p>` : ""; };
 async function weeklyData(mon) {
   const hit = _wkCache.get(mon); if (hit && Date.now() - hit.t < 6 * 3600e3) return hit.d;
@@ -416,4 +416,4 @@ function weeklySitemap() {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }
 
-export { DAILY_START, SNAP_TOK, SNAP_URL, WEEKLY_START, _snapState, addDays, dailyData, dailyPage, dailySitemap, etDayOf, isTradeDay, latestTradeDay, latestWeekMonday, monthlyPage, pooled, prevTradeDay, setSnapState, snapCmd, weeklyData, weeklyPage, weeklySitemap };
+export { DAILY_START, SNAP_TOK, SNAP_URL, WEEKLY_START, _snapState, addDays, dailyData, dailyPage, dailySitemap, etDayOf, isTradeDay, latestTradeDay, latestWeekMonday, monthlyPage, pooled, prevTradeDay, recapFull, setSnapState, snapCmd, weeklyData, weeklyPage, weeklySitemap };

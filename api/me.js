@@ -1,6 +1,6 @@
 // ASTRO IRON — 계정/Premium 상태 조회 (서버 권위)
 // 기존 Firebase 로그인으로 받은 ID 토큰을 서버에서 검증(RS256, Google 공개 인증서)하고,
-// Upstash에 저장된 Premium 권한을 읽어, Premium이면 기존 ai.js가 검증하는 HMAC proToken을 발급한다.
+// Upstash에 저장된 Premium 권한을 읽어(_pay.js), Premium이면 기존 ai.js가 검증하는 HMAC proToken을 발급한다.
 //
 // Vercel 환경변수(서버 전용):
 //   FIREBASE_PROJECT_ID          (예: astroiron-46437)
@@ -9,6 +9,7 @@
 // 하나라도 없으면 503(unconfigured) → 프런트는 기존(레거시) 방식으로 폴백.
 import crypto from "crypto";
 import { makeToken } from "./redeem.js";
+import { readUntil, settlePending } from "./_pay.js";
 
 const PROJECT = process.env.FIREBASE_PROJECT_ID || "";
 const UURL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "");
@@ -55,23 +56,6 @@ export async function verifyFirebaseIdToken(idToken) {
   return { uid: payload.sub, email: payload.email || "" };
 }
 
-// Upstash REST: 단일 명령(JSON 배열)을 POST → { result }
-export async function upstash(cmd) {
-  const r = await fetch(UURL, {
-    method: "POST",
-    headers: { Authorization: "Bearer " + UTOK, "Content-Type": "application/json" },
-    body: JSON.stringify(cmd),
-    signal: AbortSignal.timeout(5000),
-  });
-  if (!r.ok) throw new Error("upstash " + r.status);
-  const j = await r.json();
-  return j.result;
-}
-export async function readUntil(uid) {
-  const v = await upstash(["GET", "ent:" + uid]);
-  return v ? Number(v) : 0;
-}
-
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -86,6 +70,7 @@ export default async function handler(req, res) {
   try {
     const user = await verifyFirebaseIdToken(token);
     if (!user) return res.status(401).json({ error: "세션이 유효하지 않아요." });
+    await settlePending(user.uid).catch(() => {}); // 결과를 모른 채 끝난 결제가 있으면 여기서 이어서 확인
     const until = await readUntil(user.uid);
     const premium = !!until && Date.now() < until;
     const out = { email: user.email, premium, premiumUntil: until || null };

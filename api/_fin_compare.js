@@ -140,8 +140,8 @@ async function comparePage(slug, en) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a2]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a2 } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Stock comparisons" : "종목 비교", item: `${base}${en ? "/en/" : "/"}compare` }, { "@type": "ListItem", position: 3, name: `${nmP} vs ${nmQ}`, item: url }] },
   ];
-  const complete = P.price != null && Q.price != null;
-  return { ttl: complete ? 3600 : 300, html: relShell({ en, k, title, desc, url, ld, ogImage: "https://astroiron.com/og/compare/" + slug + (en ? "-en" : "") + ".png",
+  const full = P.price != null && Q.price != null && [da, db].every((x) => x && !x.partial) && dh.every(Boolean); // 덜 받은 자료로 만든 페이지는 1분만
+  return { ttl: full ? 3600 : 60, html: relShell({ en, k, title, desc, url, ld, ogImage: "https://astroiron.com/og/compare/" + slug + (en ? "-en" : "") + ".png",
     kw: en ? `${A} vs ${B},${nmP} vs ${nmQ},${A} or ${B},${A} ${B} comparison` : `${nmP} vs ${nmQ},${nmP} ${nmQ} 비교,${A} ${B} 비교,${A} vs ${B},${nmP} ${nmQ} 뭐 살까`,
     ogTitle: `${nmP} vs ${nmQ}`, name: en ? "Comparison" : "종목 비교",
     h1: en ? `${nmP} vs ${nmQ}: Stock Comparison` : `${nmP} vs ${nmQ} 비교`,

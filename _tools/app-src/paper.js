@@ -167,25 +167,33 @@ window.paperShare=async()=>{
 };
 window.paperTradeFrom=(t)=>{switchView("paper");setTimeout(()=>openSheet("buy",t),90)};
 window.openSheet=(side,t)=>{
-  PP.side=side||"buy";PP.otype="market";PP.qty="";PP.amt="";PP.limit="";PP.stop="";PP.quote=null;PP.mini=null;PP.sl="";PP.tp="";PP.editId=null;PP.qErr=false;PP.aiComment=null;PP.ticker=(t||"").toUpperCase();
+  PP.side=side||"buy";PP.otype="market";PP.qty="";PP.amt="";PP.limit="";PP.stop="";PP.quote=null;PP.mini=null;PP.sl="";PP.tp="";PP.editId=null;PP.qErr=PP.loadingQ=false;PP.aiComment=null;PP.ticker=(t||"").toUpperCase();
   var sh=document.getElementById("ppSheet");if(!sh){sh=document.createElement("div");sh.id="ppSheet";document.body.appendChild(sh)}
   paintSheet();
   if(PP.ticker)ppLoadQuote(PP.ticker);
   else setTimeout(()=>{var el=document.getElementById("ppTk");if(el)el.focus()},120);
 };
 window.closeSheet=()=>{var c=document.getElementById("ppSheetCard");if(c){c.classList.remove("up")}var bg=document.getElementById("ppSheet");if(bg){bg.classList.remove("show");setTimeout(()=>{if(bg&&!bg.classList.contains("show")&&bg.parentNode)bg.parentNode.removeChild(bg)},260)}};
-window.ppSetSide=(s)=>{PP.side=s;paintSheet()};
-window.ppSetType=(o)=>{PP.otype=o;paintSheet()};
-window.ppTkChange=(v)=>{var t=(v||"").trim().toUpperCase();PP.ticker=t;if(/^[A-Z0-9.\-]{1,6}$/.test(t))ppLoadQuote(t);else{PP.quote=null;PP.mini=null;PP.qErr=!!t;paintSheet()}};
+// 열린 창을 다시 그림. 쓰던 글과 초점은 그대로
+function ppPaint(){keepTyping("ppSheet",()=>{var s=document.getElementById("ppSheet");if(s&&s.classList.contains("show"))paintSheet()});ppRecalc()}
+window.ppSetSide=(s)=>{PP.side=s;ppPaint()};
+window.ppSetType=(o)=>{PP.otype=o;ppPaint()};
+// 종목을 정함. 종목 칸에도 그대로 적어 두어, 그 뒤에 고친 글만 '쓰던 글'로 봄
+window.ppTkChange=(v)=>{var t=(v||"").trim().toUpperCase(),i=document.getElementById("ppTk");PP.ticker=t;if(i)i.value=i.defaultValue=t;if(/^[A-Z0-9.\-]{1,6}$/.test(t))ppLoadQuote(t);else{PP.loadingQ=false;PP.quote=null;PP.mini=null;PP.qErr=!!t;ppPaint()}};
 async function ppLoadQuote(t){
-  PP.loadingQ=true;PP.qErr=false;PP.quote=null;PP.mini=null;var h=document.getElementById("ppQuoteLine");if(h)h.innerHTML='<span style="color:var(--faint)">⟦현재가 불러오는 중…¦Loading current price…⟧</span>';
+  var no=PP.qNo=(PP.qNo||0)+1;PP.loadingQ=true;PP.qErr=false;PP.quote=null;PP.mini=null;var h=document.getElementById("ppQuoteLine");if(h)h.innerHTML='<span style="color:var(--faint)">⟦현재가 불러오는 중…¦Loading current price…⟧</span>';
   var q=null;try{q=await finApi("quote",{symbol:t})}catch(e){}
-  if(PP.ticker!==t)return; // 그사이 다른 종목으로 바꿨으면 늦게 온 시세는 버림
+  if(PP.qNo!==no||PP.ticker!==t)return; // 그사이 다른 종목으로 바꿨거나 창을 다시 열었으면 늦게 온 시세는 버림
   PP.loadingQ=false;var sh=document.getElementById("ppSheet");if(!sh||!sh.classList.contains("show"))return; // 창을 닫았으면 다시 열지 않음
-  if(q&&q.price>0){paperQ[t]=q;PP.quote=q;PP.quoteAt=Date.now()}else PP.qErr=true;
-  keepTyping("ppSheet",paintSheet);if(PP.qErr)return;
+  var tk=document.getElementById("ppTk"),typing=!!tk&&tk.value!==tk.defaultValue; // 기다리는 동안 종목 칸을 고치기 시작했으면, 앞 종목의 시세는 쓰지 않고 쓰던 글을 남김
+  if(typing)PP.ticker=tk.defaultValue="";
+  if(!q||!(q.price>0))PP.qErr=true;
+  else if(!typing){paperQ[t]=q;PP.quote=q;PP.quoteAt=Date.now();
+    var px=ppRefPrice();if(px&&PP.qty!=="")PP.amt=(ppF(PP.qty)*px).toFixed(2);else if(px&&PP.amt!=="")PP.qty=String(Math.max(0,Math.floor(ppF(PP.amt)/px+1e-9)));
+  }
+  ppPaint();if(typing)ppFind(document.getElementById("ppTk").value);if(PP.qErr||typing)return;
   var d=[];try{d=((await finApi("candle",{symbol:t,resolution:"1d"})).candles||[]).slice(-40)}catch(e){}
-  if(PP.ticker===t){PP.mini=d;paintMini()}
+  if(PP.qNo===no&&PP.ticker===t){PP.mini=d;paintMini()}
 }
 // 주문창 종목 찾기: 이름·초성·티커. 비어 있으면 보유·관심종목
 window.ppFind=v=>{var b=document.getElementById("ppSug");if(!b)return;v=(v||"").trim();
@@ -194,7 +202,7 @@ window.ppFind=v=>{var b=document.getElementById("ppSug");if(!b)return;v=(v||"").
 window.ppEnter=v=>{v=(v||"").trim();ppTkChange(resolveExact(v)||(/^[A-Za-z0-9.\-]{1,6}$/.test(v)?v:resolveQuery(v)||v))};
 window.ppQty=(v)=>{PP.qty=v;var px=ppRefPrice();if(px&&v!==""){PP.amt=(ppF(v)*px).toFixed(2);var a=document.getElementById("ppAmt");if(a)a.value=PP.amt}else{PP.amt="";var a2=document.getElementById("ppAmt");if(a2)a2.value=""}ppRecalc()};
 window.ppAmt=(v)=>{PP.amt=v;var px=ppRefPrice();if(px&&v!==""){PP.qty=String(Math.max(0,Math.floor(ppF(v)/px+1e-9)));var q=document.getElementById("ppQtyIn");if(q)q.value=PP.qty}ppRecalc()};
-window.ppSlide=(pct)=>{var mx=ppMaxQty();var q=+pct===100?mx:Math.floor(mx*pct/100);PP.qty=String(q);var qi=document.getElementById("ppQtyIn");if(qi)qi.value=PP.qty;var px=ppRefPrice();PP.amt=px?(q*px).toFixed(2):"";var a=document.getElementById("ppAmt");if(a)a.value=PP.amt;ppRecalc()};
+window.ppSlide=(pct)=>{if(PP.side==="buy"&&!ppRefPrice())return ppRecalc();var mx=ppMaxQty();var q=+pct===100?mx:Math.floor(mx*pct/100);PP.qty=String(q);var qi=document.getElementById("ppQtyIn");if(qi)qi.value=PP.qty;var px=ppRefPrice();PP.amt=px?(q*px).toFixed(2):"";var a=document.getElementById("ppAmt");if(a)a.value=PP.amt;ppRecalc()};
 window.ppPrice=(which,v)=>{PP[which]=v;var px=ppRefPrice();if(px&&PP.qty!==""){PP.amt=(ppF(PP.qty)*px).toFixed(2);var a=document.getElementById("ppAmt");if(a)a.value=PP.amt}ppRecalc();paintMini()};
 function ppRecalc(){
   var px=ppRefPrice();var q=ppF(PP.qty);var fill=q*px;var fee=estFee(PP.side,fill);
@@ -226,6 +234,8 @@ function paintMini(){
 }
 function paintSheet(){
   var sh=document.getElementById("ppSheet");if(!sh)return;
+  // 열려 있던 창은 그 자리에서 바꿈: 맨 위로 튀지 않고, 쓰던 칸이 화면에서 움직이지 않게
+  var was=sh.classList.contains("show")&&document.getElementById("ppSheetCard"),at=was?was.scrollTop:0,on=was&&was.contains(document.activeElement)&&document.activeElement.id?document.activeElement:null,y=on?on.getBoundingClientRect().top:0;
   var q=PP.quote;var nm=(q&&q.name)?q.name:PP.ticker;var px=(q&&q.price!=null)?q.price:null;var chg=(q&&q.changePercent!=null)?q.changePercent:null;
   var buy=PP.side==="buy";var accent=buy?"var(--up)":"var(--down)";var ss=ppSession();
   var types=[["market","⟦시장가¦Market⟧"],["limit","⟦지정가¦Limit⟧"],["stop","⟦스탑¦Stop⟧"],["stoplimit","⟦스탑리밋¦Stop-limit⟧"]];
@@ -235,7 +245,7 @@ function paintSheet(){
   if(needLimit)priceInputs+='<div style="flex:1"><label class="ppL">⟦지정가(¦Limit price (⟧$)</label><input class="ppNum" inputmode="decimal" value="'+(PP.limit||"")+'" oninput="ppPrice(\'limit\',this.value)" placeholder="'+(px!=null?fmt(px):"0")+'"></div>';
   if(needStop)priceInputs+='<div style="flex:1"><label class="ppL">⟦스탑가(¦Stop price (⟧$)</label><input class="ppNum" inputmode="decimal" value="'+(PP.stop||"")+'" oninput="ppPrice(\'stop\',this.value)" placeholder="'+(px!=null?fmt(px):"0")+'"></div>';
   sh.className="ppSheetBg show";sh.setAttribute("onclick","if(event.target===this)closeSheet()");
-  sh.innerHTML='<div id="ppSheetCard" class="ppCard" role="dialog" aria-modal="true" aria-label="⟦모의 주문¦Paper order⟧">'
+  sh.innerHTML='<div id="ppSheetCard" class="ppCard up" role="dialog" aria-modal="true" aria-label="⟦모의 주문¦Paper order⟧">'
    +'<div class="ppGrab"></div>'
    +'<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px"><div><div style="font-size:16px;font-weight:800">'+esc(nm||"⟦주문¦Order⟧")+(PP.ticker?' <span style="font-family:Inter;color:var(--faint);font-size:13px">'+esc(PP.ticker)+'</span>':"")+'</div><div id="ppQuoteLine" style="margin-top:2px">'+quoteLine+'</div></div><div style="text-align:right;white-space:nowrap"><span class="sessBadge '+ss.k+'">'+ss.t+'</span> <button onclick="closeSheet()" aria-label="⟦주문창 닫기¦Close order panel⟧" style="background:none;border:none;font-size:20px;color:var(--faint);cursor:pointer;line-height:1">×</button></div></div>'
    +(PP.ticker&&PP.quote?"":'<div style="margin-bottom:12px"><input id="ppTk" class="ppNum" style="text-transform:uppercase" value="'+esc(PP.ticker)+'" placeholder="⟦종목 이름이나 티커 (예: 엔비디아)¦Stock name or ticker (e.g., NVDA)⟧" aria-label="⟦종목 찾기¦Find a stock⟧" autocomplete="off" oninput="ppFind(this.value)" onkeydown="if(event.key===\'Enter\'&&!event.isComposing)ppEnter(this.value)"><div id="ppSug" class="ppSug"></div></div>')
@@ -254,10 +264,9 @@ function paintSheet(){
    +'<button id="ppSubmit" class="ppBig" style="background:color-mix(in srgb,'+accent+' 66%,#000)" disabled onclick="ppConfirm()">'+(buy?"⟦매수 주문¦Buy order⟧":"⟦매도 주문¦Sell order⟧")+'</button>'
    +'<div style="font-size:11px;color:var(--faint);text-align:center;margin-top:8px">'+(PP.otype==="market"?(ss.k==="reg"?"⟦현재 시세로 바로 체결(시뮬레이션)¦Fills right away at the current quote (simulation)⟧":"⟦정규장이 아니어서 마지막 시세로 바로 체결해요¦Outside regular hours, this fills at the last quote⟧"):"⟦조건에 닿으면 체결 · 모의투자 화면을 열어 둔 동안만 확인해요¦Fills when the condition is met · checked only while paper trading is open⟧")+' ⟦· 가상거래¦· Paper trading⟧</div>'
    +'</div>';
-  requestAnimationFrame(()=>{var c=document.getElementById("ppSheetCard");if(c)c.classList.add("up")});
+  if(was){var card=document.getElementById("ppSheetCard"),same=on&&document.getElementById(on.id);card.scrollTop=at;if(same)card.scrollTop+=same.getBoundingClientRect().top-y}
   paintMini();ppRecalc();if(document.getElementById("ppSug"))ppFind(document.getElementById("ppTk").value);
 }
-if(!window._ppEsc){window._ppEsc=1;document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;var m=document.getElementById("ppConfirmBg");if(m&&m.classList.contains("show"))m.classList.remove("show");else if(document.getElementById("ppSheet"))closeSheet()})}
 window.ppConfirm=()=>{
   var px=ppRefPrice();var q=ppF(PP.qty);if(q<=0||!px)return;
   var fill=q*px,fee=estFee(PP.side,fill);var buy=PP.side==="buy";
@@ -269,9 +278,9 @@ window.ppConfirm=()=>{
    +'<div style="display:flex;gap:8px"><button onclick="document.getElementById(\'ppConfirmBg\').classList.remove(\'show\')" style="flex:1;padding:12px;border-radius:11px;border:1px solid var(--line-d);background:var(--card);color:var(--ink);font-weight:700">⟦취소¦Cancel⟧</button><button onclick="ppSubmit()" style="flex:1.4;padding:12px;border-radius:11px;border:none;background:color-mix(in srgb,'+(buy?"var(--up)":"var(--down)")+' 66%,#000);color:#fff;font-weight:800">'+(buy?"⟦매수 확정¦Confirm buy⟧":"⟦매도 확정¦Confirm sell⟧")+'</button></div></div>';
 };
 window.ppSubmit=async()=>{
-  if(PP.busy)return;PP.busy=true;
+  var cb=document.getElementById("ppConfirmBg");if(PP.busy||!cb||!cb.classList.contains("show"))return;PP.busy=true; // 확인 창이 열려 있을 때만 체결
   try{
-    var cb=document.getElementById("ppConfirmBg");if(cb)cb.classList.remove("show");
+    cb.classList.remove("show");
     var q=ppF(PP.qty),side=PP.side,ticker=PP.ticker,otype=PP.otype,edit=PP.editId,lim=ppF(PP.limit)||null,stp=ppF(PP.stop)||null;
     var pc=v=>{var n=Math.abs(ppF(v));return n>0?n:null},sl=side==="buy"?pc(PP.sl):null,tp=side==="buy"?pc(PP.tp):null;if(sl>=100)sl=null; // '-5'로 적어도 5% 손절
     if(!(q>0)||!ppRefPrice())return;
@@ -438,8 +447,8 @@ function ppInjectCSS(){
   .ppFab{position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,calc(var(--ck,0px) + 10px));z-index:40;background:linear-gradient(135deg,var(--fill),color-mix(in srgb,var(--fill) 60%,#6C4CE0));color:#fff;border:none;font-size:15px;font-weight:800;padding:14px 40px;border-radius:30px;box-shadow:0 10px 30px rgba(59,91,219,.4);cursor:pointer;transition:.15s}
   .ppFab:active{transform:translateX(-50%) scale(.96)}
   @media(max-width:640px){.ppFab{left:16px;transform:none;bottom:max(calc(76px + env(safe-area-inset-bottom,0px)),calc(var(--ck,0px) + 10px));padding:14px 24px}.ppFab:active{transform:scale(.96)}}
-  .ppSheetBg{position:fixed;inset:0;z-index:60;background:rgba(15,20,32,.5);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .22s;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-  .ppSheetBg.show{opacity:1}
+  .ppSheetBg{position:fixed;inset:0;z-index:60;background:rgba(15,20,32,.5);display:flex;align-items:flex-end;justify-content:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s,visibility 0s .22s;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .ppSheetBg.show{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .22s}
   .ppCard{width:100%;max-width:480px;background:var(--bg);border-radius:22px 22px 0 0;padding:10px 20px 22px;box-shadow:0 -12px 40px rgba(0,0,0,.28);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.25,1);max-height:92vh;overflow-y:auto}
   .ppCard.up{transform:translateY(0)}
   [data-theme="dark"] .ppCard{background:rgba(20,24,34,.98);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:1px solid rgba(255,255,255,.08)}

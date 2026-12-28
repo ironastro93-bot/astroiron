@@ -12,6 +12,7 @@
 
 import { verifyToken } from "./redeem.js";
 import { memIncr, secretOk } from "./_ratelimit.js";
+import { caller } from "./_fin_core.js";
 import { stockFacts, quotePrice, factsFromClient, indicators, checkNumbers, prettyModel, etDate } from "./_trust.js";
 // 토큰에서 sub(uid) 추출 — redeem.js 버전과 무관하게 자체 구현(크래시 방지)
 function _tokenSub(tok) {
@@ -576,7 +577,7 @@ export default async function handler(req, res) {
       const hit = await sharedGet(skey), cp = +(context && context.price), hp = hit && hit._meta ? +hit._meta.price : 0;
       // 분석 뒤 가격이 3% 넘게 움직였으면 새로 분석. 앱이 보낸 가격은 '확인 신호'로만 쓰고 판단은 서버 시세로(가짜 가격으로 재생성 유도 방지)
       let stale = false;
-      if (hit && cp > 0 && hp > 0 && Math.abs(cp / hp - 1) > 0.03) { const sp = await quotePrice(stockSym); stale = !!(sp && Math.abs(sp / hp - 1) > 0.03); }
+      if (hit && cp > 0 && hp > 0 && Math.abs(cp / hp - 1) > 0.03) { const sp = await caller.run(ip, () => quotePrice(stockSym)); stale = !!(sp && Math.abs(sp / hp - 1) > 0.03); }
       if (hit && !stale) return res.status(200).json({ ...hit, _meta: { ...(hit._meta || {}), cached: true } });
     }
     // 무료 횟수를 다 쓴 앱은 cacheOnly로 요청함: 저장된 분석이 없으면 새로 만들지 않고 알려 줌(횟수도 쓰지 않음)
@@ -599,9 +600,9 @@ export default async function handler(req, res) {
     let base = null, asOf = null, ind = null, srcList = null;
     if (STOCK_TASKS.has(task)) {
       if (skey) {
-        const sf = await stockFacts(stockSym, task === "stock_deep");
+        const sf = await caller.run(ip, () => stockFacts(stockSym, task === "stock_deep")); // 새로 묻는 양을 사람별로 셈(_fin_core.js)
         if (sf) {
-          base = sf.facts; asOf = sf.asOf;
+          base = sf.facts; asOf = sf.asOf; if (sf.partial) skey = null; // 재무·뉴스를 덜 받고 만든 답은 다른 사람과 나누지 않음
           srcList = lang === "en" ? ["Finnhub quote", "Finnhub financial metrics"] : ["Finnhub 시세", "Finnhub 재무지표"];
           if (sf.analysts) srcList.push(lang === "en" ? "Finnhub analyst ratings" : "Finnhub 애널리스트 의견");
           if (task === "stock_deep") srcList.push(lang === "en" ? "Finnhub company news (7 days)" : "Finnhub 기업 뉴스(최근 7일)");

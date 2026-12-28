@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node .claude/hooks/guard.mjs check --all # 문법, 한·영 파일, 버전 표시, 계산식, 사용자 데이터, AI, 서버 보호
+      - run: node .claude/hooks/guard.mjs check --all # 문법, 한·영 파일, 버전 표시, 계산식, 사용자 데이터, AI, 서버 보호, 결제
       - run: node _tools/security-check.mjs
   screens:
     name: 화면 (${{ matrix.run }})

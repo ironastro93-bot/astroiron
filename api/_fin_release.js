@@ -109,7 +109,7 @@ async function calendarPage(en) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "US economic calendar" : "미국 경제지표 일정", item: url }] },
   ];
-  let ttl = 21600;
+  let ttl = !cal.length || cal.partial ? 300 : 21600; // 일정 일부를 못 받았으면 5분 뒤 다시 만듦
   if (nextE) ttl = Math.min(ttl, Math.max(300, Math.round((nextE.at - now) / 1000) + 60));
   return { ttl, html: relShell({ en, k: "calendar", title, desc: desc.slice(0, 158), url, ld,
     kw: en ? "US economic calendar,CPI release date,jobs report date,FOMC schedule,economic events this week" : "미국 경제지표 일정,이번주 경제지표,CPI 발표일,고용지표 발표일,FOMC 일정,미국 경제 캘린더",
@@ -136,7 +136,7 @@ async function releasePage(k, en) {
   }
   const now = Date.now(), mine = cal.filter((e) => cfg.cal.test(e.id)), next = mine.find((e) => e.at > now);
   // 캐시 수명: 평소 6시간. 다음 발표 시각을 넘기지 않게 자르고, 발표 후 6시간은 짧게(반영 전 3분·반영 후 15분)
-  let ttl = 21600;
+  let ttl = !cal.length || cal.partial || !latest || !det ? 300 : 21600; // 일정·발표 목록·원문을 못 받았으면 5분 뒤 다시 만듦
   if (next) ttl = Math.min(ttl, Math.max(60, Math.round((next.at - now) / 1000) + 60));
   const recent = mine.filter((e) => e.at <= now && now - e.at < 6 * 3600e3).pop();
   if (recent) ttl = Math.min(ttl, latest && latest.datetime * 1000 >= recent.at - 12 * 3600e3 ? 900 : 180);

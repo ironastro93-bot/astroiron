@@ -50,12 +50,16 @@ const near = (a, b, tol) => a != null && b != null && Math.abs(a / b - 1) <= tol
   ok("현지 시각 변환(겨울·여름)", utc("Europe/Berlin", 2027, 3, 18, 14, 15) === "2027-03-18T13:15" && utc("Europe/Berlin", 2027, 4, 29, 14, 15) === "2027-04-29T12:15" && utc("Europe/London", 2027, 6, 17, 12, 0) === "2027-06-17T11:00" && utc("Asia/Shanghai", 2027, 1, 20, 9, 0) === "2027-01-20T01:00" && utc("America/New_York", 2027, 7, 14, 8, 30) === "2027-07-14T12:30");
   const cb = Object.entries(CB_BANKS).flatMap(([b, k]) => Object.entries(k.days).map(([y, l]) => ({ b, y, l: l.split(" ") })));
   ok("중앙은행 일정: 개수·순서·날짜 모양", cb.every(({ b, l }) => l.length === (b === "lpr" ? 12 : 8) && l.every((x, i) => /^\d\d-\d\d$/.test(x) && (!i || x > l[i - 1]))) && cb.filter((x) => x.b === "lpr").every(({ l }) => l.every((x, i) => +x.slice(0, 2) === i + 1 && +x.slice(3) >= 20)), JSON.stringify(cb.filter(({ b, l }) => l.length !== (b === "lpr" ? 12 : 8))));
+  // LPR은 매달 20일, 주말이면 다음 월요일. 20일이 연휴이거나 대신 일하는 주말인 달은 확인한 날짜를 여기에 적음("YYYY-MM-DD")
+  const lprOther = [], lprDay = (y, m) => [21, 20, 20, 20, 20, 20, 22][new Date(Date.UTC(y, m - 1, 20)).getUTCDay()], lprBad = cb.filter((x) => x.b === "lpr").flatMap(({ y, l }) => l.filter((x, i) => +x.slice(3) !== lprDay(+y, i + 1) && !lprOther.includes(y + "-" + x)).map((x) => y + "-" + x));
+  ok("중국 LPR은 20일(주말이면 다음 월요일)", !lprBad.length && lprDay(2027, 2) === 22 && lprDay(2027, 6) === 21, lprBad.join());
   const J5 = Date.UTC(2027, 0, 5), wc = worldCalendar(J5), yr = Array.from({ length: 329 }, (_, i) => Date.UTC(2027, 0, 1 + i));
   ok("중앙은행 일정이 이어지면 알리지 않음", yr.every((t) => !cbGaps(worldCalendar(t), t).length));
   ok("중앙은행 일정이 끊기면 알림", cbGaps([], J5).length === 5 && cbGaps(wc.filter((e) => e.b !== "boe"), J5).join() === "영란은행 다음 일정" && cbGaps(wc.map((e) => ({ ...e, d: e.d.replace("2027", "2030") })), Date.UTC(2030, 11, 2)).includes("중국 LPR 2031년 일정"));
   ok("종목이 너무 적으면 집계하지 않음", countBreadth(base.slice(0, 200)) === null && countBreadth([]) === null);
 }
 console.log(`계산식 ${pass}개 통과, ${fails.length}개 실패`);
+const skipped = []; // 대조하지 못한 은행 일정(끝에 알림)
 
 // ── 2. 중앙은행 일정이 은행 달력과 같은가 ──
 if (!process.argv.includes("--unit")) {
@@ -72,7 +76,7 @@ if (!process.argv.includes("--unit")) {
   await Promise.all(Object.entries(CB_BANKS).flatMap(([b, k]) => Object.entries(k.days).map(async ([y, list]) => {
     let h = ""; try { const r = await fetch(URLS[b] ? URLS[b](y) : k.src, { signal: AbortSignal.timeout(25000), headers: { "User-Agent": "Mozilla/5.0", Referer: new URL(k.src).origin + "/" } }); if (r.ok) h = (await r.text()).replace(/&nbsp;|&#160;|\s+/g, " ").replace(/ +/g, " "); } catch { /* 아래에서 알림 */ }
     const got = READ[b](h, y), want = list.split(" ");
-    if (!got.length) return console.log(`  · ${k.name} ${y}년: ${h ? "은행 쪽에 아직 날짜가 없음" : "은행 사이트가 열리지 않음"} — 대조 건너뜀`);
+    if (!got.length) { skipped.push(`${k.name} ${y}년(${h ? "은행 쪽에 아직 날짜가 없음" : "은행 사이트가 열리지 않음"})`); return; }
     ok(`${k.name} ${y}년 일정 = 은행 달력`, (b === "lpr" ? want.slice(0, got.length) : want).join(" ") === got.join(" "), got.join(" ")); // LPR은 이미 나온 날만 공개됨
   })));
 }
@@ -124,5 +128,6 @@ if (!process.argv.includes("--unit") && !process.argv.includes("--cal")) {
   const Q = [...SYMS]; await Promise.all([0, 1].map(async () => { while (Q.length) await one(Q.shift()); }));
 }
 console.log(`\n${BASE}: ${pass}개 통과, ${fails.length}개 실패`);
+if (skipped.length) console.log("은행 달력과 대조하지 못한 일정: " + skipped.join(", "));
 if (fails.length) console.log(fails.map((x) => " - " + x).join("\n"));
 process.exit(fails.length ? 1 : 0);

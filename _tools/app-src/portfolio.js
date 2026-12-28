@@ -117,7 +117,7 @@ function ensureFx(){
   if(window.EN_SITE||window._usdkrw!=null)return;
   const c=aiCache("fx",60);
   if(c){window._usdkrw=c;return}
-  finApi("fx").then(r=>{if(r&&r.usdkrw){window._usdkrw=r.usdkrw;aiCacheSet("fx",r.usdkrw);if(state.view==="portfolio")render()}}).catch(()=>{});
+  finApi("fx").then(r=>{if(r&&r.usdkrw){window._usdkrw=r.usdkrw;aiCacheSet("fx",r.usdkrw);pfPaint()}}).catch(()=>{});
 }
 function renderPortfolioReal(){
   try{ensureFx()}catch(e){}
@@ -139,7 +139,7 @@ function renderPortfolioReal(){
 }
 let pfTried={};
 // 화면을 열면 시세를 스스로 받음. 다시 그릴 때 입력하던 글자는 그대로 둠
-function pfPaint(){if(state.view!=="portfolio")return;const ids=["pT","pQty","pP","peQ","peP","pqIn"],v={},a=document.activeElement&&document.activeElement.id;ids.forEach(i=>{const e=document.getElementById(i);if(e)v[i]=e.value});render();ids.forEach(i=>{const e=document.getElementById(i);if(e&&v[i]!=null)e.value=v[i]});if(ids.includes(a)){const e=document.getElementById(a);if(e)e.focus({preventScroll:true})}}
+function pfPaint(){if(state.view==="portfolio")keepTyping("app",render)}
 async function pfAuto(force){window._pfBusy=true;const t=getList("portfolio").map(h=>h.ticker);try{await pfLoad(force)}finally{t.forEach(x=>{pfTried[x]=1});window._pfBusy=false;pfPaint()}}
 window.pfEdit=t=>{window._pfEd=t;render();const e=document.getElementById("peQ");if(e)e.focus()};
 window.pfSave=t=>{const q=pfNum(document.getElementById("peQ").value),c=pfNum(document.getElementById("peP").value);if(!(q>0)||!(c>0)){toast("⟦0보다 큰 수량과 평단을 입력해 주세요¦Enter shares and an average cost above 0⟧");return}const l=getList("portfolio"),h=l.find(x=>x.ticker===t);if(h){h.qty=q;h.price=c;setList("portfolio",l)}window._pfEd="";render()};

@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 71b88518c4)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 b614b39b01)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -156,6 +156,7 @@ function loadPart(k){
   F[k]=false;D[P[1]]=null;
   return finApi(P[0],k==="chart"?{symbol:D.symbol,resolution:per}:{symbol:D.symbol}).then(r=>{if(late())return;const v=r[P[2]||P[1]];D[P[1]]=k==="peers"?(v||[]).filter(p=>p&&p!==D.symbol).slice(0,6):v;show();if(k==="news"&&state.data===D&&state.tab==="news")autoTransStock()}).catch(()=>{if(late())return;F[k]=true;if(k!=="financials")D[P[1]]=[];show()});
 }
+function loadEvents(D){finApi("chart_events",{symbol:D.symbol}).then(r=>{D.events=r;if(state.data===D&&state.tab==="chart")keepTyping("app",render)}).catch(()=>{})}
 window.retryPart=(k)=>{loadPart(k);render()};
 function partFail(k){return '<div role="alert" style="padding:18px 0"><p style="font-size:14px;color:var(--sub);margin:0 0 10px">This could not be loaded. The data may exist; the connection failed for a moment.</p><button class="btn-sm" onclick="retryPart(\''+k+'\')">Try again</button></div>'}
 let _lsN=0;const _seen=new Map(); // 몇 번째로 연 종목인지 · 방금 본 종목 8개(떠난 지 5분 안에 뒤로 오면 다시 받지 않음)
@@ -177,7 +178,7 @@ async function loadStock(sym,back){
   closeAc();Object.assign(state,{view:"stock",symbol:sym,q:null,tab:back&&TABS.some(t=>t[0]===back.tab)?back.tab:"overview",period:"1d",co:0,error:null,loading:true,data:null});
   if(c&&Date.now()-c.t<3e5){
     const D=c.d;state.loading=false;state.data=D;state.period=D.per||"1d";render();
-    Object.keys(PARTS).forEach(k=>{if(D[PARTS[k][1]]==null||(D.fail&&D.fail[k]))loadPart(k)});if(!D.filings||D.filingsFail)loadFilings(sym);
+    Object.keys(PARTS).forEach(k=>{if(D[PARTS[k][1]]==null||(D.fail&&D.fail[k]))loadPart(k)});if(!D.filings||D.filingsFail)loadFilings(sym);if(!D.events)loadEvents(D);
     liveStock();return;
   }
   if(!(back&&back.k))trackEvent("search_ticker",{ticker:sym});
@@ -190,7 +191,7 @@ async function loadStock(sym,back){
     state.data={symbol:sym,quote,profile,candles:null,news:null,financials:null,filings:null,recommend:null,earnings:null,peers:null,ai:null,aiState:"idle"};
     _seen.delete(sym);_seen.set(sym,{d:state.data,t:Date.now()});if(_seen.size>8)_seen.delete(_seen.keys().next().value);
     state.loading=false;render();
-    ["chart","financials","news","recommend","earnings","peers"].forEach(loadPart);finApi("chart_events",{symbol:sym}).then(r=>{if(state.data&&state.data.symbol===sym){state.data.events=r;if(state.tab==="chart")keepTyping("app",render)}}).catch(()=>{});
+    ["chart","financials","news","recommend","earnings","peers"].forEach(loadPart);loadEvents(state.data);
     loadFilings(sym);
     if(!window.EN_SITE&&window._usdkrw==null){const fxc=aiCache("fx",60);if(fxc){window._usdkrw=fxc}else{finApi("fx").then(r=>{if(r&&r.usdkrw){window._usdkrw=r.usdkrw;aiCacheSet("fx",r.usdkrw);if(state.view==="stock")keepTyping("app",render)}}).catch(()=>{})}}
   }catch(e){if(n!==_lsN)return;state.loading=false;state.error=e.message;render()}
@@ -265,15 +266,15 @@ async function runAiAnalysis(){
   if(cachedAi){d.ai=cachedAi;d.aiState="done";render();return}
   d.aiState="loading";render();
   const ctx={ticker:d.symbol,name:d.profile?.name,price:d.quote.price,changePercent:d.quote.changePercent,high52:d.financials?.high52,low52:d.financials?.low52,per:d.financials?.per,roe:d.financials?.roe,beta:d.financials?.beta,industry:d.profile?.finnhubIndustry};
-  const tasks=[aiApi("summary",ctx,null,null,opt),aiApi("risk",ctx,null,null,opt)];
+  const tasks=[aiApi("summary",ctx,null,null,opt),aiApi("risk",ctx,null,null,opt)],draw=()=>{if(state.view==="stock"&&state.data===d)keepTyping("app",render)}; // 그 사이 다른 화면으로 옮겼으면 그리지 않음
   // 데이터 지표(AI가 아닌 규칙 계산)는 먼저 받아 보여 줌: AI가 늦거나 멈춰도 내용이 비지 않게
-  if(!over)aiApi("summary",ctx,null,null,{dataOnly:true}).then(r=>{if(!r||!r.indicators)return;d.aiInd=r;if(state.data===d&&(d.aiState==="loading"||d.aiState==="unavailable"))render()});
+  if(!over)aiApi("summary",ctx,null,null,{dataOnly:true}).then(r=>{if(!r||!r.indicators)return;d.aiInd=r;if(d.aiState==="loading"||d.aiState==="unavailable")draw()});
   const [summary,risk]=await Promise.all(tasks);
-  if(over&&summary.cacheMiss&&risk.cacheMiss){d.aiState="idle";render();toast("No free analyses left today, and this stock hasn't been analyzed yet today.");return}
-  if(summary.aiUnavailable&&risk.aiUnavailable){d.aiState="unavailable";d.aiError=summary.error||risk.error||"";d.aiLimited=!!(summary.limited||risk.limited);render();return}
+  if(over&&summary.cacheMiss&&risk.cacheMiss){d.aiState="idle";draw();toast("No free analyses left today, and this stock hasn't been analyzed yet today.");return}
+  if(summary.aiUnavailable&&risk.aiUnavailable){d.aiState="unavailable";d.aiError=summary.error||risk.error||"";d.aiLimited=!!(summary.limited||risk.limited);draw();return}
   // 공용 캐시에서 바로 받은 분석은 무료 횟수에서 빼지 않음
   if([summary,risk].some(x=>!x.aiUnavailable&&!(x._meta&&x._meta.cached)))addUsage();
-  d.ai={summary,risk,scenario:{aiUnavailable:true}};aiCacheSet(ck,d.ai);d.aiState="done";render();
+  d.ai={summary,risk,scenario:{aiUnavailable:true}};aiCacheSet(ck,d.ai);d.aiState="done";draw();
 }
 window.runAiAnalysis=runAiAnalysis;
 
@@ -589,7 +590,7 @@ function bmDays(d){
 }
 function loadBigMoves(d){
   if(d.bm||d.bmBusy)return;d.bmBusy=1;
-  finApi("big_moves",{symbol:d.symbol}).then(r=>{d.bm=r},()=>{d.bm={fail:1}}).then(()=>{d.bmBusy=0;if(state.data===d&&state.tab==="chart")render()});
+  finApi("big_moves",{symbol:d.symbol}).then(r=>{d.bm=r},()=>{d.bm={fail:1}}).then(()=>{d.bmBusy=0;if(state.view==="stock"&&state.data===d&&state.tab==="chart")keepTyping("app",render)});
 }
 function evidenceHtml(d,m,x){
   const f=(m.filings||[]).map(z=>`<a class="bm-l" href="${esc(z.url)}" target="_blank" rel="noreferrer"><b>${fiName(z)}</b><span>${esc(z.form)} · SEC · ${mvTime(z.at)}</span></a>`).join("");
@@ -1193,13 +1194,35 @@ function renderStock(){
   }else{app.innerHTML=h;bindSearch()}
   _stSym=state.symbol;
 }
-// 뒤늦게 온 자료로 다시 그릴 때, 쓰던 입력칸의 글·초점·커서를 이어 줌
-function keepTyping(id,draw){
-  const key=e=>e.id||e.getAttribute("oninput")||"",all=()=>{const b=document.getElementById(id);return b?[...b.querySelectorAll("input,select,textarea")].filter(e=>key(e)&&e.type!=="file"):[]};
-  const a=document.activeElement,was=all().map(e=>[e,e.value,e.checked,e===a?[e.selectionStart,e.selectionEnd]:0]);
+// 뒤늦게 온 자료로 다시 그릴 때, 이용자가 손댄 입력칸의 글과 초점·커서를 이어 줌.
+// 손대지 않은 칸은 새 값으로 바뀜(다른 기기에서 바뀐 수량이 옛 값으로 되돌아가지 않게).
+// 한글을 조합하는 중에는 칸을 바꾸면 글자가 두 번 들어가므로, 조합이 끝나거나 잠시 멈춘 뒤에 그림
+const isTick=e=>e.type==="checkbox"||e.type==="radio";
+const valNow=e=>isTick(e)?e.checked:e.value; // 지금 값
+const valDrawn=e=>isTick(e)?e.defaultChecked:e.tagName==="SELECT"?(([...e.options].find(o=>o.defaultSelected)||e.options[0]||{}).value||""):e.defaultValue; // 처음 그릴 때의 값
+let _ime=null,_imeT=0;const _imeQ=new Map();
+["compositionstart","compositionupdate","compositionend"].forEach(n=>addEventListener(n,e=>{_ime=n==="compositionend"?null:e.target;if(_imeQ.size)imeWait()},true));
+function imeWait(){clearTimeout(_imeT);_imeT=setTimeout(()=>{const q=[..._imeQ];_imeQ.clear();q.forEach(([id,draw])=>keepTyping(id,draw,true))},_ime?900:0)}
+const twins=(f,box)=>{const k=e=>e.getAttribute("onclick")+JSON.stringify(e.dataset),w=k(f);return [...box.querySelectorAll("[onclick]")].filter(e=>k(e)===w)}; // f와 같은 일을 하는 단추들(다시 그려 없어진 단추를 찾을 때)
+function keepTyping(id,draw,now){
+  const box=()=>document.getElementById(id),key=e=>e.id||e.getAttribute("oninput")||e.getAttribute("onchange")||"";
+  const all=()=>{const b=box();return b?[...b.querySelectorAll("input,select,textarea")].filter(e=>key(e)&&e.type!=="file"):[]};
+  let a=document.activeElement;
+  if(_ime&&box()&&box().contains(_ime)&&!(_ime.id==="tin"&&state.view==="stock")){ // 종목 화면의 검색칸은 renderStock이 그대로 둠
+    if(!now){_imeQ.set(id,draw);imeWait();return}
+    a=_ime;_ime=null;a.blur(); // 조합하던 글자를 확정
+  }
+  const was=all().map(e=>[e,valDrawn(e),valNow(e),e===a?[e.selectionStart,e.selectionEnd]:0]);
+  const btn=a&&box()&&box().contains(a)&&a.getAttribute("onclick")?twins(a,box()).indexOf(a):-1; // 단추에 있던 초점은 새로 그린 같은 단추로
   draw();
-  const now=new Map(all().map(e=>[key(e),e]));
-  was.forEach(([old,v,c,at])=>{const e=now.get(key(old));if(!e||e===old)return;e.value=v;e.checked=c;if(at){e.focus({preventScroll:true});try{e.setSelectionRange(at[0],at[1])}catch(x){}}});
+  const next=new Map(all().map(e=>[key(e),e]));
+  was.forEach(([old,drawn,mine,at])=>{
+    const e=next.get(key(old));if(!e||e===old)return;
+    // 칠 때마다 값을 저장하는 칸(oninput)은 다시 그린 값이 맞음. 나머지는 이용자가 친 글을 남김
+    if(mine!==drawn&&(valNow(e)===drawn||!old.oninput)){if(isTick(e))e.checked=mine;else e.value=mine;if(e.tagName==="SELECT"&&e.onchange)e.onchange()}
+    if(at){e.focus({preventScroll:true});try{e.setSelectionRange(at[0],at[1])}catch(x){}}
+  });
+  if(btn>=0&&!a.isConnected&&document.activeElement===document.body){const l=twins(a,box()),e=l[btn]||l[0];if(e)e.focus({preventScroll:true})}
 }
 
 // ═══ 뷰: 시장 ═══
@@ -1243,6 +1266,8 @@ function backupPanel(){
 // 그룹(g)과 순서는 관심종목 항목에 함께 저장 → 로그인하면 기기 사이에도 이어짐
 function wlGroups(w){const o=[];w.forEach(x=>{if(x.g&&!o.includes(x.g))o.push(x.g)});return o}
 function wlGroup(w){const g=window._wlG||"";return g&&wlGroups(w).includes(g)?g:""}
+const wlOpts=w=>wlGroups(w).map(x=>`<option value="${esc(x)}">`).join(""); // 그룹 이름 추천 목록
+const wlChips=(w,g)=>{const gs=wlGroups(w);return gs.length?`<div class="wl-g" role="group" aria-label="Groups">${["",...gs].map(x=>`<button type="button" class="chip ${x===g?"on":""}" aria-pressed="${x===g}" data-g="${esc(x)}" onclick="wlPick(this.dataset.g)">${x?esc(x):"All"} ${x?w.filter(y=>y.g===x).length:w.length}</button>`).join("")}</div>`:""};
 function wlNext(t){ // 가장 가까운 실적·배당락일(일정 자료를 받은 뒤에만 표시)
   const it=(window._wlEv||{})[t];if(!it)return "";const today=new Date().toLocaleDateString("sv",{timeZone:"America/New_York"}),o=[];
   const dd=d=>{const n=Math.round((Date.parse(d)-Date.parse(today))/864e5);return n===0?"today":"D-"+n};
@@ -1251,25 +1276,33 @@ function wlNext(t){ // 가장 가까운 실적·배당락일(일정 자료를 �
   return o.map(x=>"<span>"+x+"</span>").join("");
 }
 function renderWatchlist(){
-  const w=getList("watchlist"),gs=wlGroups(w),g=wlGroup(w),ed=!!window._wlEdit&&w.length>0;
+  const w=getList("watchlist"),g=wlGroup(w),ed=!!window._wlEdit&&w.length>0;
   const base=g?w.filter(x=>x.g===g):w,wo=ed?base:sortWatch(base);
-  const chips=gs.length?`<div class="wl-g" role="group" aria-label="Groups">${["",...gs].map(x=>`<button type="button" class="chip ${x===g?"on":""}" aria-pressed="${x===g}" data-g="${esc(x)}" onclick="wlPick(this.dataset.g)">${x?esc(x):"All"} ${x?w.filter(y=>y.g===x).length:w.length}</button>`).join("")}</div>`:"";
   const row=(x,i)=>{const t=x.ticker,nm=esc(showName(t,x.name)),memo=getList("discuss_"+t).length;
     return ed?`<li class="wl-r ed" draggable="true" data-t="${esc(t)}"><span class="wl-h" aria-hidden="true">⠿</span><span class="wl-n"><b>${esc(t)}</b><small>${nm}</small></span>
-      <input class="wl-gi" list="wlGs" maxlength="12" value="${esc(x.g||"")}" placeholder="Group" aria-label="${nm} group" onchange="wlSetGroup('${t}',this.value)">
+      <input class="wl-gi" list="wlGs" maxlength="12" value="${esc(x.g||"")}" placeholder="Group" aria-label="${nm} group" onchange="this.value=wlSetGroup('${t}',this.value)">
       <button type="button" class="wl-b" onclick="wlMove('${t}',-1)" ${i?"":"disabled"} aria-label="${nm} move up">↑</button><button type="button" class="wl-b" onclick="wlMove('${t}',1)" ${i<wo.length-1?"":"disabled"} aria-label="${nm} move down">↓</button>
       <button type="button" class="wl-b" onclick="toggleWatch('${t}','${jsq(x.name)}')" aria-label="${nm} remove">✕</button></li>`
     :`<li class="wl-r"><button type="button" class="wl-go" onclick="loadStock('${t}')">${window.aiLogo?'<span aria-hidden="true">'+aiLogo(t,34)+'</span>':""}<span class="wl-n"><b>${nm}</b><small>${esc(t)}${x.g&&!g?" · "+esc(x.g):""}${memo?" · Memo "+memo:""}</small><em id="wev_${t}">${wlNext(t)}</em></span><span id="wq_${t}"></span></button><button type="button" class="wl-s" onclick="toggleWatch('${t}','${jsq(x.name)}')" aria-label="${nm} remove from watchlist">★</button></li>`};
   document.getElementById("app").innerHTML=myTabs("watchlist")+`<div class="wl-top"><h1 style="margin:0">Watchlist</h1>${w.length?`<div><button class="btn-sm" onclick="wlEdit()" aria-pressed="${ed}">${ed?"Done":"Edit"}</button> ${ed?"":'<button class="btn-sm" id="wR" onclick="refreshWatchAll()">Refresh</button>'}</div>`:""}</div><p class="lede">${ed?"Drag or use the arrows to reorder. Type a group name to organize your list.":"Stocks added with ☆ appear here."}</p>
   ${storeNote()}
   ${w.length&&!ed?watchBriefCardHtml():""}
-  ${w.length===0?'<div style="border:1px dashed var(--line-d);border-radius:14px;padding:34px 20px;text-align:center"><div style="font-size:14px;color:var(--sub);margin-bottom:6px">No stocks on your watchlist yet.</div><div style="font-size:12px;color:var(--sub);margin-bottom:14px">Start with popular stocks</div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">'+["AAPL","NVDA","TSLA","MSFT","AMZN","META","AMD","GOOGL"].map(t=>`<button class="tk" onclick="loadStock(\'${t}\')"><b>${t}</b></button>`).join("")+'</div></div>':`${chips}${base.length>1&&!ed?watchSortBar():""}<ul class="card wll" id="wlList">${wo.map(row).join("")}</ul><datalist id="wlGs">${gs.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`}`;
+  ${w.length===0?'<div style="border:1px dashed var(--line-d);border-radius:14px;padding:34px 20px;text-align:center"><div style="font-size:14px;color:var(--sub);margin-bottom:6px">No stocks on your watchlist yet.</div><div style="font-size:12px;color:var(--sub);margin-bottom:14px">Start with popular stocks</div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">'+["AAPL","NVDA","TSLA","MSFT","AMZN","META","AMD","GOOGL"].map(t=>`<button class="tk" onclick="loadStock(\'${t}\')"><b>${t}</b></button>`).join("")+'</div></div>':`<div id="wlGc">${wlChips(w,g)}</div>${base.length>1&&!ed?watchSortBar():""}<ul class="card wll" id="wlList">${wo.map(row).join("")}</ul><datalist id="wlGs">${wlOpts(w)}</datalist>`}`;
   document.getElementById("app").insertAdjacentHTML("beforeend",backupPanel());
   if(ed)wlDrag();else if(w.length){try{hydrateWatch()}catch(e){}wlEvents()}
 }
 window.wlPick=g=>{window._wlG=g;renderWatchlist()};
 window.wlEdit=()=>{window._wlEdit=!window._wlEdit;if(window._wlEdit){try{localStorage.setItem("wlSort","manual")}catch(e){}}renderWatchlist()};
-window.wlSetGroup=(t,v)=>{const g=String(v||"").replace(/[<>"'`\\]/g,"").trim().slice(0,12);setList("watchlist",getList("watchlist").map(x=>{if(x.ticker!==t)return x;const y={...x};if(g)y.g=g;else delete y.g;return y}));renderWatchlist()};
+window.wlSetGroup=(t,v)=>{const g=String(v||"").replace(/[<>"'`\\]/g,"").trim().slice(0,12);setList("watchlist",getList("watchlist").map(x=>{if(x.ticker!==t)return x;const y={...x};if(g)y.g=g;else delete y.g;return y}));if(window._wlEdit)wlGroupsUp();else renderWatchlist();return g};
+// 편집 중에는 줄을 다시 그리지 않고 묶음 단추의 수와 추천 목록만 고침 → 다음 칸으로 옮긴 초점과 누르던 단추가 그대로. 보던 묶음은 비어도 편집을 끝낼 때까지 남김
+function wlGroupsUp(){
+  const w=getList("watchlist"),c=document.getElementById("wlGc"),o=document.getElementById("wlGs"),n=document.createElement("div");if(!c||!o)return;
+  o.innerHTML=wlOpts(w);n.innerHTML=wlChips(w,"");
+  const was=new Map([...c.querySelectorAll("[data-g]")].map(b=>[b.dataset.g,b]));if(!was.size){c.innerHTML=n.innerHTML;return}
+  n.querySelectorAll("[data-g]").forEach(b=>{const x=was.get(b.dataset.g);if(x){x.textContent=b.textContent;was.delete(b.dataset.g)}else c.firstElementChild.append(b)});
+  was.forEach((x,g)=>{if(!g)return;if(x.classList.contains("on"))x.textContent=g+" 0";else x.remove()});
+  if(c.querySelectorAll("[data-g]").length<2)c.innerHTML="";
+}
 // 보이는 목록(그룹) 안에서의 자리바꿈을 전체 순서에 반영
 function wlPlace(t,before){const w=getList("watchlist"),it=w.find(x=>x.ticker===t);if(!it||t===before)return;const r=w.filter(x=>x!==it),i=before==null?r.length:r.findIndex(x=>x.ticker===before);if(i<0)return;r.splice(i,0,it);setList("watchlist",r);renderWatchlist()}
 window.wlMove=(t,d)=>{const w=getList("watchlist"),g=wlGroup(w),v=(g?w.filter(x=>x.g===g):w).map(x=>x.ticker),i=v.indexOf(t),j=i+d;if(i<0||j<0||j>=v.length)return;
@@ -1285,7 +1318,7 @@ function wlDrag(){const ul=document.getElementById("wlList");if(!ul)return;let c
 function wlEvMap(items){const o={};items.forEach(it=>{o[it.s]={earn:it.ne?{d:it.ne.day,est:!!it.ne.est}:null,div:it.nd?it.nd.day:null}});return o}
 async function wlEvents(){
   const w=getList("watchlist").map(x=>x.ticker);if(!w.length)return;const k="wev_"+w.slice().sort().join(",");let d=cGet(k);
-  if(!d){try{d=await finApi("watch_events",{symbols:w.join(",")});if((d.items||[]).length)cSet(k,d)}catch(e){return}}
+  if(!d){try{d=await finApi("watch_events",{symbols:w.join(",")});if((d.items||[]).length&&!d.failed)cSet(k,d)}catch(e){return}}
   window._wlEv=wlEvMap(d.items||[]);if(state.view!=="watchlist"||window._wlEdit)return;
   w.forEach(t=>{const el=document.getElementById("wev_"+t);if(el)el.innerHTML=wlNext(t)});
 }
@@ -1317,7 +1350,7 @@ async function gatherBriefInputs(){
   let news=[];
   try{
     const movers=holdings.filter(h=>h.changePct!=null).sort((a,b)=>Math.abs(b.changePct)-Math.abs(a.changePct)).slice(0,3).map(h=>h.ticker);
-    if(movers.length){const ck="brief_news_"+movers.slice().sort().join(",");let nd=cGet(ck);if(!nd){nd=await finApi("watch_news",{query:movers.join(",")});cSet(ck,nd)}
+    if(movers.length){const ck="brief_news_"+movers.slice().sort().join(",");let nd=cGet(ck);if(!nd){nd=await finApi("watch_news",{query:movers.join(",")});if(!nd.failed)cSet(ck,nd)}
       news=((nd&&nd.news)||[]).slice(0,6).map(n=>({t:String(n.title||n.headline||"").slice(0,90),tk:n.related||n.ticker||n.symbol||""})).filter(n=>n.t);}
   }catch(e){}
   // 오늘 일정 (경제지표 + 관심종목 실적 + 내 일정)
@@ -1415,7 +1448,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-en.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=e1cf6fd702";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=388dca6985";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load the portfolio. Please refresh.</div>'})}
 // ═══ 뷰: 계산기 ═══
 const calcIn=(id,name)=>`<label class="calcf"><span>${name}</span><input id="${id}" inputmode="decimal" autocomplete="off"/></label>`;
@@ -1481,13 +1514,13 @@ function newsCard(it,idx,big){
   const inner=`${big&&photo?thumb:""}${titleHtml}${meta}`;
   const bodyHtml=big&&!mark?inner:`<div class="nrow"><div style="flex:1;min-width:0">${inner}</div>${thumb}</div>`;
   const foot=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;flex-wrap:wrap"><div style="display:flex;gap:6px;flex-wrap:wrap;min-width:0">${rel}</div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap"><span style="font-size:11px;font-weight:800;color:var(--steel)">AI recap</span><a href="${esc(it.url)}" target="_blank" rel="noreferrer" onclick="event.stopPropagation()" style="font-size:11px;color:var(--faint);display:inline-block;line-height:26px;min-width:26px">Original →</a></div></div>`;
-  return `<div class="card ncard${big?" ncard-top":""}" role="link" tabindex="0" onkeydown="if(event.key==='Enter')openNewsReader(${idx})" onclick="openNewsReader(${idx})"><div class="ncard-in">${big?'<div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--steel);margin-bottom:6px">TOP NEWS</div>':""}${bodyHtml}${foot}</div></div>`;
+  return `<div class="card ncard${big?" ncard-top":""}" role="link" tabindex="0" onkeydown="if(event.key==='Enter'&&event.target===this)openNewsReader(${idx})" onclick="openNewsReader(${idx})"><div class="ncard-in">${big?'<div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--steel);margin-bottom:6px">TOP NEWS</div>':""}${bodyHtml}${foot}</div></div>`;
 }
 window.openNewsReader=async function(idx){
   const it=(window._news||[])[idx];if(!it)return;window._readerIdx=idx;try{trackEvent("news_read",{source:it.source||"",cat:it.category||""})}catch(e){}
   let ov=document.getElementById("newsReader");
   if(!ov){ov=document.createElement("div");ov.id="newsReader";ov.className="nrov";ov.addEventListener("click",e=>{if(e.target===ov)closeNewsReader()});document.body.appendChild(ov);
-    if(!window._nrKey){window._nrKey=1;document.addEventListener("keydown",e=>{if(e.key==="Escape")closeNewsReader()})}}
+  }
   const koT=it._ko||"";
   ov.innerHTML='<div class="nrcard"><button class="nrx" onclick="closeNewsReader()" aria-label="Close">✕</button>'+
     '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--faint);margin-bottom:8px;padding-right:28px"><span class="pill" style="font-size:10px;background:color-mix(in srgb,var(--steel) 12%,transparent);color:color-mix(in srgb,var(--steel) 80%,var(--ink))">'+esc(it.category||"News")+'</span>'+((it._sent||it.sentiment)?newsSentBadge(it._sent||it.sentiment):"")+'<span style="font-weight:600;color:var(--sub)">'+esc(it.source||"")+'</span><span>·</span><span>'+relTime(it.datetime)+'</span></div>'+
@@ -1828,13 +1861,13 @@ window.stab=function(t){state.tab=t;render();if(t==="news")autoTransStock()};
 window.newsMore=()=>{state.newsShow=(state.newsShow||12)+12;renderNews();autoTransNews()};
 window.aiNewsSentiment=async()=>{const all=window._news||[];const cat=state.newsCat||"All";const show=state.newsShow||12;if(!all.length){toast("Loading news. Please try again shortly");return}const list=(cat==="All"?all:all.filter(x=>x.category===cat)).slice(0,show);toast("Analyzing NVIDIA sentiment…");try{const r=await aiApi("news_sentiment",{titles:list.map(x=>x.title)});if(r.aiUnavailable||!r.items){toast("Could not load sentiment analysis");return}list.forEach((x,i)=>{if(r.items[i]){x._sent=r.items[i].sentiment;x._impact=r.items[i].impact}});window._newsSent={overall:r.overall,sentiment:r.sentiment,score:r.score,keywords:r.keywords||[],provider:r._provider};renderNews();toast("Sentiment analysis complete ✓")}catch(e){toast("Sentiment analysis error · Please try again shortly")}};
 window.aiNews=async(idx)=>{const it=(window._news||[])[idx];if(!it)return;it._ai="loading";const el=document.getElementById("nai_"+idx);if(el)el.innerHTML='<div class="skel" style="height:30px"></div>';const r=await aiApi("news_summary",{news:[it.title]});it._ai=(r.aiUnavailable||!r.summary)?{err:true}:{summary:r.summary};const el2=document.getElementById("nai_"+idx);if(el2)el2.innerHTML=newsAiArea(it,idx)};
-async function loadNews(fresh){try{let d;if(state.newsWatch){const w=getList("watchlist").map(x=>x.ticker);if(!w.length){window._news=[];if(state.view==="news")renderNews();return}const ck="watch_"+w.slice().sort().join(",");d=(!fresh&&cGet(ck))||await finApi("watch_news",{query:w.join(",")});cSet(ck,d)}else if(state.newsCountry){const ck="world_"+state.newsCountry;d=(!fresh&&cGet(ck))||await finApi("worldnews",{country:state.newsCountry});cSet(ck,d)}else{d=(!fresh&&cGet("news_center"))||await finApi("market_news");cSet("news_center",d)}const fresh2=(d.news||[]);const merged=fresh2.map(nw=>{const old=(window._news||[]).find(o=>o.url===nw.url);return old?{...nw,_ai:old._ai,_sent:old._sent,_impact:old._impact}:nw});window._news=merged}catch{window._news=window._news||[]}if(state.view==="news"){renderNews();autoTransNews()}}
+async function loadNews(fresh){try{let d;if(state.newsWatch){const w=getList("watchlist").map(x=>x.ticker);if(!w.length){window._news=[];if(state.view==="news")renderNews();return}const ck="watch_"+w.slice().sort().join(",");d=(!fresh&&cGet(ck))||await finApi("watch_news",{query:w.join(",")});if(!d.failed)cSet(ck,d)}else if(state.newsCountry){const ck="world_"+state.newsCountry;d=(!fresh&&cGet(ck))||await finApi("worldnews",{country:state.newsCountry});cSet(ck,d)}else{d=(!fresh&&cGet("news_center"))||await finApi("market_news");cSet("news_center",d)}const fresh2=(d.news||[]);const merged=fresh2.map(nw=>{const old=(window._news||[]).find(o=>o.url===nw.url);return old?{...nw,_ai:old._ai,_sent:old._sent,_impact:old._impact}:nw});window._news=merged}catch{window._news=window._news||[]}if(state.view==="news"){renderNews();autoTransNews()}}
 function startNewsPoll(){if(window._newsPoll)return;window._newsPoll=setInterval(()=>{if(state.view==="news"&&!document.hidden)loadNews(true)},90000)}
 function stopNewsPoll(){if(window._newsPoll){clearInterval(window._newsPoll);window._newsPoll=null}}
 
 // ═══ 가격 알림 · 공유 · 딥링크 ═══
 function toast(msg){let el=document.getElementById("toast");if(!el){el=document.createElement("div");el.id="toast";el.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--charcoal);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:13.5px;z-index:100;box-shadow:0 8px 24px rgba(0,0,0,.35);max-width:90%;text-align:center";document.body.appendChild(el)}el.textContent=msg;el.style.opacity="1";clearTimeout(window._toastT);window._toastT=setTimeout(()=>{el.style.transition="opacity .5s";el.style.opacity="0"},5000)}
-window.reqNotif=()=>{if(window.Notification)Notification.requestPermission().then(()=>render())};
+window.reqNotif=()=>{if(window.Notification)Notification.requestPermission().then(()=>keepTyping("app",render))};
 // 조건: ge/le=목표가, up/dn=기준가에서 몇 % 오르거나 내리면(기준가로 목표가를 계산해 저장 → 예전 앱·백업과 그대로 호환)
 function alCond(a){return (a.dir==="ge"?"≥":"≤")+" $"+fmt(a.price)+(a.pct?" ("+(a.dir==="ge"?"+":"−")+a.pct+"%"+(a.from?" from $"+fmt(a.from):"")+")":"")}
 function alForm(p,a){const pc=!!(a&&a.pct),d=a?(pc?(a.dir==="ge"?"up":"dn"):a.dir):"ge";
@@ -1874,7 +1907,7 @@ async function checkAlerts(){
   for(let i=0;i<syms.length;i+=30){try{const r=await finApi("quotes",{symbols:syms.slice(i,i+30).join(",")});Object.keys(r.quotes||{}).forEach(k=>{prices[k]=r.quotes[k].price})}catch{}}
   let changed=false;const all=getList("alerts");
   all.forEach(a=>{if(a.done)return;const p=prices[a.ticker];if(p==null)return;const hit=a.dir==="ge"?p>=a.price:p<=a.price;if(hit){a.done=true;a.hitPrice=p;a.hitAt=Date.now();changed=true;fireAlert(a,p)}});
-  if(changed){setList("alerts",all);if(state.view==="alerts"||state.view==="home")render()}
+  if(changed){setList("alerts",all);if(state.view==="alerts"||state.view==="home")keepTyping("app",render)}
 }
 function startAlertPoll(){if(window._alertPoll)return;checkAlerts();window._alertPoll=setInterval(checkAlerts,60000)}
 function stopAlertPoll(){if(window._alertPoll){clearInterval(window._alertPoll);window._alertPoll=null}}
@@ -1931,18 +1964,20 @@ function setDocMeta(){
 // 화면을 옮기면 방문 기록을 하나 더해 뒤로가기로 앞 화면에 돌아가고, 보던 탭과 위치를 되살림.
 // 창(뉴스 읽기·로그인·주문 등)을 열 때도 하나 더해, 휴대폰의 뒤로가기가 사이트를 떠나지 않고 창만 닫음.
 // history.state: k 화면 번호, tab 종목 탭, q 찾지 못한 검색어, dlg 열린 창 수
-const _nav={rep:true,k:"",sym:"",pos:{},left:false,wait:0,dl:[]};
+const _nav={rep:true,k:"",sym:"",pos:{},left:false,wait:0,dl:[],fo:{}};
 function routeUrl(){
   const b="/en/";
   if(state.view==="stock")return state.symbol?b+"stock/"+state.symbol:b+"#stock";
   return b+(state.view&&state.view!=="home"?"#"+state.view:"");
 }
 const navHere=()=>location.pathname+location.hash===routeUrl();
+const adHash=()=>location.hash==="#google_vignette"; // 전면 광고가 떠 있는 동안 구글이 주소 끝에 붙였다 떼는 표시(화면 이름이 아님)
 function toY(y){try{window.scrollTo({top:y,left:0,behavior:"instant"})}catch(e){window.scrollTo(0,y)}}
 // 화면을 떠날 때: 보던 위치를 적어 둠
 function navLeave(){if(_nav.left)return;_nav.left=true;if(_nav.k)_nav.pos[_nav.k]=Math.round(window.scrollY);const c=_seen.get(_nav.sym);if(c)c.t=Date.now()}
 function syncHash(){try{
-  if(_nav.wait||!window._bootT)return; // 창을 닫아 되돌아가는 중(끝나면 다시 불림)이거나, 아직 처음 주소를 읽기 전
+  if(_nav.wait||!window._bootT||(adHash()&&_nav.url===routeUrl()))return; // 창을 닫아 되돌아가는 중(끝나면 다시 불림)이거나, 아직 처음 주소를 읽기 전
+  _nav.url=routeUrl();
   const st=history.state||{},here=navHere(),tab=state.view==="stock"&&state.tab!=="overview"?state.tab:"",q=state.view==="stock"&&!state.symbol?state.q||"":"";
   _nav.left=false;_nav.sym=state.view==="stock"?state.symbol:"";
   if(here&&st.k){_nav.k=st.k;if((st.tab||"")!==tab||(st.q||"")!==q)history.replaceState({...st,tab,q},"");return}
@@ -1954,7 +1989,7 @@ function syncHash(){try{
 }catch(e){}}
 function routeFromHash(back){
   let h="";try{h=decodeURIComponent((location.hash||"").replace(/^#/,"")).trim()}catch(e){}
-  if(h){
+  if(h&&!adHash()){
     if(h.toLowerCase().startsWith("stock/")){const sym=h.slice(6).toUpperCase();if(sym){loadStock(sym,back);return}}
     if(h==="stock"&&back&&back.q){loadStock(back.q,back);return}
     if(h==="market"||h==="stock"||/^(ct|loginerr)=/.test(h)){switchView("home");return}
@@ -1979,34 +2014,55 @@ function restoreY(y){ // 자료가 채워지며 화면이 길어지는 동안 �
 }
 const DLG={newsReader:()=>closeNewsReader(),evInfoBg:e=>e.remove(),proModal:()=>hidePro(),inviteModal:()=>closeInvite(),briefModal:()=>closeBrief(),acctModal:()=>closeAcct(),axSheet:()=>axClose(),ppSheet:()=>closeSheet(),ppConfirmBg:e=>e.classList.remove("show")};
 const dlgOpen=id=>{const e=document.getElementById(id);return !!e&&(id==="evInfoBg"||id==="axSheet"||e.classList.contains("show"))};
+const DLGS=Object.keys(DLG).map(i=>"#"+i).join();
+// 창이 닫히면 그 창을 열었던 단추로 초점을 돌려줌(글 쓰는 칸은 휴대폰 자판이 올라오므로 빼고). 이미 다른 곳으로 옮겨 갔으면 그대로 둠
+function focusBack(ids){
+  const a=document.activeElement;if(a&&a!==document.body&&!ids.some(id=>{const e=document.getElementById(id);return e&&e.contains(a)}))return;
+  let f=_nav.fo[_nav.dl[_nav.dl.length-1]||""];if(!f)return;
+  if(!f.isConnected)f=f.getAttribute("onclick")&&twins(f,document)[0];
+  if(f&&!/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))f.focus({preventScroll:true});
+}
+// 새로 열린 창으로 초점을 옮김 → 키보드·화면 낭독기가 뒤 화면이 아니라 창에서 시작. 창이 제 모습을 갖춘 다음 장면에서 옮김(바로 옮기면 창이 깜빡임)
+function dlgFocus(e){requestAnimationFrame(()=>{if(!e.isConnected||!dlgOpen(e.id)||e.contains(document.activeElement))return;e.tabIndex=-1;e.style.outline="none";e.focus({preventScroll:true})})}
 // 열린 창 수와 방문 기록을 맞춤: 새 창이 열리면 기록을 더하고, ✕로 닫으면 그만큼 되돌아감
 function dlgSync(){
   if(_nav.wait)return;
-  _nav.dl=_nav.dl.filter(dlgOpen);for(const id in DLG)if(!_nav.dl.includes(id)&&dlgOpen(id))_nav.dl.push(id);
+  const shut=_nav.dl.filter(id=>!dlgOpen(id));_nav.dl=_nav.dl.filter(dlgOpen);for(const id in DLG)if(!_nav.dl.includes(id)&&dlgOpen(id)){_nav.dl.push(id);dlgFocus(document.getElementById(id))}
+  if(shut.length)focusBack(shut);
   try{
     const st=history.state||{},n=_nav.dl.length,d=st.dlg||0;
     if(n>d)for(let i=d+1;i<=n;i++)history.pushState({...st,dlg:i},"");
-    else if(n<d){_nav.wait=setTimeout(navBack,1000);history.go(n-d)}
+    else if(n<d)navDrop(d-n,n);
   }catch(e){}
 }
+// 닫힌 창의 기록만큼 되돌아감. 1초 안에 안 되면(돌아갈 기록이 없거나 브라우저가 느림) 다시 되돌아가지 않고 지금 기록의 창 수만 고침 → 늦게 되돌아가도 앞 화면으로 넘어가지 않음
+function navDrop(by,left){_nav.wait=setTimeout(()=>{try{history.replaceState({...history.state,dlg:left},"")}catch(e){}navBack()},1000);history.go(-by)}
 function navBack(){clearTimeout(_nav.wait);_nav.wait=0;syncHash();dlgSync()}
 function navPop(){
+  if(adHash())return;
   if(_nav.wait){navBack();return}
   const s=history.state||{};
   _nav.dl=_nav.dl.filter(dlgOpen);
-  while(_nav.dl.length>(s.dlg||0)){const id=_nav.dl.pop();try{DLG[id](document.getElementById(id))}catch(e){}}
+  const shut=[];while(_nav.dl.length>(s.dlg||0)){const id=_nav.dl.pop();shut.push(id);try{DLG[id](document.getElementById(id))}catch(e){}}
+  if(shut.length)focusBack(shut);
   if((s.dlg||0)>_nav.dl.length)try{history.replaceState({...s,dlg:_nav.dl.length},"")}catch(e){} // 앞으로 가기로 온, 이미 닫힌 창의 기록
   if(s.k&&s.k===_nav.k)return; // 같은 화면에서 창만 닫힘
   navLeave();navRoute();
 }
 function navInit(){
   _nav.rep=false;
-  try{const s=history.state||{};if(s.dlg)history.replaceState({...s,dlg:0},"");
+  try{const s=history.state||{};
+    if(s.dlg)navDrop(s.dlg,0); // 창을 연 채 새로고침하면 창은 없고 그 기록만 남음 → 뒤로가기가 헛돌지 않게
     const nt=(performance.getEntriesByType("navigation")[0]||{}).type;_nav.pos=JSON.parse(sessionStorage.getItem("axPos")||"{}")||{};
     if((nt==="back_forward"||nt==="reload")&&_nav.pos[s.k])restoreY(_nav.pos[s.k]);
   }catch(e){}
   addEventListener("popstate",navPop);
-  addEventListener("hashchange",()=>{if(!_nav.wait&&!navHere()){navLeave();navRoute()}});
+  addEventListener("focusin",e=>{const d=e.target.closest&&e.target.closest(DLGS);_nav.fo[d?d.id:""]=e.target});
+  addEventListener("keydown",e=>{
+    if(e.key!=="Escape")return;_nav.dl=_nav.dl.filter(dlgOpen);const id=_nav.dl[_nav.dl.length-1];if(!id)return;
+    e.stopImmediatePropagation();if(e.isComposing)return;try{DLG[id](document.getElementById(id))}catch(x){}
+  },true);
+  addEventListener("hashchange",()=>{if(!adHash()&&!_nav.wait&&!navHere()){navLeave();navRoute()}});
   addEventListener("pagehide",()=>{try{_nav.left=false;navLeave();_nav.left=false;const p=Object.entries(_nav.pos).slice(-40);sessionStorage.setItem("axPos",JSON.stringify(Object.fromEntries(p)))}catch(e){}});
   try{const mo=new MutationObserver(l=>{l.forEach(m=>m.addedNodes.forEach(e=>{if(DLG[e.id])mo.observe(e,{attributes:true,attributeFilter:["class"]})}));dlgSync()});
     mo.observe(document.body,{childList:true});for(const id in DLG){const e=document.getElementById(id);if(e)mo.observe(e,{attributes:true,attributeFilter:["class"]})}
@@ -2104,12 +2160,12 @@ window.delMyCal=(id)=>{setList("mycal",getList("mycal").filter(e=>e.id!==id));re
 const EVKB=[
  {k:/FOMC|연준|연방공개시장/i,t:"FOMC · Fed Interest Rate Decision",def:"The US central bank (Fed) decides whether to raise, lower, or hold interest rates and releases its outlook for the future rate path (dot plot).",who:"8 times a year · US Federal Reserve (FOMC)",why:"US interest rates set the benchmark for global stocks, bonds, currencies, and crypto, making this a high-impact event.",impact:"A rate cut (dovish) can lift stocks, growth stocks, and Bitcoin while weakening the dollar. A rate hike or hawkish tone can weigh on stocks and strengthen the dollar.",watch:"Markets often move more on Chair Powell’s press conference and the dot plot (projected number of cuts) than on the rate decision itself."},
  {k:/CPI|소비자물가/i,t:"CPI · Consumer Price Index",def:"A key inflation measure showing how much prices changed over the past month.",who:"Monthly · US Department of Labor",why:"Inflation is a key factor in Fed rate decisions, so CPI can influence the direction of interest rates.",impact:"A higher-than-expected reading can delay rate cuts, weighing on stocks and strengthening the dollar. A lower reading can spark a relief rally and weaken the dollar.",watch:"The more volatile components are excluded from the headline figure in the 'Core CPI', reported year over year and month over month."},
- {k:/ECB/i,t:"ECB · European Central Bank Interest Rate",def:"Sets interest rates for the 20 eurozone countries.",who:"About every 6 weeks · European Central Bank",why:"Affects the euro, European stocks, and global risk appetite.",impact:"A rate cut can weaken the euro and lift European stocks. President Lagarde’s comments can set the direction.",watch:"Rate decision + statement tone, economic growth and inflation outlook."},
+ {k:/ECB/i,t:"ECB · European Central Bank Interest Rate",def:"Sets interest rates for the 21 eurozone countries.",who:"About every 6 weeks · European Central Bank",why:"Affects the euro, European stocks, and global risk appetite.",impact:"A rate cut can weaken the euro and lift European stocks. President Lagarde’s comments can set the direction.",watch:"Rate decision + statement tone, economic growth and inflation outlook."},
  {k:/BoE|영란/i,t:"BoE · Bank of England Interest Rate",def:"Sets the UK’s interest rate.",who:"8 times a year · Bank of England",why:"Directly affects the pound and UK stocks (FTSE).",impact:"A rate hike can strengthen the pound. The inflation and growth outlook in the monetary policy report also matters.",watch:"Rate + vote split, signals about future cuts."},
  {k:/BoJ|일본은행|금융정책결정/i,t:"BoJ · Bank of Japan Monetary Policy Meeting",def:"Sets Japan’s interest rate and monetary easing policies (including YCC).",who:"8 times a year · Bank of Japan",why:"Affects the yen and Nikkei, as well as global market volatility through the yen carry trade.",impact:"Tighter policy (less easing) can strengthen the yen and raise concerns about carry trade unwinds, increasing volatility in global stocks.",watch:"Policy changes + Governor Ueda’s comments and outlook report."},
  {k:/고용보고서|비농업|NFP/i,t:"US Jobs Report (Nonfarm Payrolls · NFP)",def:"A key labor market report on new jobs outside agriculture and the unemployment rate.",who:"First Friday of each month · US Department of Labor",why:"A hot labor market can fuel inflation and rate concerns; a cooling one can raise recession fears. Both can affect Fed policy.",impact:"Strong job growth → rate cuts may be delayed, weighing on stocks (sometimes 'strong economic growth'can lift stocks). Weak data → greater expectations for rate cuts.",watch:"Nonfarm payrolls (NFP), unemployment rate, and average hourly earnings (wage inflation)."},
  {k:/LPR|PBoC|인민은행/i,t:"China LPR · PBoC Loan Prime Rate",def:"China announces its benchmark lending rate (Loan Prime Rate).",who:"Monthly · People’s Bank of China (PBoC)",why:"Affects the yuan, Chinese stocks, commodities, and emerging-market assets.",impact:"A rate cut can support commodities, China-related stocks, and emerging markets on hopes for economic stimulus.",watch:"The size of the 1-year and 5-year LPR cuts and signals about economic stimulus."},
- {k:/한국은행|금통위|BOK/i,t:"Bank of Korea Interest Rate Decision",def:"The Monetary Policy Board sets South Korea’s interest rate.",who:"8 times a year · Bank of Korea",why:"Directly affects the won, KOSPI, and borrowing rates.",impact:"A rate cut can weaken the won and improve stock market liquidity. The rate gap with the US also affects the USD/KRW exchange rate.",watch:"Rate + Governor’s press conference, growth and inflation outlook, and the rate gap with the US."},
+ {k:/한국은행|금통위|BOK|Bank of Korea/i,t:"Bank of Korea Interest Rate Decision",def:"The Monetary Policy Board sets South Korea’s interest rate.",who:"8 times a year · Bank of Korea",why:"Directly affects the won, KOSPI, and borrowing rates.",impact:"A rate cut can weaken the won and improve stock market liquidity. The rate gap with the US also affects the USD/KRW exchange rate.",watch:"Rate + Governor’s press conference, growth and inflation outlook, and the rate gap with the US."},
  {k:/PCE|개인소비지출/i,t:"PCE · Personal Consumption Expenditures Price Index",def:"The Fed’s most closely watched inflation measure.",who:"Monthly · US Department of Commerce",why:"The Fed’s 2% inflation target is based on core PCE, not CPI.",impact:"High core PCE can delay rate cuts. Low core PCE can raise expectations for cuts.",watch:"Core PCE, year over year."},
  {k:/실업수당|신규 실업/i,t:"Weekly Initial Jobless Claims",def:"A weekly snapshot of short-term labor market conditions.",who:"Every Thursday · US Department of Labor",why:"One of the fastest ways to gauge employment trends.",impact:"A sharp increase can raise recession fears. Low claims can signal a solid labor market.",watch:"4-week moving average trend."}
 ];
@@ -2140,7 +2196,7 @@ window.evInfo=function(name){
 async function loadEarningsCal(){
   if(!window._calYM)return;
   var w=getList("watchlist").map(x=>x.ticker);
-  if(!w.length){window._earnCal={};if(state.view==="cal")render();return}
+  if(!w.length){window._earnCal={};if(state.view==="cal")keepTyping("app",render);return}
   var y=window._calYM.y,m=window._calYM.m,pad=function(n){return String(n).padStart(2,"0")};
   var from=y+"-"+pad(m+1)+"-01",to=y+"-"+pad(m+1)+"-"+pad(new Date(y,m+1,0).getDate());
   var ck="earn_"+from+"_"+w.slice().sort().join(",");
@@ -2149,7 +2205,7 @@ async function loadEarningsCal(){
   var map={};(d.earnings||[]).forEach(function(e){(map[e.date]=map[e.date]||[]).push(e.ticker)});
   // 관심종목 배당락일(기록·추정) + Finnhub에 없는 다음 실적일(추정)
   var wk="wev_"+w.slice().sort().join(","),wv=cGet(wk);
-  if(!wv){try{wv=await finApi("watch_events",{symbols:w.join(",")});cSet(wk,wv)}catch(e){wv={items:[]}}}
+  if(!wv){try{wv=await finApi("watch_events",{symbols:w.join(",")});if(!wv.failed)cSet(wk,wv)}catch(e){wv={items:[]}}}
   var dv={},est={},today=new Date().toISOString().slice(0,10),inM=function(x){return x>=from&&x<=to};
   var hasFut={};Object.keys(map).forEach(function(dd){if(dd>=today)map[dd].forEach(function(t){hasFut[t]=1})});
   (wv.items||[]).forEach(function(it){
@@ -2157,7 +2213,7 @@ async function loadEarningsCal(){
     if(it.nd&&inM(it.nd.day)&&!(dv[it.nd.day]||[]).some(function(x){return x.s===it.s}))(dv[it.nd.day]=dv[it.nd.day]||[]).push({s:it.s,amt:it.nd.amt,est:1});
     if(it.ne&&!hasFut[it.s]&&inM(it.ne.day)&&!(map[it.ne.day]||[]).includes(it.s)){(map[it.ne.day]=map[it.ne.day]||[]).push(it.s);if(it.ne.est)est[it.s]=1}
   });
-  window._earnCal=map;window._earnEst=est;window._divCal=dv;if(state.view==="cal")render();
+  window._earnCal=map;window._earnEst=est;window._divCal=dv;if(state.view==="cal")keepTyping("app",render);
 }
 // ═══ 모의투자: 본체는 /js/paper-en.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 // 뉴욕 장 상태. 서머타임은 시간대 자료로, 휴장일·13시 조기 마감일은 거래소 규칙으로 계산(해마다 고칠 필요 없음)
@@ -2176,7 +2232,7 @@ function ppSession(now){
   if(m>=240&&m<570)return{k:"pre",t:"Pre-market"};if(m>=570&&m<end)return{k:"reg",t:kind==="half"?"Regular session (1 p.m. close)":"Regular session"};
   if(m>=end&&m<end+240)return{k:"post",t:"After-hours"};return{k:"closed",t:"Market closed"}}
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=d038f30d81";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=15bbd251c7";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load paper trading. Please refresh.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){

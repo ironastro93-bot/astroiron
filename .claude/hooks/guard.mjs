@@ -263,6 +263,7 @@ export async function coreChecks(root, files) {
     any(/^_tools\/(app-src\/app\.js|userdata-check)/) && test("사용자 데이터 검사", ["_tools/userdata-check.mjs"]),
     any(/^api\/(ai|_trust)\.js|^_tools\/qa\.mjs/) && test("AI 서버 검사", ["_tools/qa.mjs", "ai"]),
     any(/^api\/|^_tools\/qa\.mjs/) && test("서버 보호 검사", ["_tools/qa.mjs", "guard"]),
+    any(/^api\/(_pay|pay|me|redeem|_ratelimit)\.js|^_tools\/qa\.mjs/) && test("결제 검사", ["_tools/qa.mjs", "pay"]),
   ]));
   return bad.filter(Boolean);
 }

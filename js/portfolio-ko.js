@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/portfolio.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 6f13b85b6c)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/portfolio.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 8f2b6c90da)
 // ═══ 뷰: 포트폴리오 ═══
 function pfChatHtml(){var h=window._pfChat||[];if(!h.length)return "";return '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">'+h.map(function(m){if(m.role==="user")return '<div style="align-self:flex-end;max-width:85%;background:var(--steel);color:#fff;padding:8px 12px;border-radius:14px 14px 4px 14px;font-size:13px;line-height:1.6">'+esc(m.text)+'</div>';return '<div style="align-self:flex-start;max-width:90%;background:var(--soft);padding:9px 13px;border-radius:14px 14px 14px 4px;font-size:13px;line-height:1.7;white-space:pre-wrap">'+esc(m.text)+'</div>'}).join("")+'</div>'}
 window.clearPfChat=function(){window._pfChat=[];var out=document.getElementById("pqOut");if(out)out.innerHTML="";render()};
@@ -118,7 +118,7 @@ function ensureFx(){
   if(window.EN_SITE||window._usdkrw!=null)return;
   const c=aiCache("fx",60);
   if(c){window._usdkrw=c;return}
-  finApi("fx").then(r=>{if(r&&r.usdkrw){window._usdkrw=r.usdkrw;aiCacheSet("fx",r.usdkrw);if(state.view==="portfolio")render()}}).catch(()=>{});
+  finApi("fx").then(r=>{if(r&&r.usdkrw){window._usdkrw=r.usdkrw;aiCacheSet("fx",r.usdkrw);pfPaint()}}).catch(()=>{});
 }
 function renderPortfolioReal(){
   try{ensureFx()}catch(e){}
@@ -140,7 +140,7 @@ function renderPortfolioReal(){
 }
 let pfTried={};
 // 화면을 열면 시세를 스스로 받음. 다시 그릴 때 입력하던 글자는 그대로 둠
-function pfPaint(){if(state.view!=="portfolio")return;const ids=["pT","pQty","pP","peQ","peP","pqIn"],v={},a=document.activeElement&&document.activeElement.id;ids.forEach(i=>{const e=document.getElementById(i);if(e)v[i]=e.value});render();ids.forEach(i=>{const e=document.getElementById(i);if(e&&v[i]!=null)e.value=v[i]});if(ids.includes(a)){const e=document.getElementById(a);if(e)e.focus({preventScroll:true})}}
+function pfPaint(){if(state.view==="portfolio")keepTyping("app",render)}
 async function pfAuto(force){window._pfBusy=true;const t=getList("portfolio").map(h=>h.ticker);try{await pfLoad(force)}finally{t.forEach(x=>{pfTried[x]=1});window._pfBusy=false;pfPaint()}}
 window.pfEdit=t=>{window._pfEd=t;render();const e=document.getElementById("peQ");if(e)e.focus()};
 window.pfSave=t=>{const q=pfNum(document.getElementById("peQ").value),c=pfNum(document.getElementById("peP").value);if(!(q>0)||!(c>0)){toast("0보다 큰 수량과 평단을 입력해 주세요");return}const l=getList("portfolio"),h=l.find(x=>x.ticker===t);if(h){h.qty=q;h.price=c;setList("portfolio",l)}window._pfEd="";render()};

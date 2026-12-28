@@ -233,6 +233,7 @@
     try {
       var r = await fetch("/api/pay?a=toss-order", { method: "POST", headers: { Authorization: "Bearer " + (await idToken()) } });
       var o = await r.json();
+      if (o.paid) try { syncPremiumFromServer(); } catch (e) {}
       if (!r.ok) return say(o.error || "결제를 시작하지 못했어요.");
       await loadToss();
       var payment = window.TossPayments(c.tossClientKey).payment({ customerKey: o.customerKey });
@@ -253,38 +254,57 @@
   };
 
   // return from Toss (?pay=toss&paymentKey&orderId&amount / ?pay=fail&code&message) or Lemon Squeezy (?pay=ls)
+  // 확실한 답을 듣기 전까지는 결제 정보를 이 브라우저에 적어 두고, 다시 들어오면 이어서 확인(연결이 끊겨 서버에 닿지 못한 경우를 위해)
+  function payMemo(v) {
+    try { if (v === undefined) return JSON.parse(localStorage.getItem("axPay")); if (v) localStorage.setItem("axPay", JSON.stringify(v)); else localStorage.removeItem("axPay"); } catch (e) {}
+    return null;
+  }
   (function handlePayReturn() {
-    var q = new URLSearchParams(location.search), k = q.get("pay");
-    if (!k) return;
-    history.replaceState(history.state, "", location.pathname + location.hash);
+    var q = new URLSearchParams(location.search), k = q.get("pay"), memo = k ? null : payMemo();
+    if (!k && !memo) return;
+    if (k) history.replaceState(history.state, "", location.pathname + location.hash);
     if (k === "fail") {
       var code = q.get("code") || "";
       if (code !== "PAY_PROCESS_CANCELED" && code !== "USER_CANCEL") setTimeout(function () { say(T("결제가 완료되지 않았어요", "Payment wasn't completed") + (q.get("message") ? " · " + q.get("message") : "")); }, 600);
       return;
     }
     if (k === "ls") { setTimeout(async function () { await ensureFb(); await waitUser(8000); try { await syncPremiumFromServer(); } catch (e) {} say("Thanks! Premium will turn on within a minute."); }, 300); return; }
-    if (k !== "toss") return;
-    var body = { paymentKey: q.get("paymentKey"), orderId: q.get("orderId"), amount: Number(q.get("amount")) };
+    if (k && k !== "toss") return;
+    var body = memo ? memo.body || {} : { paymentKey: q.get("paymentKey"), orderId: q.get("orderId"), amount: Number(q.get("amount")) };
     if (!body.paymentKey || !body.orderId || sessionStorage.getItem("axPaid") === body.orderId) return;
     setTimeout(async function () {
-      say("결제를 확인하고 있어요…");
+      if (!memo) say("결제를 확인하고 있어요…");
       await ensureFb();
-      if (!(await waitUser(10000))) return say("로그인 상태를 확인하지 못했어요. 로그인 후 고객센터로 문의해 주세요.");
-      try {
-        var r, j;
-        for (var n = 0; n < 3; n++) { // 확인이 늦으면 같은 주문 번호로 다시 물어봄(두 번 결제되지 않음)
-          if (n) await new Promise(function (ok) { setTimeout(ok, 4000); });
-          r = await fetch("/api/pay?a=toss-confirm", { method: "POST", headers: { Authorization: "Bearer " + (await idToken()), "Content-Type": "application/json" }, body: JSON.stringify(body) });
-          j = await r.json(); if (!j.pending) break;
-        }
-        if (!r.ok || !j.ok) return say(j.error || "결제 승인에 실패했어요.");
-        sessionStorage.setItem("axPaid", body.orderId);
-        try { trackEvent("purchase", { provider: "toss", value: 4900, currency: "KRW", transaction_id: body.orderId }); } catch (e) {}
-        try { await syncPremiumFromServer(); } catch (e) {}
-        paidSheet(j.premiumUntil);
-      } catch (e) { say("결제 확인 중 오류가 났어요. 결제가 됐다면 잠시 후 자동 반영돼요."); }
+      var u = await waitUser(10000), j = null, st = 0;
+      if (memo) { if (!u || u.uid !== memo.uid) return; } // 결제한 사람이 다시 로그인했을 때만
+      else if (!u) return say("로그인 상태를 확인하지 못해 결제를 마치지 못했어요. 로그인한 뒤 다시 결제해 주세요.");
+      else payMemo({ uid: u.uid, body: body });
+      // 결과를 모르면(확인이 늦음, 연결이 끊김, 읽을 수 없는 답) 같은 결제로 다시 물어봄(두 번 결제되지 않음). 화면을 열어 두면 약 9분 동안
+      for (var n = 0; n < 30; n++) {
+        if (n) { if (n === 1) waitSheet(); await new Promise(function (ok) { setTimeout(ok, n < 4 ? 4000 : 20000); }); }
+        try {
+          var r = await fetch("/api/pay?a=toss-confirm", { method: "POST", headers: { Authorization: "Bearer " + (await idToken()), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+          st = r.status; j = await r.json();
+        } catch (e) { j = null; }
+        if (j && !j.pending && (j.ok ? j.premiumUntil : st < 500)) break;
+        j = null;
+      }
+      if (!j || (memo && st === 401)) return; // 적어 둔 것을 남김 → 다시 들어오면 이어서 확인
+      if (st !== 401) payMemo(null);
+      if (!j.ok) { if (document.querySelector('#axSheet [data-id="paywait"]')) closeSheet(); return say((memo ? T("앞서 한 결제: ", "Your last payment: ") : "") + (j.error || "결제가 승인되지 않았어요.")); }
+      sessionStorage.setItem("axPaid", body.orderId);
+      try { trackEvent("purchase", { provider: "toss", value: 4900, currency: "KRW", transaction_id: body.orderId }); } catch (e) {}
+      try { await syncPremiumFromServer(); } catch (e) {}
+      paidSheet(j.premiumUntil);
     }, 200);
   })();
+  function waitSheet() {
+    var mail = typeof CONTACT_EMAIL === "string" ? esc(CONTACT_EMAIL) : "";
+    sheet("paywait", '<h2 class="ax-h">' + T("결제를 확인하고 있어요", "Checking your payment") + '</h2><p class="ax-sub">' +
+      T("확인이 늦어지고 있어요. 두 번 결제되지 않게 다시 결제하지 말아 주세요. 이 화면을 열어 두면 계속 확인하고, 확인되면 Premium이 자동으로 켜져요. 화면을 닫았다면 이 기기에서 바로 다시 들어와 주세요.", "This is taking longer than usual. Please don't pay again. Keep this page open and we'll keep checking. Premium turns on by itself once the payment is confirmed. If you closed the page, come back on this device right away.") +
+      (mail ? "<br><br>" + T("30분이 지나도 켜지지 않으면 알려 주세요", "Still off after 30 minutes? Let us know") + '<br><a href="mailto:' + mail + '">' + mail + "</a>" : "") +
+      '</p><button class="ax-btn" onclick="axClose()">' + T("닫기", "Close") + '</button>');
+  }
   function paidSheet(until) {
     sheet("paid", '<div class="ax-brand"><span class="ax-logo ok">✓</span></div><h2 class="ax-h">' + T("Premium이 켜졌어요", "Premium is on") + '</h2><p class="ax-sub">' +
       (until ? T(new Date(until).toLocaleDateString("ko-KR") + "까지 Premium(PRO 배지·제휴 배너 숨김)이 적용돼요.", "Premium (PRO badge, partner banners hidden) until " + new Date(until).toLocaleDateString("en-US") + ".") : "") +

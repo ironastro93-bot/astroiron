@@ -1,6 +1,6 @@
 // 공통: 외부 요청(Finnhub·Yahoo)·시간 제한 (api/finance.js에서 분리)
 import { AsyncLocalStorage } from "node:async_hooks";
-import { memIncr } from "./_ratelimit.js";
+import { allowRead } from "./_ratelimit.js";
 
 // ASTRO IRON — 금융 데이터 서버 (Finnhub + Yahoo + SEC EDGAR)
 // 원칙: 실시간 금융 데이터는 AI 없이 공식/무료 API에서 직접 가져온다.
@@ -57,8 +57,11 @@ const fhRemember = (path, x) => { _fhMem.delete(path); _fhMem.set(path, x); if (
 async function fh(path) {
   const rule = (FH_SHARE.find(([re]) => re.test(path)) || [])[1];
   if (!rule) return fhLive(path); // 시세 등은 항상 새로
-  if (!_fhBusy.has(path)) _fhBusy.set(path, fhShared(path, rule).finally(() => _fhBusy.delete(path))); // 같은 요청이 겹치면 한 번만
-  return structuredClone(await _fhBusy.get(path)); // 받은 쪽이 값을 고쳐도 저장된 값은 그대로
+  for (;;) {
+    if (!_fhBusy.has(path)) _fhBusy.set(path, fhShared(path, rule).finally(() => _fhBusy.delete(path))); // 같은 요청이 겹치면 한 번만
+    try { return structuredClone(await _fhBusy.get(path)); } // 받은 쪽이 값을 고쳐도 저장된 값은 그대로
+    catch (e) { if (!e || !e.who || e.who === caller.getStore()) throw e; } // 먼저 물은 사람의 한도 때문에 거절된 것이면 내 몫으로 다시 물음
+  }
 }
 async function fhShared(path, rule) {
   const age = (x) => (Date.now() - x.t) / 1000;
@@ -76,17 +79,18 @@ async function fhShared(path, rule) {
   if (redis) { try { await snapCmd(["SET", "fh1:" + path, JSON.stringify(x), "EX", String(rule.keep)], 1000); } catch { /* 저장 실패는 무시 */ } }
   return j;
 }
-// Finnhub에 새로 묻는 양을 요청한 사람별로 나눔: 1분 한도를 모두가 함께 쓰므로 한 사람이 다 쓰지 못하게. 저장된 답은 세지 않음
+// Finnhub에 새로 묻는 양을 요청한 사람별로 나눔(서버가 여러 대여도 합쳐서 셈): 1분 한도를 모두가 함께 쓰므로 한 사람이 다 쓰지 못하게. 저장된 답은 세지 않음
 const caller = new AsyncLocalStorage(), FH_PER_CALLER = 45;
 async function fhLive(path) {
   const who = caller.getStore();
-  if (who && memIncr("fh:" + who, 60) > FH_PER_CALLER) throw { code: 429, msg: "금융 데이터 요청이 많아요. 잠시 후 다시 시도해 주세요." };
+  // 서버마다 두 번까지만 따로 셈 → 서버가 여러 대여도 한 사람이 1분 60회를 다 쓰지 못함
+  if (who && !(await allowRead("fh:" + who, FH_PER_CALLER, 60, 1, 2))) throw { code: 429, who, msg: "금융 데이터 요청이 많아요. 잠시 후 다시 시도해 주세요." };
   const t = withTimeout();
   try {
     const sep = path.includes("?") ? "&" : "?";
     const r = await fetch(`${FINNHUB}${path}${sep}token=${KEY}`, { signal: t.signal });
     if (r.status === 429) throw { code: 429, msg: "금융 데이터 요청이 많아요. 잠시 후 다시 시도해 주세요." };
-    if (!r.ok) throw { code: 502, msg: `금융 데이터 오류 (${r.status})` };
+    if (!r.ok) throw { code: 502, gone: r.status === 403 || r.status === 404, msg: `금융 데이터 오류 (${r.status})` }; // gone: 다시 물어도 없는 자료
     return await r.json();
   } finally { t.done(); }
 }
