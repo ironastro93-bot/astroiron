@@ -145,7 +145,7 @@ async function comparePage(slug, en) {
     kw: en ? `${A} vs ${B},${nmP} vs ${nmQ},${A} or ${B},${A} ${B} comparison` : `${nmP} vs ${nmQ},${nmP} ${nmQ} 비교,${A} ${B} 비교,${A} vs ${B},${nmP} ${nmQ} 뭐 살까`,
     ogTitle: `${nmP} vs ${nmQ}`, name: en ? "Comparison" : "종목 비교",
     h1: en ? `${nmP} vs ${nmQ}: Stock Comparison` : `${nmP} vs ${nmQ} 비교`,
-    lead: en ? `${A} and ${B} side by side: recent returns, valuation, dividends, earnings and analyst views, from live market data.` : `${A}, ${B}의 최근 주가 흐름, 밸류에이션, 배당, 실적, 애널리스트 의견을 실시간 데이터로 나란히 비교했습니다.`,
+    lead: en ? `${A} and ${B} compared: recent returns, valuation, dividends, earnings and analyst views, side by side.` : `${A}, ${B}의 최근 주가 흐름, 밸류에이션, 배당, 실적, 애널리스트 의견을 나란히 비교했습니다.`,
     body, disc: en ? "Not investment advice. Data from third-party providers may be delayed or revised." : "투자 권유가 아닙니다. 외부 데이터 기준이며 지연·수정될 수 있습니다." }) };
 }
 async function compareIndexPage(en) {
@@ -161,7 +161,7 @@ async function compareIndexPage(en) {
   return { ttl: 86400, html: relShell({ en, k: "compare", title, desc, url, ld: [{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: en ? "Stock comparisons" : "종목 비교", item: url }] }],
     kw: en ? "stock comparison,compare stocks,NVDA vs AMD,AAPL vs MSFT,SPY vs VOO" : "미국주식 비교,종목 비교,엔비디아 AMD 비교,SPY VOO 비교,SCHD JEPI 비교",
     ogTitle: en ? "US stock comparisons" : "미국주식 종목 비교", name: en ? "Comparisons" : "종목 비교",
-    h1: en ? "US Stock & ETF Comparisons" : "미국 주식·ETF 종목 비교", lead: en ? "Pick a pair to compare live numbers side by side." : "비교하고 싶은 쌍을 고르면 실시간 데이터로 나란히 비교해 드립니다.",
+    h1: en ? "US Stock & ETF Comparisons" : "미국 주식·ETF 종목 비교", lead: en ? "Pick a pair to compare the numbers side by side." : "비교하고 싶은 쌍을 고르면 나란히 비교해 드립니다.",
     body, disc: en ? "Not investment advice." : "투자 권유가 아닙니다." }) };
 }
 // ETF 종목 페이지: 총보수·운용자산·분배율·수익률·상위 보유 종목 + 데이터로 채운 FAQ
