@@ -3,8 +3,8 @@
 모든 명세서와 진단을 이 문서 하나로 관리합니다. 작업을 끝낼 때마다 이 문서를 고칩니다.
 
 - **최종 갱신:** 2026-12-28
-- **운영 커밋:** `fcdb3a0`(main, 통합 지시서 묶음 1). 배포별 내용은 [CHANGELOG](ASTROIRON_CHANGELOG.md)
-- **반영 대기 브랜치:** `feat/batch-1-after`(요청 제한 보완과 이 배포 기록, 승인 대기), `feat/phase3-ai`(AI 답변 수정, 소유자의 키 저장 대기)
+- **운영 커밋:** `026399f`(main, 통합 지시서 묶음 1과 요청 제한 보완). 배포별 내용은 [CHANGELOG](ASTROIRON_CHANGELOG.md)
+- **반영 대기 브랜치:** `feat/phase3-ai`(AI 답변 수정, 소유자의 키 저장 대기)
 - **앞으로 할 일:** [로드맵](audit-roadmap.md)의 묶음 2~6
 
 ## 운영 원칙
