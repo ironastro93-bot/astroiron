@@ -7,7 +7,7 @@ import { worldCalendar } from "./_cb_dates.js";
 import { OFFICIAL_HOST, officialDetail, officialNews, releaseCalendar } from "./_fin_official.js";
 import { applyShell, goTarget, notFoundHtml } from "./_fin_html.js";
 import { REL_PAGES, calendarPage, releasePage } from "./_fin_release.js";
-import { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames } from "./_fin_market.js";
+import { extQuote, CRYPTO, IDX, MOVERS, SECTORS, chartEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames } from "./_fin_market.js";
 import { dividendsPage, earningsPage, upcomingEarnList } from "./_fin_calendar.js";
 import { compareIndexPage, comparePage } from "./_fin_compare.js";
 import { SNAP_TOK, SNAP_URL, _snapState, addDays, dailyPage, dailySitemap, etDayOf, monthlyPage, pooled, setSnapState, snapCmd, weeklyPage, weeklySitemap } from "./_fin_recap.js";
@@ -375,11 +375,16 @@ async function serve(req, res) {
       }
       case "quote": {
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커는 영문·숫자 1~6자로 입력해 주세요." });
-        if (KEY) { try { const q = await fh(`/quote?symbol=${sym}`); if (q.c) { edge(res, 10, 10); return res.status(200).json({ symbol: sym, price: q.c, change: q.d, changePercent: q.dp, high: q.h, low: q.l, open: q.o, prevClose: q.pc }); } } catch { /* fallback */ } }
+        if (KEY) { try { const q = await fh(`/quote?symbol=${sym}`); if (q.c) { edge(res, 10, 10); return res.status(200).json({ symbol: sym, price: q.c, change: q.d, changePercent: q.dp, high: q.h, low: q.l, open: q.o, prevClose: q.pc, t: q.t ? q.t * 1000 : null }); } } catch { /* fallback */ } }
         const y = await yahooQuote(sym);
         if (y && y.price != null) edge(res, 10, 10);
-        if (y) return res.status(200).json({ symbol: sym, price: y.price, change: y.change, changePercent: y.changePercent, high: y.high, low: y.low, open: y.open, prevClose: y.prevClose });
+        if (y) return res.status(200).json({ symbol: sym, price: y.price, change: y.change, changePercent: y.changePercent, high: y.high, low: y.low, open: y.open, prevClose: y.prevClose, t: y.t });
         return res.status(200).json({ symbol: sym, price: null });
+      }
+      case "ext": { // 프리마켓·애프터마켓의 마지막 거래가. 그 시간대가 아니면 price null
+        if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커는 영문·숫자 1~6자로 입력해 주세요." });
+        const x = await extQuote(sym); edge(res, 15, 30);
+        return res.status(200).json(x ? { symbol: sym, ...x } : { symbol: sym, price: null });
       }
       case "profile": {
         if (KEY) { try { const [p, fund, y0] = await Promise.all([fh(`/stock/profile2?symbol=${sym}`), fundFor(sym), yahooQuote(sym).catch(() => null)]), v = valuation(fund, y0?.price);

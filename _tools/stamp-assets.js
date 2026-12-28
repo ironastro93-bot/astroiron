@@ -4,7 +4,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { buildLang, sum } from "./build-lang.mjs";
+import { STAMPS, buildLang, sum } from "./build-lang.mjs";
 const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAIRS = [["index.html", "js/app-ko.js"], ["en/index.html", "js/app-en.js"]];
 fs.mkdirSync(path.join(R, "js"), { recursive: true });
@@ -31,9 +31,9 @@ for (const [html, js] of PAIRS) {
   if (s !== n0 || big) fs.writeFileSync(hp, s);
   console.log(html, js, "v=" + v, (s.match(new RegExp(`/${js.replace(/[/.]/g, "\\$&")}\\?v=`, "g")) || []).length, "refs");
 }
-// 3) 공용 파일(home.js·account.js·track.js·app.css)도 ?v=해시 → 1년 캐시 (vercel.json의 v 쿼리 조건 헤더)
-const SHARED = ["home.js", "account.js", "track.js", "app.css"];
-for (const html of ["index.html", "en/index.html"]) {
+// 3) 공용 파일(home.js·account.js·track.js·app.css → 1년 캐시, js/market-clock.js)도 ?v=해시 (vercel.json의 v 쿼리 조건 헤더)
+for (const [html, all] of Object.entries(STAMPS)) {
+  const SHARED = all.filter((f) => !/^js\/app-/.test(f));
   const hp = path.join(R, html); let s = fs.readFileSync(hp, "utf8"); const n0 = s;
   for (const f of SHARED) {
     const v = sum(fs.readFileSync(path.join(R, f)));

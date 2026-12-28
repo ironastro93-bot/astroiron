@@ -346,7 +346,7 @@ footer a:hover{color:var(--ink)}
 <section class="hero" id="hero" aria-labelledby="h">
   <div class="ph" aria-hidden="true"><picture><source media="(max-width:900px)" srcset="/img/tour/en-hero-desk-m-3.webp" width="900" height="864"><img id="hph" src="/img/tour/en-hero-desk-3.webp" width="1920" height="1315" alt="" fetchpriority="high" decoding="async"></picture></div>
   <div class="wrap">
-    <div class="hrow hx" style="--d:.05s"><div class="clock" aria-live="off"><span class="dot" id="mdot"></span><span>Your time <b id="kst">--:--</b></span><span>New York <b id="nyt">--:--</b></span><span id="mst">Checking market status</span></div><span class="cd" id="cd" title="US market holidays and early closes are not included"></span></div>
+    <div class="hrow hx" style="--d:.05s"><div class="clock" aria-live="off"><span class="dot" id="mdot"></span><span>Your time <b id="kst">--:--</b></span><span>New York <b id="nyt">--:--</b></span><span id="mst">Checking market status</span></div><span class="cd" id="cd"></span></div>
     <h1 id="h"><span class="ln"><span style="--d:.18s">Read the US market,</span></span><span class="ln m"><span style="--d:.32s">after <span class="nb">dark.</span></span></span></h1>
     <p class="lead hx" style="--d:.5s">ASTRO IRON is a free US stock information platform: quotes and charts, the world's news on one map, AI summaries checked against real data, and the economic calendar in your own time zone. No sign-in needed.</p>
     <div class="cta hx" style="--d:.66s">
@@ -538,6 +538,7 @@ footer a:hover{color:var(--ink)}
   </div>
 </footer>
 
+<script src="/js/market-clock.js?v=b1506d838d"></script>
 <script>
 (function(){
   var RM=matchMedia("(prefers-reduced-motion: reduce)").matches,wide=matchMedia("(min-width:901px)");
@@ -557,24 +558,17 @@ footer a:hover{color:var(--ink)}
   if(hph.complete&&hph.naturalWidth)dec();else{hph.addEventListener("load",dec);hph.addEventListener("error",ready)}
   setTimeout(ready,1200);
 
-  // Clock, market status, countdown (DST handled by Intl; holidays not included)
+  // Clock, market status, countdown. Holidays, early closes and DST come from /js/market-clock.js
   function hm(tz,ms){var o={hour:"numeric",minute:"2-digit"};if(tz)o.timeZone=tz;return new Intl.DateTimeFormat("en-US",o).format(ms?new Date(ms):new Date())}
-  function ny(){var p=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()),o={};p.forEach(function(x){o[x.type]=x.value});return{d:o.weekday,m:(+o.hour%24)*60+ +o.minute}}
-  function dur(min){var d=Math.floor(min/1440),h=Math.floor(min%1440/60),m=min%60;return d?d+"d "+h+"h":h?h+"h "+m+"m":m+"m"}
   function tick(){
+    var now=Date.now(),s=nyClock.at(now),on=s.k==="reg";
     $("kst").textContent=hm();$("nyt").textContent=hm("America/New_York");
-    var n=ny(),wk=!/Sat|Sun/.test(n.d),s="Market closed",on=false;
-    if(wk&&n.m>=570&&n.m<960){s="Regular session";on=true}else if(wk&&n.m>=240&&n.m<570)s="Pre-market";else if(wk&&n.m>=960&&n.m<1200)s="After hours";else if(!wk)s="Weekend";
-    $("mst").textContent=s;$("mdot").classList.toggle("on",on);
-    var wd={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[n.d],left,txt;
-    if(on){left=960-n.m;txt="Closes in <b>"+dur(left)+"</b>"}
-    else{var add=0;if(!(wk&&n.m<570)){add=1;var w=(wd+1)%7;while(w===0||w===6){add++;w=(w+1)%7}}
-      left=add*1440+570-n.m;txt="Opens in <b>"+dur(left)+"</b> · "+hm(null,Date.now()+left*60000)+" your time"}
-    $("cd").innerHTML=txt;
+    $("mst").textContent=nyClock.text(s,1,now).t;$("mdot").classList.toggle("on",on);
+    $("cd").innerHTML=on?"Closes in <b>"+nyClock.dur(s.to-now,1)+"</b>":"Opens in <b>"+nyClock.dur(s.open-now,1)+"</b> · "+hm(null,s.open)+" your time";
   }
   tick();setInterval(tick,20000);
   // Regular session in the visitor's local time (computed from today's New York offset)
-  (function(){try{var n=ny(),now=Date.now(),openMs=now+(570-n.m)*60000,closeMs=now+(960-n.m)*60000;$("mkLocal").textContent="which is "+hm(null,openMs)+" to "+hm(null,closeMs)+" your time"}catch(e){}})();
+  (function(){try{var o=nyClock.at().open;$("mkLocal").textContent="which is "+hm(null,o)+" to "+hm(null,o+234e5)+" your time"}catch(e){}})();
 
   // Real SPY one-month line
   api("sparkline&symbol=SPY").then(function(j){

@@ -523,6 +523,20 @@ async function flowChecks() {
         await nav(pre + "/stock/NVDA"); if (!(await waitFor(`!!(window.state||state).data&&!!((state.data.candles||[]).length)`, 20000))) return "차트 자료가 없음";
         const z = await ev(`(()=>{stab("chart");const a=_ch.v.length;chStep("in");const b=_ch.v.length;chStep("old");return [a,b,state.co]})()`); if (!(z[1] < z[0] && z[2] > 0)) return "확대·이동이 안 됨: " + JSON.stringify(z);
       });
+      await flow(`${lang} 장 상태·휴장 일정·시세 기준 시각, 번역이 멈춰도 뉴스가 나옴`, async () => {
+        const ko = lang === "한국어";
+        await nav(pre + "/#cal"); if (!(await waitFor(`!!document.getElementById("mktPill")&&document.getElementById("mktPill").textContent.includes(ppSession().t)`))) return "위쪽 장 상태가 계산과 다름";
+        let r = await ev(`(()=>{calView("list");calFind(${ko ? '"휴장"' : '"closed"'});const n=document.querySelectorAll("#cvUp a.cv-it.mkt").length;calFind("");calView("month");return n})()`); if (!(r >= 8)) return "앞으로 1년의 휴장일이 목록에 없음: " + r;
+        // 지금 시각을 바꿔 가며 문구만 확인: 정규장, 프리마켓에 보는 지난 종가, 개장 직후의 어제 값, 프리마켓 가격, 정규장이 열리면 사라짐
+        r = await ev(`(()=>{const D=Date.now,at=(s,f)=>{Date.now=()=>Date.parse(s+"Z");try{return f()}finally{Date.now=D}},px=(s,t)=>at(s,()=>pxAt(Date.parse(t+"Z")).txt),tx=h=>{const e=document.createElement("i");e.innerHTML=h;return e.textContent},x={k:"pre",price:190,changePercent:-5,t:Date.parse("2026-12-28T12:05Z")};return [px("2026-12-28T14:41","2026-12-28T14:40"),px("2026-12-28T12:06","2026-12-24T18:00"),px("2026-12-29T14:31","2026-12-28T21:00"),at("2026-12-28T12:06",()=>tx(extHtml(x))),at("2026-12-28T14:31",()=>extHtml(x))].join("|").replace(/\\s/g," ")})()`);
+        const want = ko ? "23:40 기준|12/24 정규장 종가|12/28 정규장 종가|프리마켓 $190 ▼ 5% 21:05 기준|" : "as of 9:40 AM ET|Dec 24 close|Dec 28 close|Pre-market $190 ▼ 5% as of 7:05 AM ET|"; if (r !== want) return "시세 기준 시각 문구가 다름: " + r;
+        await nav(pre + "/stock/NVDA"); if (!(await waitFor(`!!document.getElementById("hdrAt")`, 20000))) return "종목 화면이 안 열림";
+        r = await ev(`[state.data.quote.t||0,document.getElementById("hdrAt").textContent,ppSession().k].join("|")`); if (!/정규장 종가|기준|close|as of/.test(r) && r !== "0||reg") return "시세 옆에 기준 시각이 없음: " + r; // 운영 서버가 아직 시각을 보내지 않으면 정규장에는 비어 있음
+        await nav(pre + "/#news"); if (!(await waitFor(`(window._news||[]).length>0`, 20000))) return "뉴스가 안 옴";
+        if (!(await waitFor(`_trBusy===0`, 45000))) return "'옮기는 중'이 45초 넘게 남음";
+        r = await ev(`(()=>{trSet(true);paintTr();const e=document.querySelector(".tr-note"),a=e?e.textContent+"|"+!!e.querySelector("button"):"없음";trSet(false);paintTr();return a+"|"+(e?e.textContent:"")})()`);
+        if (ko ? !/원문 제목.*\|true\|$/.test(r) : !["없음|", "|false|"].includes(r)) return "번역이 안 될 때의 안내가 다름: " + r;
+      });
       await flow(`${lang} 가격 알림 입력 검증·등록·도달 감지(NVDA)`, async () => {
         await nav(pre + "/stock/NVDA");
         if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "개요 탭에 목표가 입력칸이 없음";

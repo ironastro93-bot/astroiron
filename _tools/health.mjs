@@ -8,6 +8,7 @@
 // 지키는 것: 알림 발송 주소(/api/push-*)는 부르지 않는다. AI는 새 답변을 만들지 않고 이용자들이 받은 결과의 기록(/api/ai?stats=1)만 읽는다. 읽기만 하고, 요청 사이에 간격을 둔다.
 import { appendFileSync } from "node:fs";
 import { cbGaps } from "../api/_cb_dates.js";
+import "../js/market-clock.js";
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const BASE = String(opt("--base", "https://astroiron.com")).replace(/\/$/, ""), WAIT = +opt("--wait", 62) * 1000, TRIES = 3, DAY = 86400e3;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,6 +40,13 @@ const CHECKS = [
   ["나라별 뉴스", async () => { const o = []; for (const c of ["US", "KR", "JP"]) { const n = (await api("worldnews&country=" + c)).news || []; need(n.length >= 5, `${c} 뉴스 ${n.length}건`); recent(Math.max(...n.map((x) => x.datetime)) * 1000, 1, c + " 뉴스"); o.push(c + " " + n.length); } return o.join(", ") + "건"; }],
   ["시장 뉴스", async () => { const n = (await api("market_news")).news || []; need(n.length >= 5, `뉴스 ${n.length}건`); return recent(Math.max(...n.map((x) => x.datetime)) * 1000, 2, "뉴스"); }],
   ["지수·섹터 시세", async () => priced((await api("indices")).indices, 5, "지수") + ", " + priced((await api("sectors")).sectors, 9, "섹터")],
+  ["시세 기준 시각", async () => { // 화면에 적는 시각과 지연 안내가 실제와 맞는지. 장이 바뀐 뒤 30분은 봐줌
+    const N = globalThis.nyClock, now = Date.now(), s = N.at(now), open = N.lastOpen(now), q = await api("quote&symbol=AAPL"), late = (t) => (now - t) / 6e4; need(q.t > 0, "시세 시각이 없음");
+    if (s.k === "reg") { if (now - open > 18e5) need(late(q.t) <= 20, `정규장인데 시세가 ${late(q.t).toFixed(0)}분 늦음 (기준 20분 이내)`); return `정규장, ${Math.max(0, late(q.t)).toFixed(1)}분 늦음`; }
+    const d = N.at(q.t).date, want = N.at(open).date; need(d === want, `마지막 시세가 ${d} 값 (기준 ${want})`);
+    if ((s.k !== "pre" && s.k !== "post") || N.at(now - 18e5).k !== s.k) return d + " 종가";
+    const x = await api("ext&symbol=SPY"); need(num(x.price) && late(x.t) <= 30, `${s.k === "pre" ? "프리마켓" : "애프터마켓"} 가격이 ${x.t ? late(x.t).toFixed(0) + "분 전 값" : "없음"} (기준 30분 이내)`);
+    return `${d} 종가, ${s.k === "pre" ? "프리마켓" : "애프터마켓"} ${Math.max(0, late(x.t)).toFixed(1)}분 늦음`; }],
   ["인기 종목·코인·환율", async () => { const r = priced((await api("ranking")).ranking, 10, "종목"), c = priced((await api("crypto")).crypto, 3, "코인"), f = await api("fx"); need(num(f.usdkrw) && f.usdkrw > 500, "환율 없음"); return r + ", " + c; }],
   ["차트", async () => { const c = (await api("candle&symbol=AAPL&resolution=1M")).candles || []; need(c.length >= 10, `봉 ${c.length}개`); return recent(c[c.length - 1].t * 1000, 5, "차트"); }],
   ["종목 자료(재무·의견·실적·뉴스·관련)", async () => { // 매번 다른 종목 3개

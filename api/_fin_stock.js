@@ -231,9 +231,10 @@ function stockBlock(sym, name, d, en, koNews) {
   }
   if (d.rec) h += `<div class="card"><h2>${L.rec}</h2><p style="margin:0">${escH(L.recN(d.rec))} <span class="asof">(${escH(d.rec.period || "")})</span></p></div>`;
   if (d.news.length) {
-    h += `<div class="card"><h2>${L.news}</h2><ul class="nl">` + d.news.map((n, i) => {
+    const orig = !en && !d.news.some((n, i) => koNews && koNews[i]); // 번역된 제목이 하나도 없음
+    h += `<div class="card"><h2>${L.news}${orig ? ` <span class="asof">영어 원문 제목</span>` : ""}</h2><ul class="nl">` + d.news.map((n, i) => {
       const t = (!en && koNews && koNews[i]) ? koNews[i] : n.title;
-      return `<li><a href="${escH(n.url)}" target="_blank" rel="nofollow noopener">${escH(t)}</a> <span class="asof">${escH(n.source || "")} · ${escH(fmtWhen((n.dt || 0) * 1000, en, false))}</span></li>`;
+      return `<li><a${!en && t === n.title ? ' lang="en"' : ""} href="${escH(n.url)}" target="_blank" rel="nofollow noopener">${escH(t)}</a> <span class="asof">${escH(n.source || "")} · ${escH(fmtWhen((n.dt || 0) * 1000, en, false))}</span></li>`;
     }).join("") + `</ul></div>`;
   }
   if (d.cur && d.cur !== "USD") h += `<p class="asof" style="margin:4px 2px 0">${en ? `Market cap is in US dollars. Quarterly EPS figures are in ${d.cur} per local share and may differ from one US-listed (ADR) share.` : `시가총액은 달러 기준입니다. 분기별 EPS는 본국 통화(${d.cur})·본국 주식 1주 기준이라 미국 상장(ADR) 1주와 다를 수 있습니다.`}</p>`;

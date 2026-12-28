@@ -227,11 +227,11 @@ export async function syntax(root, f) { // 문제 없으면 ""
   if (/\.html$/.test(f)) for (const m of fs.readFileSync(p, "utf8").matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g)) try { JSON.parse(m[1]); } catch (e) { return `${f}: 구조화 데이터(JSON-LD)가 깨짐 — ${e.message}`; }
   return "";
 }
-async function stamps(root) { // 홈 HTML의 ?v=가 실제 파일과 맞는지. 어긋나면 이용자가 옛 파일을 봄
-  const { sum } = await langTool(root), bad = [];
-  for (const [html, js] of [["index.html", "js/app-ko.js"], ["en/index.html", "js/app-en.js"]]) {
+async function stamps(root) { // HTML의 ?v=가 실제 파일과 맞는지. 어긋나면 이용자가 옛 파일을 봄. 목록은 build-lang.mjs의 STAMPS
+  const { sum, STAMPS = {} } = await langTool(root), bad = [];
+  for (const [html, files] of Object.entries(STAMPS)) {
     const s = fs.readFileSync(path.join(root, html), "utf8");
-    for (const f of [js, "home.js", "account.js", "track.js", "app.css"]) {
+    for (const f of files) {
       const v = (s.match(new RegExp(`/${f.replace(".", "\\.")}\\?v=([0-9a-f]+)`)) || [])[1];
       if (v && v !== sum(fs.readFileSync(path.join(root, f)))) bad.push(`${html}의 ${f} 버전 표시가 옛 값`);
     }

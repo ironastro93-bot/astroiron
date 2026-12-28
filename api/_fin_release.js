@@ -1,4 +1,5 @@
 // 발표 페이지: CPI·FOMC·PPI·PCE·GDP·캘린더 (api/finance.js에서 분리)
+import "../js/market-clock.js";
 import { withTimeout } from "./_fin_core.js";
 import { OFFICIAL_UA, officialDetail, parseFeed, releaseCalendar, splitS, toKo } from "./_fin_official.js";
 import { escH, fmtWhen, relShell } from "./_fin_html.js";
@@ -84,11 +85,18 @@ async function calendarPage(en) {
     if (en && kind === "gdp") name += /Advance/i.test(e.note) ? " (advance)" : /Second/i.test(e.note) ? " (second)" : /Third/i.test(e.note) ? " (third)" : "";
     return { ...e, kind, K, name };
   });
+  // 증시 휴장·조기 마감(뉴욕 날짜)도 같은 목록에: 그날 정규장이 열렸을 시각 순서로 끼움
+  const N = globalThis.nyClock, off = N.closures(N.at(now).date, N.at(horizon).date).map((x) => ({ at: N.openAt(x.d), off: x }));
   let body = "", last = "";
   if (!evs.length) body += `<p class="note">${en ? "The official schedules could not be reached right now." : "지금 공식 일정에 연결하지 못했습니다. 잠시 후 다시 확인해 주세요."}</p>`;
-  for (const e of evs) {
+  for (const e of [...evs, ...off].sort((a, b) => a.at - b.at)) {
     const d = dayKey(e.at);
     if (d !== last) { body += `<div class="cal-day${d === today ? " today" : ""}">${escH(dayLabel(e.at))}${d === today ? (en ? " · Today" : " · 오늘") : ""}</div>`; last = d; }
+    if (e.off) {
+      const half = e.off.k === "half", nm = N.nameOf(e.off, en);
+      body += `<div class="cal-row"><span class="tm">${half ? (en ? "1:00 PM" : "조기 마감") : en ? "Closed" : "휴장"}</span><span class="nm"><b>${escH(en ? (half ? "Early close: " : "US markets closed: ") + nm : nm + (half ? " · 미국 증시 조기 마감" : " · 미국 증시 휴장"))}</b><span class="sub">${escH(half ? (en ? "The regular session ends at 1:00 PM ET" : "정규장이 " + N.when(e.off.close, 0, true) + "에 끝나요(뉴욕 오후 1시)") : (en ? "Next regular session: " : "다음 정규장 ") + N.when(e.off.next, en, true))}</span></span><a class="go" href="${en ? "/en" : ""}/market-hours">${en ? "Hours →" : "장 시간 →"}</a></div>`;
+      continue;
+    }
     const done = e.at < now, href = e.K.page ? (en ? "/en/" : "/") + e.K.page : "";
     const sub = en ? (e.src === "fed" ? "Federal Reserve" : e.src.toUpperCase()) : (e.kind === "fomc" ? e.note : e.c + " · " + (e.src === "bls" ? "노동통계국(BLS)" : "경제분석국(BEA)"));
     body += `<div class="cal-row${done ? " done" : ""}"><span class="tm">${escH(tm(e.at))}</span><span class="nm"><b>${escH(e.name)}</b><span class="st">${"★".repeat(e.K.star)}</span><span class="sub">${escH(sub)}</span></span>`
@@ -115,7 +123,7 @@ async function calendarPage(en) {
     kw: en ? "US economic calendar,CPI release date,jobs report date,FOMC schedule,economic events this week" : "미국 경제지표 일정,이번주 경제지표,CPI 발표일,고용지표 발표일,FOMC 일정,미국 경제 캘린더",
     ogTitle: en ? "US economic calendar this week" : "이번 주 미국 경제지표 발표 일정", name: en ? "Economic calendar" : "경제지표 일정",
     h1: en ? "US Economic Calendar — Release Times (ET)" : "미국 경제지표 발표 일정 (한국 시간)",
-    lead: en ? "Official release times for the FOMC decision, CPI, jobs report, PPI, PCE and GDP, pulled automatically from US government schedules." : "FOMC 금리 결정, CPI, 고용보고서, PPI, PCE, GDP 등 미국 증시를 움직이는 공식 발표 시각을 미국 정부 일정에서 자동으로 가져와 한국 시간으로 보여 줍니다.",
+    lead: en ? "Official release times for the FOMC decision, CPI, jobs report, PPI, PCE and GDP, pulled automatically from US government schedules, plus US market holidays and early closes." : "FOMC 금리 결정, CPI, 고용보고서, PPI, PCE, GDP 등 미국 증시를 움직이는 공식 발표 시각을 미국 정부 일정에서 자동으로 가져와 한국 시간으로 보여 줍니다. 미국 증시 휴장일과 조기 마감일도 함께 표시합니다.",
     body, disc: en ? "Schedules from BLS, BEA and the Federal Reserve. For information only — not investment advice." : "일정 출처: 미국 노동통계국(BLS)·경제분석국(BEA)·연준. 정보 제공용이며 투자 권유가 아닙니다." }) };
 }
 async function releasePage(k, en) {
@@ -144,7 +152,10 @@ async function releasePage(k, en) {
   const relDate = latest ? fmtWhen(latest.datetime * 1000, en, false) : "";
   const title = L.title + (relDate ? (en ? " (" + relDate + ")" : " (" + relDate + " 발표)") : "") + " | ASTRO IRON";
   const head = latest && k !== "fomc" ? (en ? latest.title : pastKo[0] || "") : "";
-  const desc = ((head ? (en ? "Latest: " : "최신 발표: ") + head + " — " : "") + L.lead).slice(0, 158);
+  const noKo = !en && !parasKo.some(Boolean); // 번역이 안 된 때: 소개 글을 원문 기준으로 바꾸고 30분 뒤 다시 만듦
+  if (noKo) ttl = Math.min(ttl, 1800);
+  const lead = noKo ? L.lead.replace("원문 그대로 한국어로 옮기고", "영어 원문 그대로 싣고").replace("원문 그대로 한국어로 옮겼습니다", "영어 원문 그대로 실었습니다") : L.lead;
+  const desc = ((head ? (en ? "Latest: " : "최신 발표: ") + head + " — " : "") + lead).slice(0, 158);
   const S = en
     ? { home: "Home", latest: "Latest release", released: "Released", src: "Source", orig: "Read the original", changed: "What changed vs. the previous statement", added: "Added", removed: "Removed", nochg: "No sentence-level changes found.", prev: "Previous statement", key: "Key paragraphs (verbatim)", next: "Next release", nextNone: "The next date has not been published yet.", pastH: "Recent releases", faqH: "FAQ", cta: "Get an alert when it's released →", other: "Other releases", tr: "", none: "The official source could not be reached right now. Please try again shortly.", disc: "Text quoted verbatim from U.S. government / Federal Reserve public-domain sources. For information only — not investment advice." }
     : { home: "홈", latest: "최신 발표", released: "발표일", src: "출처", orig: "원문 보기", changed: "직전 성명과 달라진 문장", added: "새로 들어감", removed: "빠짐", nochg: "문장 단위로 바뀐 내용이 없습니다.", prev: "직전 성명", key: "핵심 문단 (원문 번역)", next: "다음 발표", nextNone: "다음 일정이 아직 공개되지 않았습니다.", pastH: "지난 발표", faqH: "자주 묻는 질문", cta: "발표되면 바로 알림 받기 →", other: "다른 발표 보기", tr: "자동 번역: Microsoft Translator · 원문 문장을 요약 없이 옮겼습니다.", none: "지금 공식 출처에 연결하지 못했습니다. 잠시 후 다시 확인해 주세요.", disc: "미국 정부·연준 공공 저작물 원문을 인용했습니다. 정보 제공용이며 투자 권유가 아닙니다." };
@@ -169,8 +180,7 @@ async function releasePage(k, en) {
         body += `<p class="note">${S.prev}: <a href="${escH(diff.prevUrl)}" rel="noopener" target="_blank">${escH(diff.prevUrl.replace(/^https:\/\/www\./, ""))}</a></p>`;
       } else body += `<p class="note">${S.nochg}</p>`;
     }
-    const hasKo = !en && parasKo.some(Boolean);
-    if (paras.length) body += `<h2>${en || hasKo ? S.key : "핵심 문단 (원문)"}</h2><div class="paras">` + paras.map((p, i) => pair(p, parasKo[i])).join("") + `</div>` + (hasKo ? `<p class="note">${S.tr}</p>` : "");
+    if (paras.length) body += `<h2>${noKo ? "핵심 문단 (원문)" : S.key}</h2>${noKo ? `<p class="note">지금은 번역이 되지 않아 영어 원문만 보여 드려요. 번역이 되면 한국어를 함께 실을게요.</p>` : ""}<div class="paras">` + paras.map((p, i) => pair(p, parasKo[i])).join("") + `</div>` + (en || noKo ? "" : `<p class="note">${S.tr}</p>`);
   } else body += `<p class="note">${S.none}</p>`;
   body += `<h2>${S.next}</h2><div class="card next">` + (next ? `<b>${escH(fmtWhen(next.at, en, true))}</b>${next.note && !en ? `<div class="note">${escH(next.note)}</div>` : ""}` : `<span class="note">${S.nextNone}</span>`) + `<div class="note" style="margin-top:6px"><a href="${en ? "/en/" : "/"}calendar">📅 ${en ? "Full release calendar →" : "전체 발표 일정 보기 →"}</a></div></div>`;
   body += `<a class="cta" href="${en ? "/en/" : "/"}#news">🔔 ${S.cta}</a>`;
@@ -185,7 +195,7 @@ async function releasePage(k, en) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: L.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "ASTRO IRON", item: base + (en ? "/en/" : "/") }, { "@type": "ListItem", position: 2, name: L.title, item: url }] },
   ];
-  return { ttl, html: relShell({ en, k, title, desc, url, ld, kw: L.kw, ogTitle: L.title, name: L.name, h1: L.h1, lead: L.lead, body, disc: S.disc }) };
+  return { ttl, html: relShell({ en, k, title, desc, url, ld, kw: L.kw, ogTitle: L.title, name: L.name, h1: L.h1, lead, body, disc: S.disc }) };
 }
 
 export { CAL_KIND, REL_PAGES, calendarPage, releasePage };

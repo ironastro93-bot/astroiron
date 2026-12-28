@@ -173,7 +173,7 @@
   function paintBreadth(c) {
     var el = document.getElementById("hBreadth"), src = document.getElementById("hBrSrc"), b = mktBase(c); if (!el || !b) return;
     el.innerHTML = b.all ? brRow(T("시총 20억 달러 이상", "Market cap $2B+"), b) + brRow(T("대형주 (100억 달러 이상)", "Large caps ($10B+)"), b.large) : brRow(T("주요 대형주 " + b.n + "개", b.n + " major large caps"), b);
-    if (src) src.innerHTML = b.all ? "<span>" + T("NYSE·나스닥·아메리칸 상장", "NYSE, Nasdaq, NYSE American") + "</span><span>" + SRC_Y + "</span><span>" + mdOf(b.day) + T(" 거래 기준", " session") + "</span><span data-delay>" + delayTxt() + "</span>"
+    if (src) src.innerHTML = b.all ? "<span>" + T("NYSE·나스닥·아메리칸 상장", "NYSE, Nasdaq, NYSE American") + "</span><span>" + SRC_Y + "</span><span>" + mdOf(b.day) + T(" 거래 기준", " session") + "</span>" + (pxAt().live ? "<span data-delay>" + delayTxt() + "</span>" : "")
       : "<span>" + T("전체 집계를 못 받아 일부 종목만 셈", "Full count unavailable; partial list") + "</span><span>" + SRC_Y + "</span>";
   }
   function gauge() {
@@ -249,7 +249,7 @@
   function hhmm(t) { return new Date(t).toLocaleTimeString(LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) + (EN ? " ET" : ""); }
   function mdOf(s) { var m = String(s || "").match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? (+m[1]) + "/" + (+m[2]) : ""; }
   // 정규장이 아니면 Yahoo 시세는 직전 정규장 종가 → '지연' 대신 '종가 기준'
-  function delayTxt() { var k = ""; try { k = typeof ppSession === "function" ? (ppSession() || {}).k : ""; } catch (x) {} return k && k !== "reg" ? T("정규장 종가", "Regular-session close") : T("최대 15분 지연", "Up to 15 min delayed"); }
+  function delayTxt() { var a = pxAt(); return a.live ? T("최대 15분 지연", "Up to 15 min delayed") : a.txt; }
   function stamp(parts, key) {
     return '<div class="h-src">' + parts.map(function (p) { return p === "@delay" ? "<span data-delay>" + delayTxt() + "</span>" : "<span>" + p + "</span>"; }).join("") +
       (key ? '<span class="h-asof" data-asof="' + key + '" hidden></span>' : "") + "</div>";
@@ -264,7 +264,8 @@
         ["dash_tr"].forEach(function (kk) { var d = cData(kk); ((d && d.items) || []).forEach(function (it) { if (it && it.date && it.latest != null) ds.push(it.date); }); });
         if (ds.length) { ds.sort(); var a = mdOf(ds[0]), b = mdOf(ds[ds.length - 1]), r = a === b ? b : a + "~" + b; txt = EN ? "as of " + r : r + " 기준"; }
       } else {
-        if (k === "watch") (getList("watchlist") || []).slice(0, 8).forEach(function (w) { var q = cRaw("hq_" + w.ticker); if (q && q.t > t) t = q.t; });
+        if (!pxAt().live && el.parentNode.querySelector("[data-delay]")) t = 0; // 종가는 날짜만 적음
+        else if (k === "watch") (getList("watchlist") || []).slice(0, 8).forEach(function (w) { var q = cRaw("hq_" + w.ticker), qt = q && (q.d && q.d.t || q.t); if (qt > t) t = qt; });
         else { var o = cRaw(k); t = (o && o.t) || 0; }
         if (t) txt = EN ? "as of " + hhmm(t) : hhmm(t) + " 기준";
       }
@@ -384,6 +385,8 @@
   function calRows() {
     var today = ymdNow(), list = [];
     (typeof ECON_EVENTS !== "undefined" ? ECON_EVENTS : []).forEach(function (x) { if (x && x.d >= today) list.push({ d: x.d, at: x.at, t: x.t, kind: "econ" }); });
+    var y1 = new Date(); y1.setDate(y1.getDate() + 90);
+    mktDays(today, y1.toISOString().slice(0, 10)).forEach(function (x) { list.push({ d: x.d, t: "🇺🇸 " + x.t, kind: "mkt" }); });
     var em = window._earnCal || {};
     Object.keys(em).forEach(function (d) { if (d >= today) (em[d] || []).forEach(function (tk) { list.push({ d: d, t: tk + T(" 실적 발표", " earnings"), kind: "earn", tk: tk }); }); });
     try { (getList("mycal") || []).forEach(function (x) { if (x && x.d >= today) list.push({ d: x.d, t: x.title, kind: "mine" }); }); } catch (x) {}
@@ -397,7 +400,7 @@
     el.innerHTML = rows.map(function (x) {
       var dd = calDays(x.d), dt = dd <= 0 ? T("오늘", "Today") : dd === 1 ? T("내일", "D-1") : "D-" + dd;
       var tm = x.at ? new Date(x.at).toLocaleTimeString(LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) : "";
-      var act = x.kind === "earn" ? "loadStock('" + e(x.tk) + "')" : x.kind === "econ" ? "evInfo(this.dataset.ev)" : "switchView('cal')";
+      var act = x.kind === "earn" ? "loadStock('" + e(x.tk) + "')" : x.kind === "econ" ? "evInfo(this.dataset.ev)" : x.kind === "mkt" ? "location.href='" + (EN ? "/en" : "") + "/market-hours'" : "switchView('cal')";
       return '<button type="button" class="cl-row" data-ev="' + e(x.t) + '" onclick="' + act + '"><span class="cl-d' + (dd <= 1 ? " soon" : "") + '">' + dt + '</span><span class="cl-t">' + e(x.t) + '</span><span class="cl-w num">' + (x.at ? new Date(x.at).toLocaleDateString("en-US", { timeZone: TZ, month: "numeric", day: "numeric" }) : mdOf(x.d)) + (tm ? " " + tm : "") + "</span></button>";
     }).join("");
   }
@@ -754,7 +757,7 @@
     }
     function econ() { return typeof ECON_EVENTS !== "undefined" ? ECON_EVENTS : []; }
     // 보기(월·이번 주·목록)와 종류 필터. 고른 값은 이 기기에 저장
-    var KINDS = [["econ", T("경제지표·금리", "Macro & rates")], ["earn", T("관심종목 실적", "Watchlist earnings")], ["div", T("배당락일", "Ex-dividend")], ["mine", T("내 일정", "My events")]], pref;
+    var KINDS = [["econ", T("경제지표·금리", "Macro & rates")], ["mkt", T("휴장·조기 마감", "Market closures")], ["earn", T("관심종목 실적", "Watchlist earnings")], ["div", T("배당락일", "Ex-dividend")], ["mine", T("내 일정", "My events")]], pref;
     try { pref = JSON.parse(localStorage.getItem("calPref") || "{}") || {}; } catch (x) { pref = {}; }
     var view = pref.v === "week" || pref.v === "list" ? pref.v : "month", off = Array.isArray(pref.off) ? pref.off : [], calQ = "";
     function on(k) { return off.indexOf(k) < 0; }
@@ -769,11 +772,12 @@
       if (view === "week") { var m = monday(); from = localStr(m); m.setDate(m.getDate() + 6); to = localStr(m); }
       function add(d, k, e) { if (d >= from && d <= to && on(k)) up.push({ d: d, k: k, e: e }); }
       econ().forEach(function (e) { add(e.d, "econ", e); });
+      var y1 = dt(from); y1.setDate(y1.getDate() + 370); mktDays(from, to === "9999" ? localStr(y1) : to).forEach(function (e) { add(e.d, "mkt", e); });
       var em = window._earnCal || {}; Object.keys(em).forEach(function (d) { em[d].forEach(function (t) { add(d, "earn", t); }); });
       var dm = window._divCal || {}; Object.keys(dm).forEach(function (d) { dm[d].forEach(function (x) { add(d, "div", x); }); });
       getList("mycal").forEach(function (e) { add(e.d, "mine", e); });
       var s = calQ.trim().toLowerCase();
-      if (view === "list" && s) up = up.filter(function (u) { var t = u.k === "econ" ? [u.e.t, u.e.c, u.e.note].join(" ") : u.k === "earn" ? u.e + " " + nameOf(u.e, "") + T(" 실적", " earnings") : u.k === "div" ? u.e.s + " " + nameOf(u.e.s, "") + T(" 배당", " dividend") : u.e.title + " " + (u.e.note || ""); return t.toLowerCase().indexOf(s) >= 0; });
+      if (view === "list" && s) up = up.filter(function (u) { var t = u.k === "econ" || u.k === "mkt" ? [u.e.t, u.e.c, u.e.note].join(" ") : u.k === "earn" ? u.e + " " + nameOf(u.e, "") + T(" 실적", " earnings") : u.k === "div" ? u.e.s + " " + nameOf(u.e.s, "") + T(" 배당", " dividend") : u.e.title + " " + (u.e.note || ""); return t.toLowerCase().indexOf(s) >= 0; });
       up.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.e && a.e.at || 0) - (b.e && b.e.at || 0); }); if (view === "month") up = up.slice(0, 8);
       var groups = "", last = "";
       up.forEach(function (u) {
@@ -792,6 +796,7 @@
     function evOf(ds) {
       return {
         econ: on("econ") ? econ().filter(function (e) { return e.d === ds; }) : [],
+        mkt: on("mkt") ? mktDays(ds, ds) : [],
         earn: on("earn") && window._earnCal && window._earnCal[ds] || [],
         div: on("div") && window._divCal && window._divCal[ds] || [],
         mine: on("mine") ? getList("mycal").filter(function (e) { return e.d === ds; }) : []
@@ -804,6 +809,7 @@
     // one event row (used by the day panel and the upcoming list)
     function item(kind, e) {
       if (kind === "econ") return '<button class="cv-it econ" data-ev="' + esc(e.t) + '" onclick="evInfo(this.dataset.ev)"><span class="cv-fl">' + (flag(e.t) || "🌐") + '</span><span class="cv-tx"><b>' + esc(stripFlag(e.t)) + '</b><small>' + esc([e.c, e.note].filter(Boolean).join(" · ")) + '</small></span><span class="cv-go">' + T("설명", "Explain") + ' ›</span></button>';
+      if (kind === "mkt") return '<a class="cv-it mkt" href="' + (EN ? "/en" : "") + '/market-hours"><span class="cv-fl">🇺🇸</span><span class="cv-tx"><b>' + esc(e.t) + '</b><small>' + esc(e.note) + '</small></span><span class="cv-go">' + T("장 시간", "Hours") + ' ›</span></a>';
       if (kind === "div") return '<button class="cv-it div" onclick="loadStock(\'' + q(e.s) + '\')"><span class="cv-fl">' + logoImg(e.s) + '</span><span class="cv-tx"><b>' + esc(e.s) + ' ' + T("배당락일", "ex-dividend") + '</b><small>' + T("관심종목", "Watchlist") + ' · $' + (+e.amt || 0).toFixed(2) + (e.est ? T(" · 지난 일정으로 추정", " · estimated") : "") + '</small></span></button>';
       if (kind === "earn") return '<button class="cv-it earn" onclick="loadStock(\'' + q(e) + '\')"><span class="cv-fl">' + logoImg(e) + '</span><span class="cv-tx"><b>' + esc(e) + ' ' + T("실적 발표", "earnings") + '</b><small>' + T("관심종목", "Watchlist") + (window._earnEst && window._earnEst[e] ? T(" · 지난 발표 주기로 추정", " · estimated") : "") + '</small></span><span class="cv-go">' + T("종목", "Stock") + ' ›</span></button>';
       return '<div class="cv-it mine"><span class="cv-fl">📝</span><span class="cv-tx"><b>' + (e.t ? '<span class="cv-tm">' + esc(e.t) + '</span>' : "") + esc(e.title) + '</b>' + (e.note ? '<small>' + esc(e.note) + '</small>' : '<small>' + T("내 일정", "My event") + '</small>') + '</span><button class="cv-del" onclick="delMyCal(' + (+e.id) + ')" aria-label="' + T("삭제", "Delete") + '">✕</button></div>';
@@ -828,6 +834,7 @@
         if (dn < 1 || dn > dim) { cells += '<div class="cv-c out"></div>'; continue; }
         var ds = y + "-" + pad(m + 1) + "-" + pad(dn), o = evOf(ds), dow = i % 7;
         var labs = "", dots = "";
+        o.mkt.forEach(function (e) { labs += '<span class="cv-l mkt">' + e.s + '</span>'; dots += '<i class="mkt"></i>'; });
         o.econ.slice(0, 2).forEach(function (e) { labs += '<span class="cv-l econ">' + esc(stripFlag(e.t).replace(/\s*\(.*\)/, "")) + '</span>'; });
         o.earn.slice(0, 2).forEach(function (t) { labs += '<span class="cv-l earn">' + esc(t) + '</span>'; });
         o.div.slice(0, 1).forEach(function (x) { labs += '<span class="cv-l div">' + esc(x.s) + '</span>'; });
@@ -836,9 +843,9 @@
         if (o.earn.length) dots += '<i class="earn"></i>';
         if (o.div.length) dots += '<i class="div"></i>';
         if (o.mine.length) dots += '<i class="mine"></i>';
-        var cnt = o.econ.length + o.earn.length + o.div.length + o.mine.length, shown = Math.min(o.econ.length, 2) + Math.min(o.earn.length, 2) + Math.min(o.div.length, 1) + Math.min(o.mine.length, 2);
+        var cnt = o.mkt.length + o.econ.length + o.earn.length + o.div.length + o.mine.length, shown = o.mkt.length + Math.min(o.econ.length, 2) + Math.min(o.earn.length, 2) + Math.min(o.div.length, 1) + Math.min(o.mine.length, 2);
         var cls = "cv-c" + (ds === todayStr ? " today" : "") + (window._calSel === ds ? " sel" : "") + (ds < todayStr ? " past" : "") + (dow === 0 ? " sun" : dow === 6 ? " sat" : "");
-        cells += '<button class="' + cls + '" onclick="calPick(\'' + ds + '\')" aria-label="' + esc(dLabel(ds)) + (cnt ? " · " + cnt : "") + '"><span class="cv-n">' + dn + '</span><span class="cv-ls">' + labs + (cnt > shown ? '<span class="cv-more">+' + (cnt - shown) + '</span>' : "") + '</span><span class="cv-dots">' + dots + '</span></button>';
+        cells += '<button class="' + cls + '" onclick="calPick(\'' + ds + '\')" aria-label="' + esc(dLabel(ds) + o.mkt.map(function (e) { return " · " + e.t; }).join("")) + (cnt ? " · " + cnt : "") + '"><span class="cv-n">' + dn + '</span><span class="cv-ls">' + labs + (cnt > shown ? '<span class="cv-more">+' + (cnt - shown) + '</span>' : "") + '</span><span class="cv-dots">' + dots + '</span></button>';
       }
 
       // next key economic event
@@ -848,9 +855,9 @@
       // selected day panel
       var panel = "";
       if (window._calSel) {
-        var sd = window._calSel, so = evOf(sd), n = so.econ.length + so.earn.length + so.div.length + so.mine.length;
+        var sd = window._calSel, so = evOf(sd), n = so.mkt.length + so.econ.length + so.earn.length + so.div.length + so.mine.length;
         panel = '<section class="cv-day"><div class="cv-day-h"><div><h2>' + esc(dLabel(sd, true)) + '</h2><small>' + (n ? T("일정 " + n + "개", n + (n > 1 ? " events" : " event")) : T("예정된 일정이 없어요", "Nothing scheduled")) + (dday(sd) ? ' · ' + dday(sd) : "") + '</small></div><button class="cv-x" onclick="calPick(\'' + sd + '\')" aria-label="' + T("닫기", "Close") + '">✕</button></div>' +
-          '<div class="cv-list">' + so.econ.map(function (e) { return item("econ", e); }).join("") + so.earn.map(function (t) { return item("earn", t); }).join("") + so.div.map(function (x) { return item("div", x); }).join("") + so.mine.map(function (e) { return item("mine", e); }).join("") + '</div>' +
+          '<div class="cv-list">' + so.mkt.map(function (e) { return item("mkt", e); }).join("") + so.econ.map(function (e) { return item("econ", e); }).join("") + so.earn.map(function (t) { return item("earn", t); }).join("") + so.div.map(function (x) { return item("div", x); }).join("") + so.mine.map(function (e) { return item("mine", e); }).join("") + '</div>' +
           '<div class="cv-add"><div class="cv-add-h">' + T("내 일정 추가", "Add an event") + '</div><div class="cv-add-r"><input id="calT" type="time" aria-label="' + T("시간", "Time") + '"><input id="calTitle" aria-label="' + T("일정 제목", "Event title") + '" maxlength="60" placeholder="' + T("예: 엔비디아 실적 확인", "e.g. Check NVDA earnings") + '"></div><div class="cv-add-r"><input id="calNote" aria-label="' + T("메모(선택)", "Note (optional)") + '" maxlength="200" placeholder="' + T("메모 (선택)", "Note (optional)") + '"><button class="cv-btn" onclick="addMyCal()">' + T("추가", "Add") + '</button></div></div></section>';
       }
 
@@ -858,7 +865,7 @@
 
       var isNow = y === now.getFullYear() && m === now.getMonth();
       app.innerHTML = '<div class="cv">' +
-        '<div class="cv-top"><div><div class="cv-kick">' + T("경제 캘린더", "Economic calendar") + '</div><h1>' + title() + '</h1><p>' + T("금리 결정·물가·고용 같은 주요 지표와 관심종목 실적을 한눈에 확인하세요.", "Rate decisions, inflation, jobs data and your watchlist earnings — all in one place.") + '</p></div>' +
+        '<div class="cv-top"><div><div class="cv-kick">' + T("경제 캘린더", "Economic calendar") + '</div><h1>' + title() + '</h1><p>' + T("금리 결정·물가·고용 같은 주요 지표, 미국 증시 휴장일, 관심종목 실적을 한눈에 확인하세요.", "Rate decisions, inflation, jobs data, market holidays and your watchlist earnings — all in one place.") + '</p></div>' +
         '<div class="cv-nav"><button onclick="calNav(-1)" aria-label="' + T("이전 달", "Previous month") + '">‹</button>' + (isNow ? "" : '<button class="cv-tod" onclick="calToday()">' + T("오늘", "Today") + '</button>') + '<button onclick="calNav(1)" aria-label="' + T("다음 달", "Next month") + '">›</button></div></div>' +
         hero +
         '<div class="cv-bar"><div class="seg" role="group" aria-label="' + T("보기 방식", "View") + '">' + [["month", T("월", "Month")], ["week", T("이번 주", "This week")], ["list", T("목록", "List")]].map(function (v) { return '<button type="button" class="' + (view === v[0] ? "on" : "") + '" aria-pressed="' + (view === v[0]) + '" onclick="calView(\'' + v[0] + '\')">' + v[1] + '</button>'; }).join("") + '</div>' +
@@ -892,33 +899,23 @@
       }
       return changed;
     }
-    if (typeof _tr === "function") window.translateTitles = async function (items) {
-      var list = (items || []).filter(function (x) { return x && x.title && !x._ko; });
-      if (!list.length) return false;
-      if (await azureOn()) { var ok = await viaAzure(list); if (ok) return true; }
-      if (list.length <= 12) return _tr(list);
-      var any = false;
-      for (var i = 0; i < list.length; i += 12) { try { if (await _tr(list.slice(i, i + 12))) any = true; } catch (x) {} }
-      return any;
-    };
+    if (typeof _tr === "function") window.translateTitles = async function (items) { return _tr(items, (await azureOn()) ? viaAzure : null); };
 
     var SRC = { fed: T("연준", "Fed"), fed_speech: T("연준 연설", "Fed speech"), bea: T("美 경제분석국", "BEA"), bls: T("美 노동통계국", "BLS") };
     var off = null, offBusy = false;
     function dLabel(ts) { if (!ts) return ""; var d = new Date(ts * 1000); return EN ? d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : (d.getMonth() + 1) + "월 " + d.getDate() + "일"; }
     async function loadOfficial() {
       if (offBusy) return; offBusy = true;
-      try {
-        var d = await finApi("official_news");
-        off = (d && d.news) || [];
-        if (state.newsKo && !EN && off.length) {
-          await window.translateTitles(off);
-          var sums = off.filter(function (x) { return x.summary; }).map(function (x) { return { title: x.summary, ref: x }; });
-          if (sums.length && (await azureOn())) { await viaAzure(sums); sums.forEach(function (s) { if (s._ko) s.ref._koSum = s._ko; }); }
-        }
-      } catch (x) { off = []; }
+      var paint = function () { if (state.view === "news" && state.newsOfficial) window.renderNews(); };
+      try { var d = await finApi("official_news"); off = (d && d.news) || []; } catch (x) { off = []; }
+      paint(); openPending();
+      if (state.newsKo && !EN && off && off.length) try { // 원문을 먼저 보이고 번역은 되는 대로 바꿈
+        var list = off, ok = await window.translateTitles(list), sums = list.filter(function (x) { return x.summary && !x._koSum; }).map(function (x) { return { title: x.summary, ref: x }; });
+        if (ok && sums.length && (await azureOn())) { await viaAzure(sums); sums.forEach(function (s) { if (s._ko) s.ref._koSum = s._ko; }); }
+        if (ok && off === list) paint();
+      } catch (x) {}
       offBusy = false;
-      if (state.view === "news" && state.newsOfficial) window.renderNews();
-      openPending();
+      if (off === null) loadOfficial(); // 번역하는 동안 다시 불러오라고 한 경우
     }
     function openPending() {
       var p = window._ofPending; if (!p || !off || !off.length) return;
@@ -959,7 +956,7 @@
       }
       var t = it.title || "", pg = /FOMC statement/i.test(t) ? "fomc" : it.kind === "bls" && /\bCPI\b|Consumer Price/i.test(t) ? "cpi" : it.kind === "bls" && /payroll|Employment Situation|jobless|unemployment/i.test(t) ? "jobs" : "";
       if (pg) h += '<a class="of-page" href="' + (EN ? "/en/" : "/") + pg + '" onclick="axTrack&&axTrack(\'official_page\',{page:\'' + pg + '\'})">📤 ' + T("최신 발표 페이지에서 공유·이미지 카드", "Share / image card on the latest-release page") + ' →</a>';
-      return h + '<p class="of-dnote">' + T("요약이 아닌 원문 발췌이며, 번역은 기계 번역입니다. 표·수치 전체는 원문에서 확인하세요.", "Verbatim excerpts, not a summary. See the source for full tables.") + '</p></div>';
+      return h + '<p class="of-dnote">' + T("요약이 아닌 원문 발췌" + ((d.koParas || []).some(Boolean) ? "이며, 번역은 기계 번역입니다." : "입니다.") + " 표·수치 전체는 원문에서 확인하세요.", "Verbatim excerpts, not a summary. See the source for full tables.") + '</p></div>';
     }
     function paintDetail(url) {
       var el = document.querySelector('.of-card[data-u="' + CSS.escape(url) + '"] .of-slot');
@@ -1013,9 +1010,9 @@
         '<div class="of-head"><div><div class="cv-kick">' + T("공식 발표", "Official releases") + '</div><h1>' + T("미국 정부·연준 발표", "U.S. government & Fed releases") + '</h1>' +
         '<p>' + T("연준·경제분석국(BEA)·노동통계국(BLS)이 직접 낸 발표를 한국어로 빠르게. 제목을 누르면 원문으로 이동해요.", "Straight from the Federal Reserve, BEA and BLS. Tap a headline for the original release.") + '</p></div>' +
         '<div class="of-act"><button class="chip" onclick="setNewsOfficial(false)">‹ ' + T("뉴스", "News") + '</button>' + (EN ? "" : '<button class="chip ' + (state.newsKo ? "on" : "") + '" onclick="toggleNewsKo()">' + (state.newsKo ? "🇰🇷 한국어 ✓" : "🇬🇧 원문") + '</button>') + '</div></div>' +
-        nextStrip() +
+        nextStrip() + (EN || typeof trNote !== "function" ? "" : trNote()) +
         '<div class="of-list">' + body + '</div>' +
-        '<p class="of-note">' + T("번역은 기계 번역이며 원문이 우선합니다. 자료: Federal Reserve Board, U.S. Bureau of Economic Analysis, U.S. Bureau of Labor Statistics (미국 공공 자료).", "Sources: Federal Reserve Board, U.S. Bureau of Economic Analysis, U.S. Bureau of Labor Statistics (public domain).") + '</p>';
+        '<p class="of-note">' + T(((off || []).some(function (x) { return x._ko; }) ? "번역은 기계 번역이며 원문이 우선합니다. " : "") + "자료: Federal Reserve Board, U.S. Bureau of Economic Analysis, U.S. Bureau of Labor Statistics (미국 공공 자료).", "Sources: Federal Reserve Board, U.S. Bureau of Economic Analysis, U.S. Bureau of Labor Statistics (public domain).") + '</p>';
     }
     window.setNewsOfficial = function (on) {
       state.newsOfficial = !!on;
@@ -1044,7 +1041,7 @@
     });
     var _ko = window.setNewsKo;
     if (typeof _ko === "function") window.setNewsKo = function (on) {
-      if (state.view === "news" && state.newsOfficial) { state.newsKo = !!on; try { localStorage.setItem("newsKo", on ? "1" : "0"); } catch (x) {} renderOfficial(); if (on) loadOfficial(); return; }
+      if (state.view === "news" && state.newsOfficial) { state.newsKo = !!on; if (on) trSet(false); try { localStorage.setItem("newsKo", on ? "1" : "0"); } catch (x) {} renderOfficial(); if (on) loadOfficial(); return; }
       return _ko.apply(this, arguments);
     };
 

@@ -1,4 +1,5 @@
 // 시장 데이터: 캔들·공시·이벤트·지수·랭킹·종목 이름 (api/finance.js에서 분리)
+import "../js/market-clock.js";
 import { UA, withTimeout, yahooJson, yahooSpark } from "./_fin_core.js";
 import { divHist, shareGet, shareSet } from "./_fin_core.js";
 import { addDays, etDayOf } from "./_fin_recap.js";
@@ -226,6 +227,19 @@ async function yahooMeta(sym) {
   const prev = m.chartPreviousClose ?? m.previousClose ?? null;
   return { price: m.regularMarketPrice, changePercent: prev ? ((m.regularMarketPrice - prev) / prev) * 100 : null, volume: m.regularMarketVolume ?? null };
 }
+// 프리마켓·애프터마켓의 마지막 거래가. 등락률은 직전 정규장 종가와 비교. 그 시간대가 아니거나 아직 거래가 없으면 null
+function extOf(j, now) {
+  const s = globalThis.nyClock.at(now), r = j?.chart?.result?.[0], base = r?.meta?.regularMarketPrice, c = r?.indicators?.quote?.[0]?.close || [];
+  if ((s.k !== "pre" && s.k !== "post") || !base) return null;
+  let i = c.length - 1; while (i >= 0 && c[i] == null) i--;
+  if (i < 0) return null;
+  const t = r.timestamp[i] * 1000, a = globalThis.nyClock.at(t);
+  return a.k === s.k && a.date === s.date ? { k: s.k, price: c[i], change: c[i] - base, changePercent: ((c[i] - base) / base) * 100, t } : null;
+}
+async function extQuote(sym) {
+  const k = globalThis.nyClock.at().k; if (k !== "pre" && k !== "post") return null;
+  return extOf(await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym.replace(".", "-"))}?range=1d&interval=5m&includePrePost=true`), Date.now());
+}
 let popCache = null, popAt = 0;
 async function popularRanking() {
   if (popCache && Date.now() - popAt < 30000) return popCache; // 30초 캐시(폴링 부하 방지)
@@ -275,4 +289,4 @@ async function stockNames() {
   return out;
 }
 
-export { CRYPTO, IDX, MOVERS, SECTORS, chartEvents, earnBook, fillDaily, filingEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };
+export { extOf, extQuote, CRYPTO, IDX, MOVERS, SECTORS, chartEvents, earnBook, fillDaily, filingEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };

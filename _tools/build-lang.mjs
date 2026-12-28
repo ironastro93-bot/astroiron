@@ -1,5 +1,6 @@
 // 한·영 공용 원본(_tools/app-src/*.js) → js/<이름>-ko.js, js/<이름>-en.js 생성
 // 원본에서 언어마다 다른 곳은 ⟦한국어¦English⟧ 로 적는다(문구뿐 아니라 코드도 가능, 한쪽은 비워도 됨). 나머지는 두 언어가 같은 코드.
+// 앱·페이지·서버가 함께 쓰는 코드는 원본에 `// @include js/파일.js` 한 줄로 적고, 만들 때 그 파일 내용이 들어간다(그 파일을 고치면 앱도 다시 만들어야 함)
 //   만들기: node _tools/stamp-assets.js (이 파일도 함께 실행됨)
 //   검사만: node _tools/build-lang.mjs --check
 //   js/ 파일을 직접 고쳤을 때 원본으로 되가져오기: node _tools/build-lang.mjs --import app   (app·paper·portfolio)
@@ -14,6 +15,13 @@ const HEAD = /^\/\/ 자동 생성 파일[^\n]*내용 ([0-9a-f]{10})[^\n]*\n/;
 const PART = /(\/js\/(\w+)-(ko|en)\.js\?v=)[0-9a-f]*/g; // 나중에 불러오는 조각의 버전 표시
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "");
 const jsPath = (name, lang) => path.join(R, `js/${name}-${lang}.js`);
+const INC = /^\/\/ @include (\S+)[^\n]*\n/gm;
+const shared = (line, f) => lf(fs.readFileSync(path.join(R, f), "utf8")).trimEnd().split("\n").concat("").join(line.endsWith("\r\n") ? "\r\n" : "\n");
+const include = (s) => s.replace(INC, shared);
+
+// 버전 표시(?v=내용 해시)를 붙이는 곳: 페이지 → 파일. stamp-assets.js가 고치고 커밋 검사(guard.mjs)가 확인
+const COMMON = ["home.js", "account.js", "track.js", "app.css"], CLOCK = ["js/market-clock.js"];
+export const STAMPS = { "index.html": ["js/app-ko.js", ...COMMON], "en/index.html": ["js/app-en.js", ...COMMON], "market-hours.html": CLOCK, "en/market-hours.html": CLOCK, "tour.html": CLOCK, "en/tour.html": CLOCK };
 
 export function pick(src, lang) {
   const out = src.replace(/⟦([^⟦⟧¦]*)¦([^⟦⟧¦]*)⟧/g, (_, ko, en) => (lang === "en" ? en : ko));
@@ -27,7 +35,7 @@ export function buildLang(check) {
   const names = fs.readdirSync(SRC).filter((x) => x.endsWith(".js")).map((x) => x.slice(0, -3)).sort((a, b) => (a === "app") - (b === "app")); // app은 조각들의 버전을 담으므로 마지막
   const made = {}, todo = [], errors = [];
   for (const n of names) for (const lang of ["ko", "en"]) {
-    const body = pick(fs.readFileSync(path.join(SRC, n + ".js"), "utf8"), lang)
+    const body = pick(include(fs.readFileSync(path.join(SRC, n + ".js"), "utf8")), lang)
       .replace(PART, (m, pre, part, l) => { const t = made[`${part}-${l}`]; if (!t) throw new Error(`${n}: ${part}-${l}.js 원본이 없음`); return pre + sum(t); });
     const eol = body.includes("\r\n") ? "\r\n" : "\n";
     const text = made[`${n}-${lang}`] = `// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/${n}.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 ${sum(body)})${eol}` + body;
@@ -79,8 +87,12 @@ export function merge(ko, en) {
 }
 export function importLang(name) {
   const get = (lang) => { const s = read(jsPath(name, lang)); if (!s) throw new Error(`js/${name}-${lang}.js 없음`); return s.replace(/^\/\/ 자동 생성 파일[^\n]*\n/, "").replace(PART, (m, pre) => pre + "0"); };
-  const ko = get("ko"), en = get("en"), src = merge(ko, en);
-  if (pick(src, "ko") !== ko || pick(src, "en") !== en) throw new Error("되가져온 원본이 두 파일과 다름(저장하지 않음)");
+  const ko = get("ko"), en = get("en"); let src = merge(ko, en);
+  for (const [line, f] of read(path.join(SRC, name + ".js")).matchAll(INC)) { // 넣었던 파일은 다시 한 줄로
+    const t = shared(line, f); if (!src.includes(t)) throw new Error(`js/${name}-*.js 안의 ${f} 내용이 바뀜 → ${f}을(를) 고칠 것`);
+    src = src.replace(t, () => line);
+  }
+  if (pick(include(src), "ko") !== ko || pick(include(src), "en") !== en) throw new Error("되가져온 원본이 두 파일과 다름(저장하지 않음)");
   fs.writeFileSync(path.join(SRC, name + ".js"), src);
   for (const [lang, body] of [["ko", ko], ["en", en]]) fs.writeFileSync(jsPath(name, lang), `// 자동 생성 파일 — 내용 ${sum(body)}\n` + body); // 원본에 옮겼으므로 다시 만들어도 됨
   return buildLang();

@@ -20,9 +20,7 @@ function ppHeldBack(side,t){return ppPending().filter(o=>o.side===side&&o.id!==P
 function paperFree(){return Math.max(0,paperCash()-ppHeldBack("buy"))}
 // 가장 최근 정규장이 열린 시각(뉴욕 9:30). 시세의 '전일 대비'가 이 거래일 기준이므로 오늘 손익도 여기서부터 셈
 function ppET(ts){const p={};new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric"}).formatToParts(new Date(ts)).forEach(x=>{p[x.type]=+x.value});return p}
-function ppSessStart(now){now=now||Date.now();const p=ppET(now);let d=Date.UTC(p.year,p.month-1,p.day);if(p.hour*60+p.minute<570)d-=864e5;
-  for(;;d-=864e5){const x=new Date(d),w=x.getUTCDay();if(w&&w<6&&nyseDay(x.getUTCFullYear(),x.getUTCMonth()+1,x.getUTCDate())!=="holi")break}
-  let t=d+14.5*36e5;if(ppET(t).hour===10)t-=36e5;return t}
+const ppSessStart=(now)=>nyClock.lastOpen(now);
 function ppIsToday(){const a=ppET(Date.now()),b=ppET(ppSessStart());return a.day===b.day&&a.month===b.month}
 function ppMissing(){return ppPos().filter(p=>!(paperQ[p.ticker]&&paperQ[p.ticker].price>0)).map(p=>p.ticker)}
 // 지정가 빠른 선택: 현재가에서 몇 % 떨어진 가격인지만 보여 줌. 실제 호가·잔량 자료가 없으므로 호가창처럼 꾸미지 않음
@@ -481,6 +479,7 @@ function ppInjectCSS(){
   .sessBadge.pre,.sessBadge.post{background:color-mix(in srgb,#F59E0B 22%,transparent);color:#92400E}
   [data-theme="dark"] .sessBadge.pre,[data-theme="dark"] .sessBadge.post{color:#FBBF24}
   .sessBadge.closed{background:var(--soft);color:var(--faint)}
+  .sessBadge.night{background:color-mix(in srgb,#4F6BED 16%,transparent);color:color-mix(in srgb,#4F6BED 60%,var(--ink))}
   .obBox{background:var(--soft);border-radius:12px;padding:8px 10px;margin-bottom:12px}
   .obHd{font-size:11px;font-weight:800;color:var(--faint);margin-bottom:4px}
   .obPick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}@media(max-width:520px){.obPick{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -1,4 +1,5 @@
 // 실적·배당 캘린더 페이지 (api/finance.js에서 분리)
+import "../js/market-clock.js";
 import { KEY, divHist, divTtm, earnCal, shareGet, shareSet, yahooJson } from "./_fin_core.js";
 import { usd2 } from "./_fin_official.js";
 import { escH, relShell } from "./_fin_html.js";
@@ -124,7 +125,7 @@ async function dividendData() {
     const gap = Math.round(Math.min(400, Math.max(25, med)));
     const lastDiv = h.divs[h.divs.length - 1];
     let next = addDays(lastDiv.d, gap); while (next < today) next = addDays(next, gap);
-    for (let k = 0; k < 4; k++) { const wd = new Date(next + "T12:00:00Z").getUTCDay(); if (wd === 0 || wd === 6 || /-(01-01|12-25|07-04)$/.test(next)) next = addDays(next, 1); else break; } // 주말·휴장일 → 다음 평일
+    while (!globalThis.nyClock.isOpen(next)) next = addDays(next, 1); // 주말·휴장일 → 다음 거래일
     out.push({ sym: t, ko: names.ko[t], en: names.en[t] || t, price: h.price, freq, last: lastDiv, next, ttm, yld, hist: h.divs.slice(-8) });
   });
   const full = out.length > 0 && res.filter(Boolean).length >= tks.length * 0.95;

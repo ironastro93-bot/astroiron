@@ -7,6 +7,9 @@
 import { bigMoveDays, closeMs, countBreadth, metricIssues, rankNews, quoteStale, valuation, zoneToMs } from "../api/_metrics.js";
 import { CB_BANKS, cbGaps, worldCalendar } from "../api/_cb_dates.js";
 import { divTtm } from "../api/_fin_core.js";
+import fs from "node:fs";
+import "../js/market-clock.js";
+import { extOf } from "../api/_fin_market.js";
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 const BASE = (arg("--base") || "https://astroiron.com").replace(/\/$/, "");
 // 미국 대형주·은행·적자 기업·해외 기업(통화별)·주식형 ETF·월배당 ETF
@@ -56,6 +59,33 @@ const near = (a, b, tol) => a != null && b != null && Math.abs(a / b - 1) <= tol
   const J5 = Date.UTC(2027, 0, 5), wc = worldCalendar(J5), yr = Array.from({ length: 329 }, (_, i) => Date.UTC(2027, 0, 1 + i));
   ok("중앙은행 일정이 이어지면 알리지 않음", yr.every((t) => !cbGaps(worldCalendar(t), t).length));
   ok("중앙은행 일정이 끊기면 알림", cbGaps([], J5).length === 5 && cbGaps(wc.filter((e) => e.b !== "boe"), J5).join() === "영란은행 다음 일정" && cbGaps(wc.map((e) => ({ ...e, d: e.d.replace("2027", "2030") })), Date.UTC(2030, 11, 2)).includes("중국 LPR 2031년 일정"));
+  // 장 시계(js/market-clock.js). 휴장일 표는 NYSE 공지(2025-12-23, 2026-12-22)를 옮긴 것. 새 공지가 나오면 한 해를 더 적음
+  const N = globalThis.nyClock, NYSE = { 2026: ["01-01 01-19 02-16 04-03 05-25 06-19 07-03 09-07 11-26 12-25", "11-27 12-24"], 2027: ["01-01 01-18 02-15 03-26 05-31 06-18 07-05 09-06 11-25 12-24", "11-26"],
+    2028: ["01-17 02-21 04-14 05-29 06-19 07-04 09-04 11-23 12-25", "07-03 11-24"], 2029: ["01-01 01-15 02-19 03-30 05-28 06-19 07-04 09-03 11-22 12-25", "07-03 11-23 12-24"] };
+  const offBad = Object.entries(NYSE).filter(([y, l]) => { const c = N.closures(y + "-01-01", y + "-12-31"); return ["holi", "half"].some((k, i) => c.filter((x) => x.k === k).map((x) => x.d.slice(5)).join(" ") !== l[i]); }).map((x) => x[0]);
+  ok("휴장일·조기 마감일이 NYSE 공지와 같음(2026~2029)", !offBad.length, offBad.join());
+  const st = (s) => N.at(Date.parse(s + "Z")).k, seq = (...a) => a.map((s) => st(s)).join(" ");
+  ok("장 상태가 바뀌는 분(겨울)", seq("2026-12-29T08:59", "2026-12-29T09:00", "2026-12-29T14:29", "2026-12-29T14:30", "2026-12-29T20:59", "2026-12-29T21:00", "2026-12-30T00:59", "2026-12-30T01:00", "2026-12-30T02:00") === "night pre pre reg reg post post closed night");
+  ok("장 상태가 바뀌는 분(서머타임)", seq("2027-03-15T07:59", "2027-03-15T08:00", "2027-03-15T13:29", "2027-03-15T13:30", "2027-03-15T19:59", "2027-03-15T20:00", "2027-03-16T00:00", "2027-03-16T01:00") === "night pre pre reg reg post closed night");
+  ok("조기 마감일은 13시에 끝나고 애프터마켓은 17시까지", seq("2026-12-24T17:59", "2026-12-24T18:00", "2026-12-24T21:59", "2026-12-24T22:00") === "reg post post closed" && N.at(Date.parse("2026-12-24T15:00Z")).day === "half");
+  ok("야간 거래: 일요일 밤에 열고 금요일 밤·휴장일 전날 밤에는 닫음", seq("2026-12-28T02:00", "2026-12-26T03:00", "2027-01-01T03:00", "2027-01-18T03:00", "2027-01-19T03:00") === "night closed closed closed night");
+  ok("야간 거래는 2026-12-06 밤부터", seq("2026-12-04T03:00", "2026-12-07T01:59", "2026-12-07T02:00") === "closed closed night");
+  const iso = (t) => new Date(t).toISOString().slice(0, 16);
+  ok("다음 개장은 주말·휴장일을 건너뜀", iso(N.at(Date.parse("2026-12-24T19:00Z")).open) === "2026-12-28T14:30" && iso(N.at(Date.parse("2026-12-31T22:00Z")).open) === "2027-01-04T14:30" && iso(N.at(Date.parse("2027-03-12T22:00Z")).open) === "2027-03-15T13:30");
+  ok("가장 최근 개장", iso(N.lastOpen(Date.parse("2026-12-28T14:29Z"))) === "2026-12-24T14:30" && iso(N.lastOpen(Date.parse("2026-12-28T14:30Z"))) === "2026-12-28T14:30");
+  const word = (s, en) => { const t = Date.parse(s + "Z"), x = N.text(N.at(t), en, t); return x.t + " / " + x.u; };
+  const bars = (base, ...a) => ({ chart: { result: [{ meta: { regularMarketPrice: base }, timestamp: a.map((x) => Date.parse(x[0] + "Z") / 1000), indicators: { quote: [{ close: a.map((x) => x[1]) }] } }] } }), X = (j, s) => extOf(j, Date.parse(s + "Z"));
+  const pm = X(bars(200, ["2026-12-24T20:00", 200], ["2026-12-28T12:00", 190], ["2026-12-28T12:05", null]), "2026-12-28T12:06");
+  ok("프리마켓 가격: 마지막 거래가와 직전 종가 대비", pm && pm.k === "pre" && pm.price === 190 && pm.changePercent === -5 && pm.t === Date.parse("2026-12-28T12:00Z"), JSON.stringify(pm));
+  ok("프리마켓 가격: 정규장·밤·아직 거래 없음이면 null", [X(bars(200, ["2026-12-28T15:00", 190]), "2026-12-28T15:00"), X(bars(200, ["2026-12-28T12:00", 190]), "2026-12-29T03:00"), X(bars(200, ["2026-12-24T20:00", 199]), "2026-12-28T10:00"), X(bars(200, ["2026-12-28T12:00", 190]), "2026-12-28T21:30")].every((x) => x === null));
+  ok("장 상태 문구", word("2026-12-28T12:20", 0) === "프리마켓 / 개장까지 2시간 10분" && word("2026-12-24T16:00", 0) === "정규장 / 조기 마감까지 2시간" && word("2026-12-25T15:00", 0) === "크리스마스 휴장 / 다음 개장 월 23:30" && word("2026-12-26T15:00", 1) === "Closed for the weekend / Opens Mon 9:30 AM ET", word("2026-12-25T15:00", 0));
+  // 장 시간 페이지의 휴장일 표(손으로 읽는 HTML)가 계산과 같은가. 올해가 표에 없으면 표를 새로 만들 때
+  for (const [f, en] of [["market-hours.html", 0], ["en/market-hours.html", 1]]) {
+    const h = fs.readFileSync(new URL("../" + f, import.meta.url), "utf8"), tb = (h.match(/<table id="hol"[\s\S]*?<\/table>/) || [""])[0], ys = [...tb.matchAll(/<th>(\d{4})/g)].map((m) => m[1]), rows = tb.split("<tr>").slice(2).join("");
+    const miss = ys.flatMap((y) => N.closures(y + "-01-01", y + "-12-31")).filter((x) => !rows.includes("<td>" + new Intl.DateTimeFormat(en ? "en-US" : "ko-KR", { timeZone: "UTC", month: en ? "short" : "long", day: "numeric", weekday: "short" }).format(Date.parse(x.d)))).map((x) => x.d);
+    ok(f + ": 휴장일 표가 계산과 같음", ys.length > 1 && !miss.length && (rows.match(/<td>[^<]*\d/g) || []).length === ys.flatMap((y) => N.closures(y + "-01-01", y + "-12-31")).length, miss.join());
+    ok(f + ": 휴장일 표에 앞으로 석 달이 들어 있음", ys.includes(N.at(Date.now() + 90 * 864e5).date.slice(0, 4)), ys.join());
+  }
   ok("종목이 너무 적으면 집계하지 않음", countBreadth(base.slice(0, 200)) === null && countBreadth([]) === null);
 }
 console.log(`계산식 ${pass}개 통과, ${fails.length}개 실패`);

@@ -340,7 +340,7 @@ footer a:hover{color:var(--ink)}
 <section class="hero" id="hero" aria-labelledby="h">
   <div class="ph" aria-hidden="true"><picture><source media="(max-width:900px)" srcset="/img/tour/hero-desk-m-3.webp" width="900" height="864"><img id="hph" src="/img/tour/hero-desk-3.webp" width="1920" height="1315" alt="" fetchpriority="high" decoding="async"></picture></div>
   <div class="wrap">
-    <div class="hrow hx" style="--d:.05s"><div class="clock" aria-live="off"><span class="dot" id="mdot"></span><span>서울 <b id="kst">--:--</b></span><span>뉴욕 <b id="nyt">--:--</b></span><span id="mst">미국 장 상태 확인 중</span></div><span class="cd" id="cd" title="미국 공휴일·조기 폐장은 반영하지 않습니다"></span></div>
+    <div class="hrow hx" style="--d:.05s"><div class="clock" aria-live="off"><span class="dot" id="mdot"></span><span>서울 <b id="kst">--:--</b></span><span>뉴욕 <b id="nyt">--:--</b></span><span id="mst">미국 장 상태 확인 중</span></div><span class="cd" id="cd"></span></div>
     <h1 id="h"><span class="ln"><span style="--d:.18s">한국의 밤,</span></span><span class="ln m"><span style="--d:.32s">뉴욕의 <span class="nb">시장을 읽다.</span></span></span></h1>
     <p class="lead hx" style="--d:.5s">미국 장은 한국 시간으로 밤에 열립니다. ASTRO IRON은 그 시간을 위한 미국주식 정보 플랫폼입니다. 시세와 차트, 세계 뉴스, AI 요약, 경제 일정을 한국어로, 무료로.</p>
     <div class="cta hx" style="--d:.66s">
@@ -534,6 +534,7 @@ footer a:hover{color:var(--ink)}
   </div>
 </footer>
 
+<script src="/js/market-clock.js?v=b1506d838d"></script>
 <script>
 (function(){
   var RM=matchMedia("(prefers-reduced-motion: reduce)").matches,wide=matchMedia("(min-width:901px)");
@@ -550,20 +551,13 @@ footer a:hover{color:var(--ink)}
   if(hph.complete&&hph.naturalWidth)dec();else{hph.addEventListener("load",dec);hph.addEventListener("error",ready)}
   setTimeout(ready,1200);
 
-  // 시계·장 상태·개장 카운트다운 (서머타임은 Intl이 반영, 공휴일은 미반영)
+  // 시계·장 상태·개장까지 남은 시간. 휴장일·조기 마감·서머타임 계산은 /js/market-clock.js
   function hm(tz,ms){return new Intl.DateTimeFormat("ko-KR",{timeZone:tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(ms?new Date(ms):new Date())}
-  function ny(){var p=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(new Date()),o={};p.forEach(function(x){o[x.type]=x.value});return{d:o.weekday,m:(+o.hour%24)*60+ +o.minute}}
-  function dur(min){var d=Math.floor(min/1440),h=Math.floor(min%1440/60),m=min%60;return d?d+"일 "+h+"시간":h?h+"시간 "+m+"분":m+"분"}
   function tick(){
+    var now=Date.now(),s=nyClock.at(now),on=s.k==="reg";
     $("kst").textContent=hm("Asia/Seoul");$("nyt").textContent=hm("America/New_York");
-    var n=ny(),wk=!/Sat|Sun/.test(n.d),s="장 마감",on=false;
-    if(wk&&n.m>=570&&n.m<960){s="정규장 시간";on=true}else if(wk&&n.m>=240&&n.m<570)s="프리마켓 시간";else if(wk&&n.m>=960&&n.m<1200)s="애프터마켓 시간";else if(!wk)s="주말 휴장";
-    $("mst").textContent=s;$("mdot").classList.toggle("on",on);
-    var wd={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[n.d],left,txt;
-    if(on){left=960-n.m;txt="정규장 마감까지 <b>"+dur(left)+"</b>"}
-    else{var add=0;if(!(wk&&n.m<570)){add=1;var w=(wd+1)%7;while(w===0||w===6){add++;w=(w+1)%7}}
-      left=add*1440+570-n.m;txt="정규장 개장까지 <b>"+dur(left)+"</b> · 한국 시간 "+hm("Asia/Seoul",Date.now()+left*60000)}
-    $("cd").innerHTML=txt;
+    $("mst").textContent=nyClock.text(s,0,now).t;$("mdot").classList.toggle("on",on);
+    $("cd").innerHTML=on?"정규장 마감까지 <b>"+nyClock.dur(s.to-now)+"</b>":"정규장 개장까지 <b>"+nyClock.dur(s.open-now)+"</b> · 한국 시간 "+hm("Asia/Seoul",s.open);
   }
   tick();setInterval(tick,20000);
 

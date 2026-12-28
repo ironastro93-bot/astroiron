@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>US Stock Market Hours (ET) · Is It Open Now? · ASTRO IRON</title>
-<meta name="description" content="US stock market hours in US Eastern Time (ET). Pre-market, regular and after-hours sessions, daylight-saving differences, and whether the market is open right now — live and free.">
-<meta name="keywords" content="US market hours, stock market hours, Nasdaq hours, NYSE hours, pre-market hours, after-hours, is the market open">
+<title>US Stock Market Hours (ET) · Is It Open Now? 2027 Holidays · ASTRO IRON</title>
+<meta name="description" content="US stock market hours in US Eastern Time (ET). Is the market open now, how long until it opens, pre-market, regular, after-hours and overnight sessions, and 2027 market holidays and early closes.">
+<meta name="keywords" content="US market hours, stock market hours, Nasdaq hours, NYSE hours, pre-market hours, after-hours, is the market open, stock market holidays 2027, overnight trading hours">
 <link rel="canonical" href="https://astroiron.com/en/market-hours">
 <link rel="alternate" hreflang="ko" href="https://astroiron.com/market-hours">
 <link rel="alternate" hreflang="en" href="https://astroiron.com/en/market-hours">
@@ -27,11 +27,13 @@
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"What are the US regular trading hours in ET?","acceptedAnswer":{"@type":"Answer","text":"The regular session runs 9:30 AM to 4:00 PM US Eastern Time, Monday to Friday."}},
 {"@type":"Question","name":"What about pre-market and after-hours?","acceptedAnswer":{"@type":"Answer","text":"Pre-market runs 4:00 to 9:30 AM ET and after-hours 4:00 to 8:00 PM ET, the same year-round in local Eastern Time."}},
+{"@type":"Question","name":"Can you trade US stocks overnight?","acceptedAnswer":{"@type":"Answer","text":"Yes. Since December 6, 2026, Nasdaq, NYSE Arca and other venues run an overnight session from 9:00 PM to 4:00 AM ET, Sunday through Thursday nights. It takes limit orders only, through brokers that take part. Regular session hours have not changed."}},
+{"@type":"Question","name":"When is the US stock market closed in 2027?","acceptedAnswer":{"@type":"Answer","text":"Jan 1, Jan 18, Feb 15, Mar 26, May 31, Jun 18, Jul 5, Sep 6, Nov 25, Dec 24 (New York dates). On November 26 it closes early at 1:00 PM ET."}},
 {"@type":"Question","name":"Why do the hours shift with daylight saving time?","acceptedAnswer":{"@type":"Answer","text":"The US observes daylight saving time from the second Sunday of March to the first Sunday of November (EDT, UTC-4); outside that window it is standard time (EST, UTC-5)."}}
 ]}
 </script>
 <style>
-  :root{--bg:#0f1115;--card:#171a21;--soft:#1e222c;--line:#272d39;--ink:#e9edf4;--sub:#98a3b4;--faint:#6b7480;--accent:#4da3ff;--teal:#35d0ba;--pre:#f5a623;--reg:#16b364;--aft:#ff7a45;--cls:#e5484d}
+  :root{--bg:#0f1115;--card:#171a21;--soft:#1e222c;--line:#272d39;--ink:#e9edf4;--sub:#98a3b4;--faint:#6b7480;--accent:#4da3ff;--teal:#35d0ba;--pre:#f5a623;--reg:#16b364;--aft:#ff7a45;--cls:#e5484d;--ngt:#7c93ff}
   *{box-sizing:border-box}
   html,body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#121a2b 0%,var(--bg) 55%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
   a{color:inherit;text-decoration:none}
@@ -55,6 +57,8 @@
   td .k{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle}
   .on{outline:2px solid var(--accent);outline-offset:-2px}
   .tag{font-size:11px;color:var(--faint)}
+  .hol th,.hol td{padding:9px 10px;font-size:13px}
+  .hol td{vertical-align:top}
   .note{color:var(--faint);font-size:12px;line-height:1.7;margin:14px 2px 0}
   .rel{margin-top:26px}
   .rel h2{font-size:15px;margin:0 0 10px;color:var(--sub);font-weight:700}
@@ -74,12 +78,13 @@
   </header>
 
   <div class="sh-ph"><img src="/img/cover/seoul.webp" srcset="/img/cover/seoul-s.webp 640w, /img/cover/seoul.webp 1200w" sizes="(max-width:760px) 100vw, 728px" width="1200" height="800" alt="" fetchpriority="high" decoding="async"><h1>🇺🇸 US Market Hours <span style="color:var(--sub);font-weight:700">(ET)</span></h1></div>
-  <p class="lede">Check live whether the US market is open now, and see pre-market, regular and after-hours times in US Eastern Time.</p>
+  <p class="lede">See whether the US market is open right now and how long until it opens or closes, with pre-market, regular, after-hours and overnight times plus market holidays in US Eastern Time.</p>
 
   <div class="status">
     <div id="badge" class="badge"><span class="dot" style="background:var(--faint)"></span>Checking…</div>
     <div class="sub" id="subLine"></div>
     <div class="clock" id="clock"></div>
+    <div class="clock" id="nextHol"></div>
   </div>
 
   <table id="tbl">
@@ -87,14 +92,35 @@
     <thead><tr><th>Session</th><th>Time (ET)</th></tr></thead>
     <tbody>
       <tr id="row-pre"><td><span class="k" style="background:var(--pre)"></span>Pre-market</td><td>4:00 AM – 9:30 AM</td></tr>
-      <tr id="row-reg"><td><span class="k" style="background:var(--reg)"></span>Regular</td><td>9:30 AM – 4:00 PM</td></tr>
+      <tr id="row-reg"><td><span class="k" style="background:var(--reg)"></span>Regular session</td><td>9:30 AM – 4:00 PM</td></tr>
       <tr id="row-aft"><td><span class="k" style="background:var(--aft)"></span>After-hours</td><td>4:00 PM – 8:00 PM</td></tr>
+      <tr id="row-ngt"><td><span class="k" style="background:var(--ngt)"></span>Overnight<span class="tag"> (Sun–Thu nights)</span></td><td>9:00 PM – 4:00 AM</td></tr>
     </tbody>
   </table>
   <p class="note" id="dstNote"></p>
 
-  <p class="note">📅 <b>Market holidays</b>: New Year's Day, Martin Luther King Jr. Day, Presidents' Day, Good Friday, Memorial Day, Juneteenth (Jun 19), Independence Day (Jul 4), Labor Day, Thanksgiving and Christmas. The regular session is closed on these days, and some days close early (1:00 PM ET).</p>
-  <p class="note">* Times are shown in US Eastern Time for reference. Around the US daylight-saving changeovers (second Sunday of March and first Sunday of November), the offset from your local time may shift.</p>
+  <p class="note">🌙 <b>Overnight trading</b> on Nasdaq, NYSE Arca and other venues began on December 6, 2026. It takes limit orders only, through brokers that take part, and does not run on the night before a market holiday. Regular session hours have not changed.</p>
+
+  <table id="hol" class="hol">
+    <caption>US market holidays and early closes, 2027 and 2028 (New York dates)</caption>
+    <thead><tr><th>Holiday</th><th>2027</th><th>2028</th></tr></thead>
+    <tbody>
+      <tr><td>New Year's Day</td><td>Fri, Jan 1</td><td>Not observed (Saturday)</td></tr>
+      <tr><td>Martin Luther King Jr. Day</td><td>Mon, Jan 18</td><td>Mon, Jan 17</td></tr>
+      <tr><td>Presidents' Day</td><td>Mon, Feb 15</td><td>Mon, Feb 21</td></tr>
+      <tr><td>Good Friday</td><td>Fri, Mar 26</td><td>Fri, Apr 14</td></tr>
+      <tr><td>Memorial Day</td><td>Mon, May 31</td><td>Mon, May 29</td></tr>
+      <tr><td>Juneteenth</td><td>Fri, Jun 18<span class="tag"> observed</span></td><td>Mon, Jun 19</td></tr>
+      <tr><td>Independence Day</td><td>Mon, Jul 5<span class="tag"> observed</span></td><td>Tue, Jul 4</td></tr>
+      <tr><td>Labor Day</td><td>Mon, Sep 6</td><td>Mon, Sep 4</td></tr>
+      <tr><td>Thanksgiving Day</td><td>Thu, Nov 25</td><td>Thu, Nov 23</td></tr>
+      <tr><td>Christmas Day</td><td>Fri, Dec 24<span class="tag"> observed</span></td><td>Mon, Dec 25</td></tr>
+      <tr><td>Day before Independence Day<span class="tag"> · early close</span></td><td>None</td><td>Mon, Jul 3</td></tr>
+      <tr><td>Day after Thanksgiving<span class="tag"> · early close</span></td><td>Fri, Nov 26</td><td>Fri, Nov 24</td></tr>
+    </tbody>
+  </table>
+  <p class="note">📅 On early-close days the regular session ends at 1:00 PM ET and after-hours trading ends at 5:00 PM ET. Exchanges announce one-off closures, such as a national day of mourning, separately.</p>
+  <p class="note">* US daylight saving time runs from the second Sunday of March to the first Sunday of November (March 14 to November 7 in 2027). Sources: <a href="https://www.nyse.com/trade/hours-calendars" target="_blank" rel="noopener">NYSE holidays and trading hours</a> · <a href="https://www.nasdaq.com/press-release/us-stock-trading-now-runs-23-hours-day-five-days-week-2026-12-07" target="_blank" rel="noopener">Nasdaq on 23/5 trading</a></p>
 
   <div class="rel">
     <h2>You might also like</h2>
@@ -109,41 +135,29 @@
   <footer>ASTRO IRON · Free real-time US stock dashboard · <a href="https://astroiron.com/en/">astroiron.com</a></footer>
 </div>
 
+<script src="/js/market-clock.js?v=b1506d838d"></script>
 <script>
+// 장 상태·남은 시간·다음 휴장일. 계산은 모두 /js/market-clock.js
 (function(){
-  function etP(d){var f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,weekday:'short',timeZoneName:'short'});var o={};f.formatToParts(d).forEach(function(p){o[p.type]=p.value});return o;}
-  var HOL=new Set(["2026-01-01","2026-01-19","2026-02-16","2026-04-03","2026-05-25","2026-06-19","2026-07-03","2026-09-07","2026-11-26","2026-12-25","2027-01-01","2027-01-18","2027-02-15","2027-03-26","2027-05-31","2027-06-18","2027-07-05","2027-09-06","2027-11-25","2027-12-24"]);
-  function isTD(wd,ds){return wd!=="Sat"&&wd!=="Sun"&&!HOL.has(ds);}
-  function nextOpen(now){for(var i=0;i<9;i++){var pr=new Date(now.getTime()+i*86400000),p=etP(pr),ds=p.year+"-"+p.month+"-"+p.day;if(!isTD(p.weekday,ds))continue;var off=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second)-Math.floor(pr.getTime()/1000)*1000;var op=Date.UTC(+p.year,+p.month-1,+p.day,9,30)-off;if(op>now.getTime())return op;}return null;}
-  function sess(){var now=new Date(),p=etP(now),ds=p.year+"-"+p.month+"-"+p.day,mins=(+p.hour)*60+(+p.minute),td=isTD(p.weekday,ds);
-    if(td&&mins>=240&&mins<570)return{s:"pre",c:"var(--pre)",t:"Pre-market",u:570-mins,ul:"to open"};
-    if(td&&mins>=570&&mins<960)return{s:"reg",c:"var(--reg)",t:"Market open",u:960-mins,ul:"to close"};
-    if(td&&mins>=960&&mins<1200)return{s:"aft",c:"var(--aft)",t:"After-hours",u:1200-mins,ul:"to close"};
-    var op=nextOpen(now),kst="";if(op){try{kst=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:true}).format(new Date(op));}catch(e){}}
-    return{s:"cls",c:"var(--cls)",t:"Closed",openKst:kst};}
-  function hm(m){var h=Math.floor(m/60),mm=m%60;return h>0?(h+"h "+(mm<10?"0"+mm:mm)+"m"):(mm+"m");}
-  function isDST(){try{return /EDT|GMT-4/.test(etP(new Date()).timeZoneName)||new Date().getTimezoneOffset()!==null&&/EDT/.test(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',timeZoneName:'short'}).format(new Date()));}catch(e){return false;}}
+  var EN=document.documentElement.lang==="en"?1:0,N=window.nyClock,last="";
+  var C={pre:"var(--pre)",reg:"var(--reg)",post:"var(--aft)",night:"var(--ngt)",closed:"var(--cls)"},ROW={pre:"row-pre",reg:"row-reg",post:"row-aft",night:"row-ngt"};
+  function $(i){return document.getElementById(i)}
+  function T(a,b){return EN?b:a}
+  function f(o,t,tz){o.timeZone=tz||T("Asia/Seoul","America/New_York");if(o.hour){o.minute="2-digit";o.hourCycle=T("h23","h12")}return new Intl.DateTimeFormat(T("ko-KR","en-US"),o).format(new Date(t))}
   function paint(){
-    var x=sess(),b=document.getElementById("badge"),s=document.getElementById("subLine");
-    b.innerHTML='<span class="dot" style="background:'+x.c+'"></span>'+x.t;
-    b.style.borderColor=x.c;
-    if(x.s==="cls") s.innerHTML=x.openKst?('Next open: <b>'+x.openKst+'</b>'):"Weekend / holiday";
-    else s.innerHTML=x.ul+' <b>'+hm(x.u)+'</b>';
-    var d=new Date();
-    document.getElementById("clock").textContent="ET "+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(d);
+    var now=Date.now(),s=N.at(now),reg=s.k==="reg",u=reg||s.k==="post"?N.text(s,EN,now).u:T("개장까지 ","Opens in ")+N.dur(s.open-now,EN),key=s.k+u;
+    $("clock").textContent=T("한국시간 ","New York time ")+f({hour:T("2-digit","numeric"),second:"2-digit"},now);
+    if(key===last)return;last=key;
+    $("badge").innerHTML='<span class="dot" style="background:'+C[s.k]+'"></span>'+N.text(s,EN,now).t;$("badge").style.borderColor=C[s.k];
+    $("subLine").innerHTML="<b>"+u+"</b><br>"+(reg?T("정규장 마감 ","Regular session closes "):T("다음 정규장 ","Next regular session: "))+N.when(reg?s.to:s.open,EN,true);
+    for(var k in ROW)$(ROW[k]).classList.toggle("on",k===s.k);
+    var h=N.closures(s.date,Date.parse(s.date)+4e10).filter(function(x){return x.d>s.date})[0];
+    if(h)$("nextHol").textContent=(h.k==="half"?T("다음 조기 마감일 ","Next early close: "):T("다음 휴장일 ","Next holiday: "))+f({month:T("long","short"),day:"numeric",weekday:"short"},Date.parse(h.d),"UTC")+" · "+N.nameOf(h,EN);
   }
-  // Highlight the current session row
-  try{
-    var edt=/EDT/.test(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',timeZoneName:'short'}).format(new Date()));
-    var cap=document.getElementById("cap");
-    cap.textContent="US market hours (ET) — now: "+(edt?"EDT daylight time ☀️":"EST standard time ❄️");
-    var x=sess(); var rid={pre:"row-pre",reg:"row-reg",aft:"row-aft"}[x.s];
-    if(rid)document.getElementById(rid).classList.add("on");
-    document.getElementById("dstNote").innerHTML = edt
-      ? "☀️ Currently <b>daylight time (EDT)</b> — UTC−4."
-      : "❄️ Currently <b>standard time (EST)</b> — UTC−5.";
-  }catch(e){}
-  paint(); setInterval(paint,1000);
+  var edt=/EDT|GMT-4/.test(new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",timeZoneName:"short"}).format(new Date()));
+  $("cap").textContent=T("한국시간(KST) 기준 미국 증시 운영 시간 — 지금은 ","US market hours (ET) — now on ")+(edt?T("서머타임","daylight time (EDT)"):T("겨울 시간(표준시)","standard time (EST)"));
+  $("dstNote").innerHTML=edt?T("☀️ 지금은 <b>서머타임</b> 기간이라 왼쪽 열(3월~11월) 시간이 적용됩니다.","☀️ Currently <b>daylight time (EDT)</b>, UTC−4."):T("❄️ 지금은 <b>겨울(표준시)</b> 기간이라 오른쪽 열(11월~3월) 시간이 적용됩니다.","❄️ Currently <b>standard time (EST)</b>, UTC−5.");
+  paint();setInterval(paint,1000);
 })();
 </script>
 <footer class="sf" data-shell><div class="sf-in"><div><a class="sh-logo" href="/en/"><img src="/favicon.svg" alt="" width="22" height="22">ASTRO IRON</a><p>US stock prices, charts, earnings and market recaps with AI summaries. Data may be delayed. Nothing on this site is investment advice.</p><p>© ASTRO IRON · <a href="mailto:ironastro93@gmail.com" style="display:inline">ironastro93@gmail.com</a></p></div><div><h4>Markets</h4><a href="/en/daily">Daily recap</a><a href="/en/weekly">Weekly recap</a><a href="/en/monthly">Monthly recap</a><a href="/en/calendar">Economic calendar</a><a href="/en/earnings">Earnings calendar</a><a href="/en/dividends">Dividends</a></div><div><h4>Stocks</h4><a href="/en/stocks/">All stock pages</a><a href="/en/screener">Stock screener</a><a href="/en/etf">ETF comparison</a><a href="/en/compare">Compare stocks</a><a href="/en/52-week-highs">52-week highs & lows</a><a href="/en/market-hours">Market hours</a><a href="/en/exchange">Exchange rates</a></div><div><h4>About</h4><a href="/en/about.html">About</a><a href="/en/data-sources.html">Data sources & editorial policy</a><a href="/en/faq.html">FAQ</a><a href="/en/contact.html">Contact</a><a href="/en/advertise.html">Advertise</a><a href="/en/terms.html">Terms</a><a href="/en/privacy.html">Privacy</a><a href="/">한국어</a></div></div></footer><script data-shell>(function(){var f=document.querySelector(".sh-q");if(!f)return;var i=f.querySelector("input"),u=f.querySelector(".sh-sug"),D=null,en=true,k=-1;function load(){if(D)return Promise.resolve(D);return fetch("/api/finance?type=search_index").then(function(r){return r.json()}).then(function(j){D=j.items||[];return D}).catch(function(){D=[];return D})}function esc(s){return String(s).replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}function show(){var q=i.value.trim().toLowerCase();k=-1;if(!q){u.classList.remove("on");return}load().then(function(d){var a=[],b=[];d.forEach(function(x){var t=x[0].toLowerCase(),n=(en?x[2]:x[1]).toLowerCase(),o=(en?x[1]:x[2]).toLowerCase();if(t===q||n.indexOf(q)===0||t.indexOf(q)===0)a.push(x);else if(n.indexOf(q)>=0||o.indexOf(q)>=0)b.push(x)});var r=a.concat(b).slice(0,8);u.innerHTML=r.map(function(x){return'<li><a href="'+(en?"/en":"")+"/stocks/"+x[0].toLowerCase()+'.html"><b>'+esc(en?x[2]:x[1])+"</b><span>"+x[0]+"</span></a></li>"}).join("");u.classList.toggle("on",r.length>0)})}i.addEventListener("input",show);i.addEventListener("focus",function(){load();show()});i.addEventListener("keydown",function(e){var a=u.querySelectorAll("a");if(!a.length)return;if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();k=(k+(e.key==="ArrowDown"?1:-1)+a.length)%a.length;a.forEach(function(x,j){x.classList.toggle("act",j===k)})}else if(e.key==="Enter"&&k>=0){e.preventDefault();location.href=a[k].href}else if(e.key==="Escape"){u.classList.remove("on")}});document.addEventListener("click",function(e){if(!f.contains(e.target))u.classList.remove("on")})})();</script></body>

@@ -1,4 +1,5 @@
 // 일일·주간·월간 시황 페이지와 저장 (api/finance.js에서 분리)
+import "../js/market-clock.js";
 import { KEY, SNAP_TOK, SNAP_URL, earnCal, shareGet, shareSet, snapCmd, yahooJson } from "./_fin_core.js";
 import { releaseCalendar, usd2 } from "./_fin_official.js";
 import { escH, fmtWhen, padDesc, relShell } from "./_fin_html.js";
@@ -273,10 +274,7 @@ async function monthlyPage(en, ymArg) {
 // ── 미국 증시 일일 마감 정리 (/daily = 가장 최근 마감일, /daily/YYYY-MM-DD) ──
 // 그날 종가 vs 직전 거래일 종가. 휴장일·주말은 페이지 없음(404). 주간 정리와 같은 데이터·문장 규칙.
 const DAILY_START = "2026-07-01";
-const NYSE_HOLI = new Set(["2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
-  "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
-  "2028-01-17", "2028-02-21", "2028-04-14", "2028-05-29", "2028-06-19", "2028-07-04", "2028-09-04", "2028-11-23", "2028-12-25"]);
-const isTradeDay = (d) => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6 && !NYSE_HOLI.has(d); };
+const isTradeDay = (d) => globalThis.nyClock.isOpen(d); // 휴장일 계산: js/market-clock.js
 const prevTradeDay = (d) => { let x = addDays(d, -1); while (!isTradeDay(x)) x = addDays(x, -1); return x; };
 const nextTradeDay = (d) => { let x = addDays(d, 1); while (!isTradeDay(x)) x = addDays(x, 1); return x; };
 function latestTradeDay() { // 장 마감(동부 16:30) 뒤면 오늘, 아니면 직전 거래일
