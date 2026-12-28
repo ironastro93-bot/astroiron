@@ -1,4 +1,5 @@
 // 종목 페이지·실적 페이지·환산 (api/finance.js에서 분리)
+import "../js/market-clock.js";
 import { KEY, divTtm, fh, yahooJson, yahooQuote } from "./_fin_core.js";
 import { isClickbait } from "./_fin_news.js";
 import { toKo, usd2 } from "./_fin_official.js";
@@ -107,7 +108,7 @@ async function stockData(sym) {
   const safe = (p) => p.catch((e) => { if (!(e && e.gone)) miss++; return null; });
   const today = new Date(), iso = (d) => d.toISOString().slice(0, 10);
   const fq = async () => { // Finnhub 시세(앱과 같은 출처) → 실패 시 Yahoo
-    if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc, t: x.t ? x.t * 1000 : null }; } catch { /* fallback */ } }
+    if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc, t: x.t ? nyClock.regT(x.t * 1000) : null }; } catch { /* fallback */ } }
     return yahooQuote(sym);
   };
   const [yq, met, earn, rec, news, cal, hist, ev, hl, cur, fund] = await Promise.all([

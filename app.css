@@ -346,7 +346,7 @@ footer{margin-top:48px;border-radius:16px;background:var(--charcoal-d);color:var
   .calc-ev{border-radius:4px;font-weight:600}
   @media(max-width:640px){.calc-cell{min-height:58px}}
   /* Mobile header fit + news toolbar */
-  @media(max-width:640px){#mktPill b,#mktPill .mk-u{display:none}#mktPill{padding:7px}#langLink{padding:0 8px!important}div:has(> select.sel){flex-wrap:wrap}.sel{flex:1 1 100%;max-width:none}}
+  @media(max-width:640px){.h-greet .mk{white-space:normal;flex-wrap:wrap;row-gap:4px;line-height:1.25;border-radius:14px}#langLink{padding:0 8px!important}div:has(> select.sel){flex-wrap:wrap}.sel{flex:1 1 100%;max-width:none}}
   @media(max-width:430px){.brand{display:none}#quotaBtn{max-width:96px;overflow:hidden;text-overflow:ellipsis}}
   @media(max-width:640px){.navin>div:last-child{gap:4px!important}.navin{gap:4px}}
 
@@ -1046,8 +1046,18 @@ html[lang=en] .st-l .up{color:#3DDC84}html[lang=en] .st-l .down{color:#FF6B76}
 .mk i,#mktPill i{width:7px;height:7px;border-radius:50%;background:var(--mk);flex:0 0 auto}
 .mk b,#mktPill b{font-weight:800}
 .mk-u{font-weight:600}
-#mktPill{min-height:28px;min-width:28px;justify-content:center;padding:5px 10px;margin-left:12px;border:1px solid var(--line);background:var(--soft,var(--bg));color:var(--ink);text-decoration:none}
-#mktPill .mk-u{color:var(--sub)}
+#mktPill{min-height:28px;min-width:28px;overflow:hidden;padding:5px 10px;margin-left:12px;border:1px solid var(--line);background:var(--soft,var(--bg));color:var(--ink);text-decoration:none}
+#mktPill b,#mktPill .mk-u{min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+#mktPill .mk-u{color:var(--sub);flex-shrink:99}
+/* 위쪽 줄: 이름과 단추는 두 줄로 접지 않고 장 상태 글을 줄인다. 휴장 이유와 전체 글은 홈 제목 옆과 말풍선에 있다 */
+@media(min-width:641px){.brand,#authBtn,#quotaBtn{white-space:nowrap}.navin>div{flex-shrink:0}}
+@media(max-width:740px){#mktPill b,#mktPill .mk-u{display:none}#mktPill{padding:7px;justify-content:center}}
+@media(max-width:899px){html:lang(en) #mktPill .mk-u,#mktPill .mk-n{display:none}}
+html:lang(en) #mktPill .mk-n{display:none}
+/* 휴대폰: 앱 설치 단추까지 나오고 이름이 길어도 단추가 화면 밖으로 밀리지 않게 */
+@media(max-width:430px){#mktPill{margin-left:0}#authBtn{max-width:76px;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:360px){#authBtn{max-width:64px}}
+@media(max-width:340px){#installBtn{display:none!important}}
 #mktPill:hover{border-color:var(--steel)}
 #mktPill:empty{display:none}
 .sec-link{min-height:28px}

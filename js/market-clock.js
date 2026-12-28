@@ -65,6 +65,8 @@
     while (!isOpen(D)) D -= DAY;
     return utc(D, 570);
   }
+  function open(d) { var D = toD(d); return D === D && (typeof d === "number" || iso(D) === d) && isOpen(D); } // 없는 날짜(2026-13-45)는 거래일이 아님
+  function regT(t) { var p = ny(t), e = endOf(p.D); return isOpen(p.D) && p.min > e ? utc(p.D, e) : t; } // 정규장 시세의 시각이 마감 뒤로 적혀 오면(조기 마감일에도 16시로 줌) 실제 마감 시각으로
   function closures(from, to) { // from~to(YYYY-MM-DD, 양 끝 포함)의 휴장일과 조기 마감일
     var out = [], D = toD(from), E = toD(to), f;
     for (; D <= E; D += DAY) { f = info(D); if (f.k === "holi" || f.k === "half") out.push({ d: iso(D), k: f.k, n: f.n, obs: !!f.obs, close: f.k === "half" ? utc(D, 780) : null, next: at(utc(D, 1200)).open }); }
@@ -86,14 +88,14 @@
   function nameOf(x, en) { var n = (NAME[x.n] || ["", ""])[en ? 1 : 0]; return n && x.obs ? n + (en ? " (observed)" : " 대체") : n; }
   function text(s, en, now) {
     now = now == null ? Date.now() : +now; en = en ? 1 : 0;
-    var L = function (a, b) { return en ? b : a; }, t = STATE[s.k][en], u;
-    if (s.k === "closed") { if (s.day === "wknd") t = L("주말 휴장", "Closed for the weekend"); else if (s.day === "holi") t = L(nameOf(s) + " 휴장", "Closed for " + nameOf(s, 1)); }
+    var L = function (a, b) { return en ? b : a; }, t = STATE[s.k][en], n = "", u; // n: t 안의 휴장 이유(좁은 곳에서는 빼고 보임)
+    if (s.k === "closed") { if (s.day === "wknd") n = L("주말 ", " for the weekend"); else if (s.day === "holi") n = L(nameOf(s) + " ", " for " + nameOf(s, 1)); if (n) t = L(n + "휴장", "Closed" + n); }
     if (s.k === "reg") u = s.day === "half" ? L("조기 마감까지 ", "Early close in ") + dur(s.to - now, en) : L("마감까지 ", "Closes in ") + dur(s.to - now, en);
     else if (s.k === "post") u = L("종료까지 ", "Ends in ") + dur(s.to - now, en);
     else if (s.k === "closed" && s.open - now > 12 * 36e5) u = L("다음 개장 ", "Opens ") + when(s.open, en);
     else u = L("개장까지 ", "Opens in ") + dur(s.open - now, en);
-    return { t: t, u: u };
+    return { t: t, u: u, n: n };
   }
 
-  g.nyClock = { at: at, text: text, info: function (d) { return info(toD(d)); }, isOpen: function (d) { return isOpen(toD(d)); }, openAt: function (d) { return utc(toD(d), 570); }, closures: closures, lastOpen: lastOpen, nameOf: nameOf, when: when, dur: dur, STATE: STATE };
+  g.nyClock = { at: at, text: text, info: function (d) { return info(toD(d)); }, isOpen: open, regT: regT, openAt: function (d) { return utc(toD(d), 570); }, closures: closures, lastOpen: lastOpen, nameOf: nameOf, when: when, dur: dur, STATE: STATE };
 })(typeof globalThis === "object" ? globalThis : window);

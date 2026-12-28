@@ -1,5 +1,7 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 188e5a8a2e)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 e957ddfa7d)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
+// 배포 전에 열어 둔 탭(예전 앱)이 이 새 파일을 받으면 필요한 것이 없으므로, 한 번 새로고침해 새 앱으로 엶
+try{if(window.nyClock)sessionStorage.removeItem("ppNew");else if(!sessionStorage.getItem("ppNew")){sessionStorage.setItem("ppNew","1");location.reload()}}catch(e){}
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000206; // SEC 매도 수수료 100만 달러당 $20.60(2026-04-04부터). 요율: sec.gov/rules-regulations/fee-rate-advisories
 let paperQ={};

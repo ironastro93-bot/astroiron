@@ -248,31 +248,30 @@
   function cData(k) { var o = cRaw(k); return o ? o.d : null; }
   function hhmm(t) { return new Date(t).toLocaleTimeString(LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) + (EN ? " ET" : ""); }
   function mdOf(s) { var m = String(s || "").match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? (+m[1]) + "/" + (+m[2]) : ""; }
-  // 정규장이 아니면 Yahoo 시세는 직전 정규장 종가 → '지연' 대신 '종가 기준'
-  function delayTxt() { var a = pxAt(); return a.live ? T("최대 15분 지연", "Up to 15 min delayed") : a.txt; }
+  // 정규장이 아니면 Yahoo 시세는 직전 정규장 종가 → '지연' 대신 '종가 기준'. a = 카드가 받은 값의 기준(없으면 지금)
+  function delayTxt(a) { a = a || pxAt(); return a.live ? T("최대 15분 지연", "Up to 15 min delayed") : a.txt; }
   function stamp(parts, key) {
     return '<div class="h-src">' + parts.map(function (p) { return p === "@delay" ? "<span data-delay>" + delayTxt() + "</span>" : "<span>" + p + "</span>"; }).join("") +
       (key ? '<span class="h-asof" data-asof="' + key + '" hidden></span>' : "") + "</div>";
   }
   function stampAll() {
-    var dl = delayTxt();
-    document.querySelectorAll("[data-delay]").forEach(function (el) { if (el.textContent !== dl) el.textContent = dl; });
     document.querySelectorAll("[data-asof]").forEach(function (el) {
-      var k = el.getAttribute("data-asof"), t = 0, txt = "";
+      var k = el.getAttribute("data-asof"), txt = "", dl = el.parentNode.querySelector("[data-delay]"), o, a, d;
       if (k === "fred") { // FRED는 일별 관측치 → 관측 날짜로 표시
         var ds = [];
         ["dash_tr"].forEach(function (kk) { var d = cData(kk); ((d && d.items) || []).forEach(function (it) { if (it && it.date && it.latest != null) ds.push(it.date); }); });
         if (ds.length) { ds.sort(); var a = mdOf(ds[0]), b = mdOf(ds[ds.length - 1]), r = a === b ? b : a + "~" + b; txt = EN ? "as of " + r : r + " 기준"; }
       } else {
-        if (!pxAt().live && el.parentNode.querySelector("[data-delay]")) t = 0; // 종가는 날짜만 적음
-        else if (k === "watch") (getList("watchlist") || []).slice(0, 8).forEach(function (w) { var q = cRaw("hq_" + w.ticker), qt = q && (q.d && q.d.t || q.t); if (qt > t) t = qt; });
-        else { var o = cRaw(k); t = (o && o.t) || 0; }
-        if (t) txt = EN ? "as of " + hhmm(t) : hhmm(t) + " 기준";
+        if (k === "watch") a = pxAtAll((getList("watchlist") || []).slice(0, 8).map(function (w) { return cData("hq_" + w.ticker); }));
+        else { o = cRaw(k); a = o && o.t ? pxAt(o.t, o.t) : null; }
+        if (dl && a && a.txt) { d = delayTxt(a); if (dl.textContent !== d) dl.textContent = d; txt = a.live ? a.txt : ""; } // 카드마다 값을 받은 때로 판단. 종가는 날짜만 적음
+        else if (o && o.t && !dl) txt = asOf(o.t);
       }
       if (el.textContent !== txt) el.textContent = txt;
       el.hidden = !txt;
     });
   }
+  window.stampAll = stampAll; // 앱의 pollCards가 카드를 다시 받은 뒤 부름
 
   /* ---------- 상단 시세 띠 (지수·금리·달러·환율·원자재·코인) ---------- */
   function grp(name, ck, field) { var c = window._collected; if (c && c[name] != null) return c[name]; var d = cData(ck); return d ? d[field] : null; }
@@ -386,7 +385,8 @@
     var today = ymdNow(), list = [];
     (typeof ECON_EVENTS !== "undefined" ? ECON_EVENTS : []).forEach(function (x) { if (x && x.d >= today) list.push({ d: x.d, at: x.at, t: x.t, kind: "econ" }); });
     var y1 = new Date(); y1.setDate(y1.getDate() + 90);
-    mktDays(today, y1.toISOString().slice(0, 10)).forEach(function (x) { list.push({ d: x.d, t: "🇺🇸 " + x.t, kind: "mkt" }); });
+    // 한국의 새벽은 뉴욕의 어제: 아직 끝나지 않은 조기 마감은 오늘 일정으로 보임
+    var ny = nyClock.at(); mktDays(ny.date, y1.toISOString().slice(0, 10)).forEach(function (x) { if (x.d >= today || (x.d === ny.date && ny.day === "half" && (ny.k === "pre" || ny.k === "reg"))) list.push({ d: x.d < today ? today : x.d, t: "🇺🇸 " + x.t, kind: "mkt" }); });
     var em = window._earnCal || {};
     Object.keys(em).forEach(function (d) { if (d >= today) (em[d] || []).forEach(function (tk) { list.push({ d: d, t: tk + T(" 실적 발표", " earnings"), kind: "earn", tk: tk }); }); });
     try { (getList("mycal") || []).forEach(function (x) { if (x && x.d >= today) list.push({ d: x.d, t: x.title, kind: "mine" }); }); } catch (x) {}
@@ -634,9 +634,7 @@
   function pickName(x) { return !EN && x[2] ? x[2] : nameOf(x[0], x[1]); }
   function nameOf(sym, fb) { return typeof showName === "function" ? showName(sym, fb) : fb || sym; }
   function myQuote(sym) {
-    var c = typeof cGet === "function" && cGet("hq_" + sym);
-    if (c) return Promise.resolve(c);
-    return finApi("quote", { symbol: sym }).then(function (q) { try { cSet("hq_" + sym, q); } catch (x) {} return q; }).catch(function () { return null; });
+    return quoteOf(sym).catch(function () { return null; });
   }
   // 시세 제공사 한도(분당 60회)를 아끼려고 한 번에 4개씩만 요청
   function myQuotes(syms, each) {
@@ -763,7 +761,11 @@
     function on(k) { return off.indexOf(k) < 0; }
     function savePref() { try { localStorage.setItem("calPref", JSON.stringify({ v: view, off: off })); } catch (x) {} render(); }
     window.calView = function (v) { view = v; calQ = ""; savePref(); };
-    window.calKind = function (k) { off = on(k) ? off.concat(k) : off.filter(function (x) { return x !== k; }); savePref(); };
+    window.calKind = function (k) {
+      var kb = document.activeElement && document.activeElement.closest(".cv-legend"), b;
+      off = on(k) ? off.concat(k) : off.filter(function (x) { return x !== k; }); savePref();
+      if (kb && (b = document.querySelector(".cv-legend i." + k))) b.parentNode.focus(); // 다시 그려도 누른 단추에 초점이 남게
+    };
     window.calFind = function (v) { calQ = v; var el = document.getElementById("cvUp"); if (el) el.innerHTML = upHtml(); };
     function monday() { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; }
     // 목록에 넣을 일정: 월 보기는 가까운 8개, 주 보기는 이번 주 월~일, 목록은 앞으로 전부(검색 가능)
@@ -777,7 +779,7 @@
       var dm = window._divCal || {}; Object.keys(dm).forEach(function (d) { dm[d].forEach(function (x) { add(d, "div", x); }); });
       getList("mycal").forEach(function (e) { add(e.d, "mine", e); });
       var s = calQ.trim().toLowerCase();
-      if (view === "list" && s) up = up.filter(function (u) { var t = u.k === "econ" || u.k === "mkt" ? [u.e.t, u.e.c, u.e.note].join(" ") : u.k === "earn" ? u.e + " " + nameOf(u.e, "") + T(" 실적", " earnings") : u.k === "div" ? u.e.s + " " + nameOf(u.e.s, "") + T(" 배당", " dividend") : u.e.title + " " + (u.e.note || ""); return t.toLowerCase().indexOf(s) >= 0; });
+      if (view === "list" && s) up = up.filter(function (u) { var t = u.k === "econ" ? [u.e.t, u.e.c, u.e.note].join(" ") : u.k === "mkt" ? u.e.t + " " + u.e.note + (u.e.half ? " 조기마감 조기 폐장 단축 거래 half day" : " 휴장일 공휴일 휴일 쉬는 날 market holiday") : u.k === "earn" ? u.e + " " + nameOf(u.e, "") + T(" 실적", " earnings") : u.k === "div" ? u.e.s + " " + nameOf(u.e.s, "") + T(" 배당", " dividend") : u.e.title + " " + (u.e.note || ""); return t.toLowerCase().indexOf(s) >= 0; });
       up.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.e && a.e.at || 0) - (b.e && b.e.at || 0); }); if (view === "month") up = up.slice(0, 8);
       var groups = "", last = "";
       up.forEach(function (u) {
@@ -884,7 +886,7 @@
     var _tr = window.translateTitles, _az = null;
     function azureOn() {
       if (_az !== null) return Promise.resolve(_az);
-      return fetch("/api/translate?config=1").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+      return reqJson("/api/translate?config=1", undefined, 5000).then(function (r) { return r.d; }).catch(function () { return null; })
         .then(function (j) { _az = !!(j && j.azure); return _az; });
     }
     async function viaAzure(list) {
@@ -892,9 +894,8 @@
       for (var i = 0; i < list.length; i += 20) {
         var part = list.slice(i, i + 20);
         try {
-          var r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titles: part.map(function (x) { return x.title; }) }) });
-          var j = await r.json();
-          (j.items || []).forEach(function (t, k) { if (t) { part[k]._ko = t; changed = true; } });
+          var r = await reqJson("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ titles: part.map(function (x) { return x.title; }) }) }, 12000); // 서버의 제한은 7초
+          (r.d && r.d.items || []).forEach(function (t, k) { if (t) { part[k]._ko = t; changed = true; } });
         } catch (x) {}
       }
       return changed;

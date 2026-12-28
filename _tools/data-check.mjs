@@ -74,10 +74,14 @@ const near = (a, b, tol) => a != null && b != null && Math.abs(a / b - 1) <= tol
   ok("다음 개장은 주말·휴장일을 건너뜀", iso(N.at(Date.parse("2026-12-24T19:00Z")).open) === "2026-12-28T14:30" && iso(N.at(Date.parse("2026-12-31T22:00Z")).open) === "2027-01-04T14:30" && iso(N.at(Date.parse("2027-03-12T22:00Z")).open) === "2027-03-15T13:30");
   ok("가장 최근 개장", iso(N.lastOpen(Date.parse("2026-12-28T14:29Z"))) === "2026-12-24T14:30" && iso(N.lastOpen(Date.parse("2026-12-28T14:30Z"))) === "2026-12-28T14:30");
   const word = (s, en) => { const t = Date.parse(s + "Z"), x = N.text(N.at(t), en, t); return x.t + " / " + x.u; };
-  const bars = (base, ...a) => ({ chart: { result: [{ meta: { regularMarketPrice: base }, timestamp: a.map((x) => Date.parse(x[0] + "Z") / 1000), indicators: { quote: [{ close: a.map((x) => x[1]) }] } }] } }), X = (j, s) => extOf(j, Date.parse(s + "Z"));
+  const bars = (base, ...a) => ({ chart: { result: [{ meta: { regularMarketPrice: base }, timestamp: a.map((x) => Date.parse(x[0] + "Z") / 1000), indicators: { quote: [{ close: a.map((x) => x[1]) }] } }] } }), X = (j, s) => extOf(j, Date.parse(s + "Z")), split = bars(100, ["2026-12-28T12:05", 50]); split.chart.result[0].events = { splits: {} };
   const pm = X(bars(200, ["2026-12-24T20:00", 200], ["2026-12-28T12:00", 190], ["2026-12-28T12:05", null]), "2026-12-28T12:06");
   ok("프리마켓 가격: 마지막 거래가와 직전 종가 대비", pm && pm.k === "pre" && pm.price === 190 && pm.changePercent === -5 && pm.t === Date.parse("2026-12-28T12:00Z"), JSON.stringify(pm));
   ok("프리마켓 가격: 정규장·밤·아직 거래 없음이면 null", [X(bars(200, ["2026-12-28T15:00", 190]), "2026-12-28T15:00"), X(bars(200, ["2026-12-28T12:00", 190]), "2026-12-29T03:00"), X(bars(200, ["2026-12-24T20:00", 199]), "2026-12-28T10:00"), X(bars(200, ["2026-12-28T12:00", 190]), "2026-12-28T21:30")].every((x) => x === null));
+  ok("프리마켓 가격: 분할·병합 당일이면 null", X(split, "2026-12-28T12:06") === null && X(bars(0.11, ["2026-12-28T12:05", 3.2]), "2026-12-28T12:06") === null && X(bars(10, ["2026-12-28T12:05", 25]), "2026-12-28T12:06")?.changePercent === 150);
+  ok("없는 날짜는 거래일이 아님", N.isOpen("2026-12-28") && ["2026-13-45", "2026-11-31", "", undefined].every((d) => N.isOpen(d) === false));
+  const rt = (s) => iso(N.regT(Date.parse(s + "Z")));
+  ok("조기 마감일 시세 시각은 실제 마감 시각으로", rt("2026-12-24T21:00") === "2026-12-24T18:00" && rt("2026-12-24T17:30") === "2026-12-24T17:30" && rt("2026-12-23T21:00") === "2026-12-23T21:00" && rt("2026-12-28T15:00") === "2026-12-28T15:00");
   ok("장 상태 문구", word("2026-12-28T12:20", 0) === "프리마켓 / 개장까지 2시간 10분" && word("2026-12-24T16:00", 0) === "정규장 / 조기 마감까지 2시간" && word("2026-12-25T15:00", 0) === "크리스마스 휴장 / 다음 개장 월 23:30" && word("2026-12-26T15:00", 1) === "Closed for the weekend / Opens Mon 9:30 AM ET", word("2026-12-25T15:00", 0));
   // 장 시간 페이지의 휴장일 표(손으로 읽는 HTML)가 계산과 같은가. 올해가 표에 없으면 표를 새로 만들 때
   for (const [f, en] of [["market-hours.html", 0], ["en/market-hours.html", 1]]) {

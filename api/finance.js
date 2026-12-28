@@ -1,5 +1,6 @@
 // ASTRO IRON — 금융 데이터 서버의 입구: 요청 종류(type)에 따라 기능별 파일(_fin_*.js)로 나눠 보냄
 // 서버 함수 수를 늘리지 않으려고 주소는 /api/finance 하나로 유지. '_'로 시작하는 파일은 주소가 되지 않음
+import "../js/market-clock.js";
 import { liveAffiliate, sponsorBox } from "./_monetize.js";
 import { KEY, caller, divHist, divTtm, earnCal, fh, yahooJson, yahooQuote, yahooSearch, yahooSpark } from "./_fin_core.js";
 import { isClickbait, keywordNews, newsCategory, newsSentiment, worldHeat, worldNews } from "./_fin_news.js";
@@ -375,7 +376,7 @@ async function serve(req, res) {
       }
       case "quote": {
         if (!/^[A-Z0-9.]{1,6}$/.test(sym)) return res.status(400).json({ error: "티커는 영문·숫자 1~6자로 입력해 주세요." });
-        if (KEY) { try { const q = await fh(`/quote?symbol=${sym}`); if (q.c) { edge(res, 10, 10); return res.status(200).json({ symbol: sym, price: q.c, change: q.d, changePercent: q.dp, high: q.h, low: q.l, open: q.o, prevClose: q.pc, t: q.t ? q.t * 1000 : null }); } } catch { /* fallback */ } }
+        if (KEY) { try { const q = await fh(`/quote?symbol=${sym}`); if (q.c) { edge(res, 10, 10); return res.status(200).json({ symbol: sym, price: q.c, change: q.d, changePercent: q.dp, high: q.h, low: q.l, open: q.o, prevClose: q.pc, t: q.t ? nyClock.regT(q.t * 1000) : null }); } } catch { /* fallback */ } }
         const y = await yahooQuote(sym);
         if (y && y.price != null) edge(res, 10, 10);
         if (y) return res.status(200).json({ symbol: sym, price: y.price, change: y.change, changePercent: y.changePercent, high: y.high, low: y.low, open: y.open, prevClose: y.prevClose, t: y.t });

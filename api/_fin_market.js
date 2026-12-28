@@ -228,17 +228,18 @@ async function yahooMeta(sym) {
   return { price: m.regularMarketPrice, changePercent: prev ? ((m.regularMarketPrice - prev) / prev) * 100 : null, volume: m.regularMarketVolume ?? null };
 }
 // 프리마켓·애프터마켓의 마지막 거래가. 등락률은 직전 정규장 종가와 비교. 그 시간대가 아니거나 아직 거래가 없으면 null
+// 분할·병합 당일에는 야후의 직전 종가가 나누기 전 값일 때가 있어(2026-12-28 VTGN 등 5종목) 분할 표시가 있거나 세 배 넘게 차이 나면 보내지 않음
 function extOf(j, now) {
   const s = globalThis.nyClock.at(now), r = j?.chart?.result?.[0], base = r?.meta?.regularMarketPrice, c = r?.indicators?.quote?.[0]?.close || [];
   if ((s.k !== "pre" && s.k !== "post") || !base) return null;
   let i = c.length - 1; while (i >= 0 && c[i] == null) i--;
-  if (i < 0) return null;
+  if (i < 0 || r.events?.splits || c[i] > base * 3 || c[i] < base / 3) return null;
   const t = r.timestamp[i] * 1000, a = globalThis.nyClock.at(t);
   return a.k === s.k && a.date === s.date ? { k: s.k, price: c[i], change: c[i] - base, changePercent: ((c[i] - base) / base) * 100, t } : null;
 }
 async function extQuote(sym) {
   const k = globalThis.nyClock.at().k; if (k !== "pre" && k !== "post") return null;
-  return extOf(await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym.replace(".", "-"))}?range=1d&interval=5m&includePrePost=true`), Date.now());
+  return extOf(await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym.replace(".", "-"))}?range=1d&interval=5m&includePrePost=true&events=split`), Date.now());
 }
 let popCache = null, popAt = 0;
 async function popularRanking() {
