@@ -47,10 +47,11 @@ export async function allow(key, limit, windowSec, by = 1) {
   return memIncr(key, windowSec, by) <= limit;
 }
 
-// 로그인 없이 읽는 자료 주소용. 한도의 1/4(free)까지는 이 서버의 메모리로만 세어(저장소 사용량·지연 없음) 보통 이용자는 저장소를 거치지 않는다.
+// 로그인 없이 읽는 자료 주소용. 한도의 1/20(free)까지는 이 서버의 메모리로만 세어(저장소 사용량·지연 없음) 보통 이용자는 저장소를 거의 거치지 않는다.
+// 요청이 여러 서버로 나뉘면 서버마다 이만큼은 따로 통과하므로 크게 잡지 않는다
 // 그보다 많이 부르면 한도의 1/20씩 모아 서버 전체의 카운터에 더하고, 한도를 넘으면 그 시간 구간이 끝날 때까지 저장소에 묻지 않고 거절한다
 const reads = new Map(); // key → win: 시간 구간, n: 이 서버가 센 양, sent: 저장소에 알린 양, all: 서버 전체의 합, shut: 한도를 넘음
-export async function allowRead(key, limit, windowSec, by = 1, free = limit / 4) {
+export async function allowRead(key, limit, windowSec, by = 1, free = limit / 20) {
   const win = Math.floor(Date.now() / 1000 / windowSec);
   let c = reads.get(key); if (!c || c.win !== win) c = { win, n: 0, sent: 0, all: 0, shut: false };
   reads.delete(key); reads.set(key, c); if (reads.size > MEM_MAX) reads.delete(reads.keys().next().value);

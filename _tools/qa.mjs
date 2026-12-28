@@ -174,11 +174,13 @@ async function guard() {
   g = await call(soc, { q: { p: "kakao", code: "c", state: "s" }, cookie: "as_state=kakao.en.s" }); rec("로그인 회사가 응답하지 않으면 실패 안내로 돌아옴", g.code === 302 && /\/en\/#loginerr=failed/.test(g.head.location) && Date.now() - t0 < 3000 ? "" : g.code + " " + g.head.location);
   process.env.UPSTASH_REDIS_REST_URL = "https://redis.test"; process.env.UPSTASH_REDIS_REST_TOKEN = "t";
   const rl = await import("../api/_ratelimit.js?redis"); hits = []; const ok1 = await rl.allow("k", 1, 60), ok2 = await rl.allow("k", 1, 60); rec("횟수 저장소가 멈춰도 메모리로 계속 셈", ok1 && !ok2 && hits.length === 2 ? "" : [ok1, ok2, hits.length].join("/"));
-  hits = []; for (let i = 0; i < 25; i++) await rl.allowRead("r", 100, 60); rec("적게 쓰는 사람은 저장소를 거치지 않음", hits.length === 0 ? "" : hits.length + "회"); await rl.allowRead("r", 100, 60); rec("많이 쓰면 서버 전체가 함께 셈", hits.length === 1 ? "" : hits.length + "회");
+  hits = []; for (let i = 0; i < 5; i++) await rl.allowRead("r", 100, 60); rec("적게 쓰는 사람은 저장소를 거치지 않음", hits.length === 0 ? "" : hits.length + "회"); await rl.allowRead("r", 100, 60); rec("많이 쓰면 서버 전체가 함께 셈", hits.length === 1 ? "" : hits.length + "회");
   { // 서버 두 대가 저장소(가짜)를 함께 쓸 때
     const kv = new Map(), row = JSON.stringify({ t: Date.now(), ok: true, ms: 900, model: "secret-model" }); plan = (u, o) => { const c = JSON.parse(o.body || "[]"); if (c[0] === "INCRBY") { kv.set(c[1], (kv.get(c[1]) || 0) + +c[2]); return J({ result: kv.get(c[1]) }); } return J({ result: c[0] === "LRANGE" ? [row] : 1 }); };
     const two = await import("../api/_ratelimit.js?redis2"), round = async (n) => { let ok = 0; for (let i = 0; i < n; i++) for (const s of [rl, two]) if (await s.allowRead("b", 100, 60)) ok++; return ok; }; hits = []; const pass = await round(90), sent = hits.length, more = await round(50);
     rec("서버가 여러 대여도 한도 근처에서 막힘", pass >= 95 && pass <= 110 && !more ? "" : pass + "번, 그 뒤 " + more + "번", pass + "번/100번"); rec("저장소에는 모아서 적고, 막힌 뒤에는 묻지 않음", sent <= 25 && hits.length === sent ? "" : sent + "회, 막힌 뒤 " + (hits.length - sent) + "회", sent + "회");
+    const many = await Promise.all(Array.from({ length: 18 }, (_, i) => import("../api/_ratelimit.js?many" + i))); let through = 0; for (let i = 0; i < 40; i++) for (const s of many) if (await s.allowRead("m", 120, 60)) through++;
+    rec("서버 18대가 나눠 받아도 한도의 두 배 전에 막힘", through >= 120 && through < 240 ? "" : through + "번/120번", through + "번/120번");
     const st = (await import("../api/ai.js?stats")).default; g = await call(st, { q: { stats: "1" } }); const all = await call(st, { q: { stats: "1" }, auth: "right-secret" }); rec("누구나 보는 AI 기록에는 모델 이름이 없음", g.body.stats && g.body.stats.runs === 1 && !/secret-model/.test(JSON.stringify(g.body)) && /secret-model/.test(JSON.stringify(all.body)) ? "" : JSON.stringify([g.body, all.body]).slice(0, 160));
   }
 
