@@ -12,6 +12,7 @@
 //  - 알림 발송 주소(/api/push-daily, /api/push-earnings)는 절대 부르지 않는다.
 //  - 외부 시세 API 한도(Finnhub 분당 60회)를 넘지 않도록 요청을 순서대로, 간격을 두고 보낸다.
 //  - 상태를 바꾸는 요청(결제·코드 입력·글쓰기)은 보내지 않는다.
+//  - AI를 부르지 않고(바로 가짜 답), 광고·통계 코드도 불러오지 않는다(quiet). 한국어 뉴스 화면은 열기만 해도 제목 번역을 AI에 맡긴다.
 import { spawn } from "node:child_process";
 import { readFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -129,6 +130,17 @@ const CHROME = [process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/Applica
 const B_PAGES = ["/", "/en/", "/#map", "/stocks/nvda.html", "/calendar", "/tour.html", "/advertise.html"];
 const THIRD = /googlesyndication|doubleclick|google-analytics|googletagmanager|adtrafficquality|fundingchoices|gstatic/;
 
+// 시험 방문이 운영의 AI 무료 횟수·성공 기록, 광고, 방문 통계에 섞이지 않게. AI를 쓰지 않는 요청(규칙으로 계산한 지표, 저장된 답)은 그대로 보냄
+const NO_ADS = ["*googlesyndication*", "*doubleclick*", "*google-analytics*", "*googletagmanager*"];
+const NO_AI = Buffer.from(JSON.stringify({ aiUnavailable: true, error: "시험 중에는 AI를 부르지 않아요." })).toString("base64");
+async function quiet(c) {
+  c.on((m) => {
+    if (m.method !== "Fetch.requestPaused") return;
+    const { requestId, request: q } = m.params, asks = q.method === "POST" && !/"(dataOnly|cacheOnly)":true/.test(q.postData || "");
+    c.send(asks ? "Fetch.fulfillRequest" : "Fetch.continueRequest", asks ? { requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }], body: NO_AI } : { requestId }).catch(() => {});
+  });
+  await c.send("Network.enable"); await c.send("Network.setBlockedURLs", { urls: NO_ADS }); await c.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/ai*" }] });
+}
 function cdpConnect(url) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url); let id = 0; const pend = new Map(), subs = [];
@@ -165,7 +177,7 @@ async function browserChecks() {
           const u = m.params.response.url; (THIRD.test(u) ? warn : bad).push(m.params.response.status + " " + u.slice(0, 110));
         }
       });
-      await c.send("Runtime.enable"); await c.send("Network.enable"); await c.send("Page.enable");
+      await c.send("Runtime.enable"); await quiet(c); await c.send("Page.enable");
       await c.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 768 });
       const loaded = new Promise((r) => c.on((m) => m.method === "Page.loadEventFired" && r()));
       const went = await c.send("Page.navigate", { url: BASE + p });
@@ -203,7 +215,7 @@ async function flowChecks() {
     const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
     const c = await cdpConnect(t.webSocketDebuggerUrl); const errs = [];
     c.on((m) => { if (m.method === "Runtime.exceptionThrown") errs.push((m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split("\n")[0].slice(0, 120)); });
-    await c.send("Runtime.enable"); await c.send("Page.enable");
+    await c.send("Runtime.enable"); await quiet(c); await c.send("Page.enable");
     await c.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     const ev = async (expression) => { const r = await c.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description || r.exceptionDetails.text).split("\n")[0]); return r.result.value; };
     const nav = async (path) => { const l = new Promise((r) => c.on((m) => m.method === "Page.loadEventFired" && r())); await c.send("Page.navigate", { url: BASE + path }); await Promise.race([l, sleep(20000)]); await sleep(1200); };
@@ -481,10 +493,10 @@ async function flowChecks() {
             await nav(pre + p); if (!(await waitFor(ok))) return p + " 화면이 안 뜸"; await sleep(400); const w = await ev("document.documentElement.scrollWidth"); if (w > 321) return p + " 화면이 옆으로 넘침: " + w + "px";
             if (p === "/#calc") { const no = await ev(`[...document.querySelectorAll("#app input")].filter(i=>!(i.labels&&i.labels[0]&&i.labels[0].innerText.trim())).length`); if (no) return "이름 없는 계산기 칸 " + no + "개"; await setIn("r_buy", "180"); await setIn("r_sell", "200"); await setIn("r_qty", "10"); await clickOn("calcReturn()"); if (!/200/.test(await ev(`document.getElementById("r_out").innerText`))) return "수익률 계산이 안 됨"; }
           }
-          await c.send("Network.enable"); await c.send("Network.setBlockedURLs", { urls: ["*/js/app-*"] }); // 앱 파일이 늦을 때
+          await c.send("Network.setBlockedURLs", { urls: ["*/js/app-*", ...NO_ADS] }); // 앱 파일이 늦을 때
           await nav(pre + "/stock/NVDA"); const v = await ev(`[getComputedStyle(document.querySelector("#app>*")).visibility,document.title]`); if (v[0] !== "hidden" || !/^NVDA/.test(v[1])) return "앱이 뜨기 전에 홈 글이 보임: " + v;
           await sleep(7600); if ((await ev(`getComputedStyle(document.querySelector("#app>*")).visibility`)) !== "visible") return "앱을 못 불러와도 글이 계속 가려짐";
-        } finally { await c.send("Network.setBlockedURLs", { urls: [] }); await c.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); }
+        } finally { await c.send("Network.setBlockedURLs", { urls: NO_ADS }); await c.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); }
       });
       await flow(`${lang} 관심종목 순서·그룹, % 알림 계산·수정`, async () => {
         await nav(pre + "/#watchlist");

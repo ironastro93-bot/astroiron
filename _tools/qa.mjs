@@ -275,7 +275,11 @@ async function browser() {
   if (!ok) throw new Error("브라우저가 켜지지 않음(메모리 부족일 수 있음)");
   const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json(), ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r, x) => { ws.onopen = r; ws.onerror = x; });
   let id = 0; const wait = new Map(), errs = [], reqs = [];
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { const w = wait.get(d.id); wait.delete(d.id); if (w) d.error ? w[1](new Error(d.error.message)) : w[0](d.result); } else if (d.method === "Runtime.exceptionThrown") errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text).split("\n")[0].slice(0, 120)); else if (d.method === "Network.requestWillBeSent") reqs.push(d.params.request.url); };
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { const w = wait.get(d.id); wait.delete(d.id); if (w) d.error ? w[1](new Error(d.error.message)) : w[0](d.result); } else if (d.method === "Runtime.exceptionThrown") errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text).split("\n")[0].slice(0, 120)); else if (d.method === "Network.requestWillBeSent") reqs.push(d.params.request.url);
+    else if (d.method === "Fetch.requestPaused") { // AI 요청에는 바로 가짜 답(운영의 무료 횟수·성공 기록에 시험이 섞이지 않게). AI를 쓰지 않는 요청은 그대로 보냄
+      const { requestId, request: q } = d.params, asks = q.method === "POST" && !/"(dataOnly|cacheOnly)":true/.test(q.postData || "");
+      send(asks ? "Fetch.fulfillRequest" : "Fetch.continueRequest", asks ? { requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }], body: Buffer.from('{"aiUnavailable":true,"error":"test"}').toString("base64") } : { requestId }).catch(() => {});
+    } };
   const send = (method, params = {}) => new Promise((r, x) => { wait.set(++id, [r, x]); ws.send(JSON.stringify({ id, method, params })); });
   const ev = async (e) => { const r = await send("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description || r.exceptionDetails.text).split("\n")[0]); return r.result.value; };
   const until = async (e, ms = 12000) => { const end = Date.now() + ms; while (Date.now() < end) { try { const v = await ev(e); if (v) return v; } catch { /* 불러오는 중 */ } await sleep(200); } return null; };
@@ -283,6 +287,7 @@ async function browser() {
   const size = (w, h = 850) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1000 });
   for (const m of ["Page", "Runtime", "Network"]) await send(m + ".enable");
   await send("Network.setBlockedURLs", { urls: ["*googlesyndication*", "*doubleclick*", "*google-analytics*", "*googletagmanager*"] }); // 광고·통계에 시험 방문이 섞이지 않게
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/ai*" }] });
   return { send, ev, until, go, size, errs, reqs };
 }
 const PX = "(()=>{const e=document.getElementById('hdrPx');return e&&/\\$[\\d,.]+/.test(e.textContent)})()";
