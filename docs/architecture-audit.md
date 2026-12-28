@@ -76,7 +76,7 @@ flowchart LR
 | `/api/me`, `/api/pay`, `/api/redeem` | 이용권 확인, 결제 확인(새 판매 닫힘), 코드 | Firebase 토큰, 서명 |
 | `/api/push-daily`, `/api/push-earnings` | 알림 발송 | `CRON_SECRET` (**확인용으로도 부르지 않음**) |
 
-`_`로 시작하는 19개 파일은 주소가 없는 모듈이다: 공통 요청·캐시 `_fin_core`, 시세 `_fin_live`·`_fin_market`, 종목 `_fin_stock`, 계산식 `_metrics`, AI 사실 확인 `_trust`, 요청 제한 `_ratelimit`, 제휴 `_monetize`, HTML 틀 `_fin_html` 등.
+`_`로 시작하는 21개 파일은 주소가 없는 모듈이다: 공통 요청·캐시 `_fin_core`, 시세 `_fin_live`·`_fin_market`, 종목 `_fin_stock`, 계산식 `_metrics`, AI 사실 확인 `_trust`, 요청 제한 `_ratelimit`, 해외 중앙은행 일정 `_cb_dates`, 결제 `_pay`, 제휴 `_monetize`, HTML 틀 `_fin_html` 등.
 
 ### 캐시 시간(초, 새 값 / 오래된 값을 잠시 허용)
 | 자료 | 시간 |
@@ -92,8 +92,19 @@ flowchart LR
 - 실패·빈 응답은 저장하지 않거나 짧게 둔다. 시간은 장이 열렸는지와 관계없이 같다.
 - Finnhub는 전체 합쳐 분당 60회라 `fh()`가 같은 요청을 묶고, 실패하면 Redis의 마지막 값을 쓴다. Yahoo는 한 번 더 시도하고(0.25~0.5초 무작위 간격) 다른 서버로 바꾼다.
 
+### 요청 제한(`_ratelimit.js`, 한 사람 기준)
+| 주소 | 한도 |
+|---|---|
+| `/api/finance`와 서버가 만드는 쪽 | 1분에 900점(자료 3점, 쪽 1점, 공유 그림 15점). 넘으면 429 |
+| 저장된 값이 없어 Finnhub에 새로 묻는 것(쪽·AI 포함) | 1분에 45번(서버가 여러 대여도 합쳐서 셈). 넘으면 저장된 값이나 빈 값 |
+| `/api/macro` | 1분에 120번 |
+| `/api/ai` | 무료 하루 5번, 10초에 12번 |
+| `/api/translate` | 10분에 60번, 하루 15만 자 |
+| `/api/pay` | 1시간에 60번. 결과를 모르는 결제의 조회는 1시간에 30번 |
+| `/api/redeem` | 1시간에 10번 |
+
 ### Redis 이름
-`live1:` 시세, `fh1:` Finnhub, `ai4:` 같은 날 공유하는 종목 해석, `ai:run`·`ai:err` 성공·실패 기록, `cost:` AI 사용량, `rl:` 횟수, `ent:`·`pay:` 이용권, `aff:` 제휴 클릭 합계.
+`live1:` 시세, `fh1:` Finnhub, `ai4:` 같은 날 공유하는 종목 해석, `ai:run`·`ai:err` 성공·실패 기록, `cost:` AI 사용량, `rl:` 횟수, `paid:`(지급 기록)·`ent:`(예전 방식) 이용권, `pend:` 결과를 아직 모르는 결제, `order:` 주문(그때의 금액·기간), `pay:` 승인 기록, `aff:` 제휴 클릭 합계.
 
 ## 5. 환경변수(이름만, 값은 Vercel에만 있음)
 
@@ -117,4 +128,4 @@ flowchart LR
 2. `state`와 `window.*` 전역에 기대는 곳이 많아 이름을 바꾸면 `home.js`·`paper`·`portfolio`가 함께 깨질 수 있다. 바꾸기 전에 네 파일을 모두 찾는다.
 3. Finnhub 무료 한도(분당 60회)는 서비스 전체가 함께 쓴다. 종목마다 따로 부르는 화면을 만들지 않고 한꺼번에 받는 `quotes`를 쓴다.
 4. 옛 지도 파일 `worldmap.js`(283KB)는 배포되지만 쓰는 곳이 없다. 이용자가 받지는 않는다.
-5. 손으로 적은 날짜 목록은 해가 바뀌면 빈다. 휴장일은 계산하거나 2027~2028년까지 있지만 해외 중앙은행 일정은 2026-12-21에서 끝났다([발견 N-2](ASTROIRON_AUDIT.md)).
+5. 손으로 적은 날짜 목록은 해가 바뀌면 빈다. 휴장일은 계산하거나 2027~2028년까지 있지만 해외 중앙은행 일정은 `api/_cb_dates.js`에 은행이 공개한 2027년 날짜까지 있다. 앞으로의 일정이 비면 `health.mjs`가 알리고, 은행 사이트와의 대조는 `data-check.mjs --cal`로 한다.

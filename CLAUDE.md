@@ -23,13 +23,15 @@
 |---|---|
 | 앱 원본, `home.js`, `account.js`, `track.js`, `app.css`를 고친 뒤 | `node _tools/stamp-assets.js` |
 | 빠른 핵심 검사(커밋할 때 훅이 자동 실행) | `node .claude/hooks/guard.mjs check` |
-| 인터넷 없이 하는 시험 | `node _tools/data-check.mjs --unit`, `node _tools/userdata-check.mjs`, `node _tools/qa.mjs ai` |
+| 인터넷 없이 하는 시험 | `node _tools/data-check.mjs --unit`, `node _tools/userdata-check.mjs`, `node _tools/qa.mjs ai`, `node _tools/qa.mjs guard`(요청 제한·시간 제한·점검 기능 잠금), `node _tools/qa.mjs pay`(결제 확인·이용권, 가짜 Toss) |
 | 로컬에서 열기 | `node _tools/serve.mjs` → http://localhost:5178 (서버 코드를 고쳤으면 `--api local`) |
-| 화면·기능 흐름 | `node _tools/smoke.mjs --no-http --browser --flows --base http://localhost:5178` |
+| 화면·기능 흐름 | `node _tools/smoke.mjs --no-http --browser --flows --base http://localhost:5178` (한 흐름만: `--only "뒤로가기"`) |
+| 중앙은행 일정을 각 은행 사이트와 대조 | `node _tools/data-check.mjs --cal` |
+| 올리기 전 GitHub 시험 | 작업 브랜치를 올리면 '배포 전 시험'(`.github/workflows/test.yml`)이 저절로 돈다. 통과한 뒤 `main`에 올린다 |
 | 운영 자료·속도·검색·보안 | `node _tools/health.mjs`, `_tools/data-check.mjs`, `_tools/audit.mjs`, `_tools/seo-check.mjs`, `_tools/security-check.mjs` |
 
 - 한국어·영어, 휴대폰(390px)·PC(1280px)를 모두 본다. 숫자가 바뀌는 수정은 원자료와 대조한다.
-- 오래 걸리는 검사는 언어별(`--lang ko|en`)로 나눠 동시에 돌린다.
+- 오래 걸리는 검사는 언어(`--lang ko|en`)와 조각(`--part 1/4`)으로 나눠 동시에 돌린다.
 - Git Bash에서 `/`, `/en/` 같은 인자는 Windows 경로로 바뀐다. 앞에 `MSYS_NO_PATHCONV=1`을 붙인다.
 
 ## 작업 순서

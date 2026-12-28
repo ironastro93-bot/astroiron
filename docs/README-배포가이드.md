@@ -12,7 +12,7 @@
 > ⚠️ zip 안의 `ironastro/` 폴더째가 아니라 **그 안의 파일들이 사이트 루트**가 되어야 합니다(`/index.html`, `/api/ai.js`).
 
 ### 배포 직후 확인 (1분)
-1. `https://astroiron.com/api/ai?diag=1` 접속 → `nvidiaTest.chosen`에 모델명이 뜨면 **AI 정상**.
+1. `https://astroiron.com/api/ai` 접속 → `ready:true`이면 **AI 키가 연결된 상태**. 실제로 답하는지는 종목 화면의 AI 분석이나 `node _tools/health.mjs`로 확인. (모델별 점검 `?diag=1`은 `CRON_SECRET`이 있어야 열림)
 2. `ok:false`(후보 전부 불가)라면 → Vercel 환경변수 **`NVIDIA_MODEL`** 에 [build.nvidia.com/models](https://build.nvidia.com/models)의 현재 제공 모델 ID를 넣고 재배포. (콤마로 여러 개 가능)
 3. (권장) **`ANTHROPIC_API_KEY`** 등록 시 NVIDIA 전체 장애에도 폴백 → 재발 방지.
 
