@@ -6,7 +6,7 @@
 // 읽기 전용. Finnhub 한도(분당 60회)를 넘지 않게 종목을 두 개씩만 확인. 알림 발송 주소는 부르지 않음
 import { bigMoveDays, closeMs, countBreadth, metricIssues, rankNews, quoteStale, valuation, zoneToMs } from "../api/_metrics.js";
 import { CB_BANKS, cbGaps, worldCalendar } from "../api/_cb_dates.js";
-import { divTtm } from "../api/_fin_core.js";
+import { divTtm, prevOf, sparkVal } from "../api/_fin_core.js";
 import fs from "node:fs";
 import "../js/market-clock.js";
 import { extOf } from "../api/_fin_market.js";
@@ -79,6 +79,15 @@ const near = (a, b, tol) => a != null && b != null && Math.abs(a / b - 1) <= tol
   ok("프리마켓 가격: 마지막 거래가와 직전 종가 대비", pm && pm.k === "pre" && pm.price === 190 && pm.changePercent === -5 && pm.t === Date.parse("2026-12-28T12:00Z"), JSON.stringify(pm));
   ok("프리마켓 가격: 정규장·밤·아직 거래 없음이면 null", [X(bars(200, ["2026-12-28T15:00", 190]), "2026-12-28T15:00"), X(bars(200, ["2026-12-28T12:00", 190]), "2026-12-29T03:00"), X(bars(200, ["2026-12-24T20:00", 199]), "2026-12-28T10:00"), X(bars(200, ["2026-12-28T12:00", 190]), "2026-12-28T21:30")].every((x) => x === null));
   ok("프리마켓 가격: 분할·병합 당일이면 null", X(split, "2026-12-28T12:06") === null && X(bars(0.11, ["2026-12-28T12:05", 3.2]), "2026-12-28T12:06") === null && X(bars(10, ["2026-12-28T12:05", 25]), "2026-12-28T12:06")?.changePercent === 150);
+  // 등락률의 기준이 되는 직전 종가(실제 값: 2026-12-24 필립모리스 배당락 1.60달러·조기 마감, 코인베이스 조기 마감)
+  const pv = (p, ev) => prevOf({ meta: { chartPreviousClose: p }, events: ev }), sec = (s) => Date.parse(s + "Z") / 1000;
+  ok("직전 종가: 배당락일은 배당을 되돌리고 분할한 날은 비움", Math.abs(pv(182.27, { dividends: { a: { amount: 1.6 } } }) - 183.87) < 1e-9 && pv(342.43) === 342.43 && pv(1, { splits: {} }) === null && prevOf(null) === null);
+  const row = (y, ...c) => ({ chartPreviousClose: y, timestamp: c.map((v, i) => sec("2026-12-24T18:00") - 300 * (c.length - 1 - i)), close: c }), pmv = sparkVal(row(182.27, 184.2, null, 184.78), { "2026-12-23": 183.87, "2026-12-24": 184.37 });
+  ok("목록 시세: 끝난 날은 공식 종가, 등락률은 배당 조정 없는 종가와 비교", pmv.price === 184.37 && pmv.changePercent.toFixed(2) === "0.27" && pmv.spark.length === 2, JSON.stringify(pmv));
+  const live = sparkVal(row(98.23, 101.67, 101.26), { "2026-12-23": 98.23 }), gap = sparkVal(row(98.23, 101.26), {}), coin = sparkVal(row(100, 101), undefined);
+  ok("목록 시세: 장중이거나 일봉이 비어 있으면 마지막 값과 야후의 직전 종가", live.price === 101.26 && live.changePercent.toFixed(2) === "3.08" && gap.changePercent.toFixed(2) === "3.08" && coin.changePercent === 1);
+  const sp = sparkVal(row(0.126, 2.4), { "2026-12-23": 2.52 }), sp2 = sparkVal(row(0.126, 2.4), {});
+  ok("목록 시세: 분할한 날은 지금 값에 가까운 종가와 비교하고, 세 배 넘게 어긋나면 비움", sp.changePercent.toFixed(1) === "-4.8" && sp2.price === 2.4 && sp2.changePercent === null, JSON.stringify([sp, sp2]));
   ok("없는 날짜는 거래일이 아님", N.isOpen("2026-12-28") && ["2026-13-45", "2026-11-31", "", undefined].every((d) => N.isOpen(d) === false));
   const rt = (s) => iso(N.regT(Date.parse(s + "Z")));
   ok("조기 마감일 시세 시각은 실제 마감 시각으로", rt("2026-12-24T21:00") === "2026-12-24T18:00" && rt("2026-12-24T17:30") === "2026-12-24T17:30" && rt("2026-12-23T21:00") === "2026-12-23T21:00" && rt("2026-12-28T15:00") === "2026-12-28T15:00");
@@ -137,6 +146,11 @@ if (!process.argv.includes("--unit") && !process.argv.includes("--cal")) {
     ok(s + " 공시가 그날 구간 안에 있음", b.days.every((x) => x.filings.every((f) => f.at > closeMs(x.prev) && f.at <= closeMs(x.d))));
     ok(s + " 최근 거래일 등락률이 화면 시세와 같음", !!q && Math.abs(b.last.pct - q.changePercent) < 0.3, b.last.d + " " + b.last.pct + " / " + (q && q.changePercent));
   }));
+  { // 목록(야후)과 종목 화면(Finnhub)이 같은 값인가. 배당락일과 조기 마감일에 어긋난 적이 있음(2026-12-24)
+    const L = ["SPY", "AAPL", "MSFT", "JPM", "KO", "PM", "XLE", "COIN"], [b, ...q] = await Promise.all([json("/api/finance?type=quotes&symbols=" + L.join()), ...L.map((s) => json("/api/finance?type=quote&symbol=" + s))]);
+    const v = (x) => (x ? x.price + "/" + (x.changePercent == null ? "—" : x.changePercent.toFixed(2) + "%") : "없음"), bad = L.filter((s, i) => { const a = b?.quotes?.[s], c = q[i]; return !(a && c && near(a.price, c.price, 0.004) && Math.abs(a.changePercent - c.changePercent) < 0.3); });
+    ok("목록과 종목 화면의 가격·등락률이 같음", !bad.length, bad.map((s) => s + " " + v(b?.quotes?.[s]) + " ↔ " + v(q[L.indexOf(s)])).join(", "));
+  }
   const N = (s) => { const m = String(s ?? "").replace(/,/g, "").match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; };
   const [scr, etf, div] = await Promise.all([get("/screener"), get("/etf"), get("/dividends")]);
   const tbl = (h) => { try { return JSON.parse(h.match(/id="tbl-data">([\s\S]*?)<\/script>/)[1]).rows; } catch { return []; } };

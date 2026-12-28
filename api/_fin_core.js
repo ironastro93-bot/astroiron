@@ -1,5 +1,6 @@
 // 공통: 외부 요청(Finnhub·Yahoo)·시간 제한 (api/finance.js에서 분리)
 import { AsyncLocalStorage } from "node:async_hooks";
+import "../js/market-clock.js";
 import { allowRead } from "./_ratelimit.js";
 
 // ASTRO IRON — 금융 데이터 서버 (Finnhub + Yahoo + SEC EDGAR)
@@ -150,21 +151,34 @@ async function yahooJson(url) {
   return last && Date.now() - last.t < ttl ? last.j : null;
 }
 
+// ── 등락률의 기준이 되는 종가 ──
+// 야후의 chartPreviousClose는 배당락일이면 배당만큼 깎여 있어(2026-12-24 PM 183.87 → 182.27) 그대로 쓰면 등락률이 종목 화면보다 높게 나온다.
+// chart 응답(events=div|split)은 그날 배당을 더해 되돌리고, 분할한 날은 나누기 전 값일 때가 있어 비운다.
+const EV = "&events=div%7Csplit";
+function prevOf(r) {
+  const p = r?.meta?.chartPreviousClose ?? r?.meta?.previousClose ?? null;
+  return p == null || r.events?.splits ? null : Object.values(r.events?.dividends || {}).reduce((a, x) => a + (+x.amount || 0), p);
+}
+// spark 응답에는 배당이 없고, 조기 마감일의 마지막 5분 값에는 마감 뒤 거래가 섞인다(2026-12-24 COIN 101.26 ↔ 공식 종가 101.72).
+// 그래서 끝난 거래일의 공식 종가(배당으로 조정하지 않은 일봉)를 거래일마다 한 번 받아 둔다. 비어 있으면 10분 뒤에 다시 묻고 그동안은 야후 값을 쓴다.
+const PLAIN = /^[A-Z]{1,6}(-[A-Z]{1,2})?$/, _days = new Map(); // 종목 → {ok: 받아 둔 마지막 거래일, at, c: {날짜: 종가}}. 코인·환율·선물은 빼고
+const prevTD = (d) => { do d = new Date(Date.parse(d + "T12:00:00Z") - 864e5).toISOString().slice(0, 10); while (!nyClock.isOpen(d)); return d; };
+const doneDay = (now) => { const d = nyClock.at(now).date; return nyClock.isOpen(d) && nyClock.openAt(d) + (nyClock.info(d).k === "half" ? 3.5 : 6.5) * 36e5 + 12e5 <= now ? d : prevTD(d); }; // 마감 20분 뒤부터 끝난 날로 봄
+function sparkVal(row, days) {
+  const c = row.close || [], ok = c.map((v, i) => i).filter((i) => c[i] != null && !isNaN(c[i])), closes = ok.map((i) => c[i]), t = row.timestamp?.[ok.at(-1)], y = row.previousClose ?? row.chartPreviousClose ?? null;
+  const day = days && t ? _etDay(t * 1000) : "", on = day && nyClock.isOpen(day), raw = on ? days[prevTD(day)] ?? null : null;
+  const price = (on ? days[day] : null) ?? (closes.length ? closes[closes.length - 1] : y);
+  // 두 값이 20% 넘게 다르면 분할한 날이므로 지금 값에 가까운 쪽. 그래도 세 배 넘게 차이 나면 등락률을 비움
+  const prev = raw == null || y == null ? raw ?? y : Math.abs(raw / y - 1) < 0.2 || Math.abs(price / raw - 1) < Math.abs(price / y - 1) ? raw : y;
+  return { price, changePercent: price != null && prev && price < prev * 3 && price > prev / 3 ? ((price - prev) / prev) * 100 : null, spark: closes.slice(-20) };
+}
 // Yahoo spark는 한 번에 10개 제한 → 10개씩 나눠 호출
 async function sparkOne(symbols) {
-  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/spark?symbols=${encodeURIComponent(symbols.join(","))}&range=1d&interval=5m`);
-  const out = {};
-  if (!j) return out;
-  const rows = Array.isArray(j?.spark?.result) ? Object.fromEntries(j.spark.result.map((x) => [x.symbol, x])) : j;
-  for (const s of symbols) {
-    const row = rows[s];
-    if (!row) { out[s] = { price: null, changePercent: null, spark: [] }; continue; }
-    const closes = (row.close || []).filter((c) => c != null && !isNaN(c));
-    const price = closes.length ? closes[closes.length - 1] : (row.chartPreviousClose ?? null);
-    const prev = row.previousClose ?? row.chartPreviousClose ?? null;
-    const changePercent = price != null && prev ? ((price - prev) / prev) * 100 : null;
-    out[s] = { price, changePercent, spark: closes.slice(-20) };
-  }
+  const get = async (list, range, interval) => { const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/spark?symbols=${encodeURIComponent(list.join(","))}&range=${range}&interval=${interval}`); return Array.isArray(j?.spark?.result) ? Object.fromEntries(j.spark.result.map((x) => [x.symbol, x])) : j; };
+  const now = Date.now(), last = doneDay(now), need = symbols.filter((s) => { const d = _days.get(s); return PLAIN.test(s) && !(d && (d.ok === last || now - d.at < 6e5)); });
+  const [rows, bars] = await Promise.all([get(symbols, "1d", "5m"), need.length ? get(need, "5d", "1d") : null]), out = {};
+  if (bars) { if (_days.size > 3000) _days.clear(); for (const s of need) { const c = {}; (bars[s]?.timestamp || []).forEach((t, i) => { const d = _etDay(t * 1000); if (bars[s].close?.[i] != null && d <= last) c[d] = bars[s].close[i]; }); _days.set(s, { ok: c[last] != null ? last : "", at: now, c }); } }
+  if (rows) for (const s of symbols) out[s] = rows[s] ? sparkVal(rows[s], _days.get(s)?.c) : { price: null, changePercent: null, spark: [] };
   return out;
 }
 async function yahooSpark(symbols) {
@@ -178,10 +192,10 @@ async function yahooSpark(symbols) {
 
 // 단일 종목 시세 (chart meta)
 async function yahooQuote(sym) {
-  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d`); // range=1d → chartPreviousClose = 직전 거래일 종가 (5d면 5일 전 종가가 잡힘)
-  const m = j?.chart?.result?.[0]?.meta;
+  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d${EV}`); // range=1d → chartPreviousClose = 직전 거래일 종가 (5d면 5일 전 종가가 잡힘)
+  const r = j?.chart?.result?.[0], m = r?.meta;
   if (!m || m.regularMarketPrice == null) return null;
-  const prev = m.chartPreviousClose ?? m.previousClose ?? null;
+  const prev = prevOf(r);
   const price = m.regularMarketPrice;
   return { price, change: prev != null ? price - prev : null, changePercent: prev ? ((price - prev) / prev) * 100 : null,
     high: m.regularMarketDayHigh ?? null, low: m.regularMarketDayLow ?? null, open: m.regularMarketOpen ?? null, prevClose: prev, t: m.regularMarketTime ? m.regularMarketTime * 1000 : null, name: m.shortName || m.longName || sym };
@@ -212,4 +226,4 @@ function divTtm(divs, price) {
   const ttm = l.reduce((s, x) => s + x.a, 0);
   return { ttm, n, freq: n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1, yld: price > 0 ? (ttm / price) * 100 : null };
 }
-export { caller, earnCal, divHist, divTtm, KEY, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, fhLive, shareGet, shareSet, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };
+export { caller, earnCal, divHist, divTtm, EV, KEY, prevOf, sparkVal, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, fhLive, shareGet, shareSet, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };
