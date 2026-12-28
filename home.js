@@ -295,7 +295,7 @@
   }
   /* ---------- 자산군 묶음: 금리 / 환율 / 원자재 / 변동성·코인 ---------- */
   function atOf(rows) { var t = 0; rows.forEach(function (r) { if (r.at && r.at > t) t = r.at; }); if (!t) return ""; var d = new Date(t), o = { timeZone: TZ }; return d.toLocaleDateString("en-US", Object.assign({ month: "numeric", day: "numeric" }, o)) + " " + hhmm(t); }
-  // 묶음에서 가장 새 시각보다 한 시간 넘게 뒤처진 줄은 그 줄의 시각을 따로 적음(원/달러는 새벽·휴일에 한두 시간 멈추기도 함)
+  // 묶음에서 가장 새 시각보다 한 시간 넘게 뒤처진 줄은 그 줄의 시각을 따로 적음(원/달러는 가끔 몇 시간씩 멈춤)
   function lateOf(rows) { var m = Math.max.apply(null, rows.map(function (r) { return r.at || 0; })); return rows.filter(function (r) { return r.at && m - r.at > 36e5; }).map(function (r) { return " · " + r.n.replace(/ ?\(.*/, "") + " " + atOf([r]); }).join(""); }
   function assetGroups() {
     var tr = grp("treasury", "dash_tr", "items"), fx = grp("dollar", "dash_fxg", "items"), com = grp("commodity", "dash_com", "items"), vol = grp("vol", "dash_vol", "items"), cr = grp("crypto", "dash_crypto", "crypto");

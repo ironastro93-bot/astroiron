@@ -326,8 +326,8 @@ async function flowChecks() {
       await flow(`${lang} 환율 계산: 지금이 아니라 그 환율의 시각을 적음`, async () => {
         await nav(pre + "/exchange");
         if (!(await waitFor(`/\\d/.test(document.getElementById("rateTxt").textContent)&&/\\d/.test(document.getElementById("asOf").textContent)`, 15000))) return "환율이 나오지 않음";
-        const r = await ev(`(async function(){var f=window.fetch,o=[],a=document.getElementById("asOf");try{for(const h of [0,3]){const t=Date.now()-h*36e5;window.fetch=function(){return Promise.resolve(new Response(JSON.stringify({usdkrw:1300,usdkrwChg:0,t:t})))};document.getElementById("refresh").click();await new Promise(function(r){setTimeout(r,150)});o.push(a.textContent.indexOf(new Date(t).toLocaleTimeString("${pre ? "en-US" : "ko-KR"}",{timeStyle:"short"}))>=0,/마지막 값|last available/.test(a.textContent))}}finally{window.fetch=f}return o.join()+" "+a.textContent})()`);
-        if (!r.startsWith("true,false,true,true")) return "환율 시각이 값과 다름: " + r;
+        const r = await ev(`(async function(){var f=window.fetch,o=[],a=document.getElementById("asOf");try{for(const h of [0,0.5,3]){const t=Date.now()-h*36e5;window.fetch=function(){return Promise.resolve(new Response(JSON.stringify({usdkrw:1300,usdkrwChg:0,t:t})))};document.getElementById("refresh").click();await new Promise(function(r){setTimeout(r,150)});o.push(a.textContent.indexOf(new Date(t).toLocaleTimeString(${pre ? `"en-US",{timeZone:"America/New_York",timeStyle:"short"})+" ET"` : `"ko-KR",{timeZone:"Asia/Seoul",timeStyle:"short"})+" 한국 시간"`})>=0,/마지막 값|last available/.test(a.textContent)?"늦음":/근실시간|near-real/.test(a.textContent)?"바로":"-")}}finally{window.fetch=f}return o.join()+" "+a.textContent})()`);
+        if (!r.startsWith("true,바로,true,-,true,늦음")) return "환율 시각이 값과 다름: " + r;
       });
       await flow(`${lang} 차트 탭: 크게 움직인 날 → 그날 소식(NVDA)`, async () => {
         await nav(pre + "/stock/NVDA");

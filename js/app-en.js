@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 374071f690)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 dcf4a933b7)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -229,6 +229,8 @@ function pxAt(t,g){g=g||Date.now();const s=nyClock.at(g),l=nyClock.at(nyClock.la
   if(s.k==="reg"&&d===s.date)return{live:1,txt:t?asOf(t):""};
   if(!t||d>l)d=l;
   return{live:0,txt:new Intl.DateTimeFormat("en-US",{timeZone:"UTC",month:"short",day:"numeric"}).format(Date.parse(d))+" close"}}
+// 목록에서 마지막 정규장보다 오래된 값(뮤추얼펀드의 전날 기준가, 며칠 거래가 없던 종목)은 그 값의 날짜를 따로 적음
+const pxOlder=q=>q.t&&nyClock.at(q.t).date<nyClock.at(nyClock.lastOpen(q.g||Date.now())).date?pxAt(q.t,q.g).txt.replace(" 정규장",""):"";
 // 여러 종목을 함께 보일 때는 가장 먼저 받은 종목에 맞춤
 function pxAtAll(qs){const a=qs.filter(q=>q&&q.price!=null&&q.g);if(!a.length)return{live:0,txt:""};const g=Math.min(...a.map(q=>q.g));return pxAt(Math.min(g,Math.max(...a.map(q=>q.t||g))),g)}
 // 다시 받을지: 마감 20분 뒤부터 받은 종가는 다음 개장까지 그대로 쓰고(pxDone), 그 밖에는 15분이 지났거나 그 사이 정규장이 열렸으면 새로 받음(pxOld)
@@ -748,7 +750,7 @@ function bigMovesHtml(d){
   const b=d.bm,h='<h2>Big moves and that day\'s news</h2>';
   if(!b)return h+'<div class="skel" style="height:120px"></div>';
   if(b.fail)return h+'<p class="bm-p">Couldn\'t load right now. <button type="button" class="btn-g" onclick="state.data.bm=null;render()">Try again</button></p>';
-  if(b.few)return h+'<p class="bm-p">Not enough trading history yet.</p>';
+  if(b.few)return h+'<p class="bm-p">Not enough price history to compare (recently listed or recently split).</p>';
   const L=bmDays(d);
   return h+`<p class="bm-p">Days in the past year when this stock moved at least three times its usual daily range (±${fmt(b.min,1)}% or more). Select a date to see the news and filings from that time.</p>`+
     (L.length?L.map(m=>{const on=d.bmOpen===m.d,x=d.dn&&d.dn[m.d],tg=[...new Set((m.filings||[]).map(fiName))].slice(0,2);
@@ -861,7 +863,7 @@ function renderStockResult(){
     const INDS=[["vol","Volume"],["ma","MA"],["ema","EMA"],["boll","Bollinger"],["vwap","VWAP"],["rsi","RSI"],["macd","MACD"],["atr","ATR"]];
     t=`<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">${PERIODS.map(p=>`<button class="chip ${state.period===p[0]?"on":""}" onclick="changePeriod('${p[0]}')">${p[1]}</button>`).join("")}</div>`;
     t+=`<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">${INDS.map(x=>`<button class="chip ${state.ind[x[0]]?"on":""}" onclick="toggleInd('${x[0]}')">${x[1]}</button>`).join("")}</div>`;
-    t+=d.candles===null?'<div class="skel" style="height:260px"></div>':`<div style="background:var(--soft);border-radius:12px;padding:12px 10px 6px;overflow:hidden;touch-action:pan-y">${richChart(d.candles,q.changePercent>=0)}</div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Free Yahoo Finance data · Green candles close higher, red candles close lower · Tap or hover the chart for open, high, low and close · Indicators are for reference only.</p>`;
+    t+=d.candles===null?'<div class="skel" style="height:260px"></div>':`<div style="background:var(--soft);border-radius:12px;padding:12px 10px 6px;overflow:hidden;touch-action:pan-y">${richChart(d.candles,q.changePercent>=0)}</div>${d.candles[0]?.cut?'<p style="font-size:12.5px;color:var(--sub);margin-top:12px">Prices before the recent stock split are left out because the data provider has not adjusted them yet.</p>':""}<p style="font-size:11.5px;color:var(--faint);margin-top:12px">Free Yahoo Finance data · Green candles close higher, red candles close lower · Tap or hover the chart for open, high, low and close · Indicators are for reference only.</p>`;
     t+=`<section id="bmCard" class="bm">${bigMovesHtml(d)}</section>`;loadBigMoves(d);
   }
   else if(state.tab==="financials"){
@@ -1181,7 +1183,7 @@ function renderHome(){
 }
 async function fillHomeWatch(){
   var w=getList("watchlist").slice(0,8); // 홈 카드가 보여 주는 만큼
-  await Promise.all(w.map(async(x)=>{try{var q=await quoteOf(x.ticker);var el=document.getElementById("hwq_"+x.ticker);if(el&&q&&q.price!=null){el.innerHTML='<b style="font-family:Inter;color:var(--ink)">$'+fmt(q.price)+'</b> <span style="color:'+chgCol(q.changePercent)+';font-weight:700;font-size:11.5px">'+chgTxt(q.changePercent,1)+'</span>'}}catch(e){}}));
+  await Promise.all(w.map(async(x)=>{try{var q=await quoteOf(x.ticker);var el=document.getElementById("hwq_"+x.ticker);if(el&&q&&q.price!=null){el.innerHTML='<b style="font-family:Inter;color:var(--ink)">$'+fmt(q.price)+'</b> <span style="color:'+chgCol(q.changePercent)+';font-weight:700;font-size:11.5px">'+chgTxt(q.changePercent,1)+'</span>'+(pxOlder(q)?' <span style="font-size:11px;color:var(--faint)">'+pxOlder(q)+'</span>':"")}}catch(e){}}));
 }
 
 // 대시보드 전체 로드 (병렬, 각각 독립적으로 실패 처리)
@@ -1385,7 +1387,7 @@ function keepTyping(id,draw,now){
 
 // ═══ 뷰: 시장 ═══
 function renderMarket(){document.getElementById("app").innerHTML=`<h1>Market</h1><p class="lede">Major indexes at a glance.</p><button class="btn" id="mBtn" onclick="loadMarket()">Load indexes</button><div id="mBody" style="margin-top:16px"></div>`}
-window.loadMarket=async()=>{const b=document.getElementById("mBtn"),body=document.getElementById("mBody");b.disabled=true;b.textContent="Loading···";try{const d=cGet("indices")||await finApi("indices");cSet("indices",d);body.innerHTML=`<div class="card"><div style="display:flex;flex-wrap:wrap">${d.indices.map(it=>{const cc=it.changePercent>=0?"var(--up)":"var(--down)";return `<div style="flex:1 1 180px;padding:16px 20px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:160px"><div style="font-size:12.5px;color:var(--faint)">${esc(it.name)} <span style="font-size:10.5px">(${it.symbol})</span></div><div style="font-size:19px;font-weight:700;margin-top:4px;font-family:Inter">${it.price!=null?"$"+fmt(it.price):"—"}</div><div style="font-size:13px;font-weight:700;color:${cc};font-family:Inter">${it.changePercent!=null?(it.changePercent>=0?"▲":"▼")+" "+fmt(Math.abs(it.changePercent))+"%":"—"}</div></div>`}).join("")}</div></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Indexes are shown with quotes for representative ETFs (SPY·QQQ·DIA·IWM) (Finnhub).</p>`;b.style.display="none"}catch(e){body.innerHTML=`<div class="err">${esc(e.message)}</div>`;b.disabled=false;b.textContent="Try again"}};
+window.loadMarket=async()=>{const b=document.getElementById("mBtn"),body=document.getElementById("mBody");b.disabled=true;b.textContent="Loading···";try{const d=cGet("indices")||await finApi("indices");cSet("indices",d);body.innerHTML=`<div class="card"><div style="display:flex;flex-wrap:wrap">${d.indices.map(it=>{const cc=chgCol(it.changePercent);return `<div style="flex:1 1 180px;padding:16px 20px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:160px"><div style="font-size:12.5px;color:var(--faint)">${esc(it.name)} <span style="font-size:10.5px">(${it.symbol})</span></div><div style="font-size:19px;font-weight:700;margin-top:4px;font-family:Inter">${it.price!=null?"$"+fmt(it.price):"—"}</div><div style="font-size:13px;font-weight:700;color:${cc};font-family:Inter">${it.changePercent!=null?(it.changePercent>=0?"▲":"▼")+" "+fmt(Math.abs(it.changePercent))+"%":"—"}</div></div>`}).join("")}</div></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Indexes are shown with quotes for representative ETFs (SPY·QQQ·DIA·IWM) (Finnhub).</p>`;b.style.display="none"}catch(e){body.innerHTML=`<div class="err">${esc(e.message)}</div>`;b.disabled=false;b.textContent="Try again"}};
 
 // ═══ 뷰: 관심종목 ═══
 // 백업·복원 화면 (규칙은 아래 '사용자 데이터' 부분)
@@ -1493,7 +1495,7 @@ function sortWatch(list){const m=getWatchSort();const q=window._wq||{};
 function watchSortBar(){const m=getWatchSort();const opt=[["manual","Default"],["chgDesc","Top gainers"],["chgAsc","Top losers"],["name","Name"]];
   return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px" role="group" aria-label="Sort watchlist">'+opt.map(o=>'<button class="tk" onclick="setWatchSort(\''+o[0]+'\')" aria-pressed="'+(m===o[0])+'" style="font-size:11.5px'+(m===o[0]?';background:var(--steel);color:#fff;border-color:var(--steel)':'')+'">'+o[1]+'</button>').join("")+'</div>'}
 const watchAt=()=>pxAtAll(getList("watchlist").map(x=>(window._wq||{})[x.ticker])).txt;
-function paintWatchCell(t,q){const wa=document.getElementById("wAt");if(wa&&!window._wlEdit)wa.textContent=watchAt();const el=document.getElementById("wq_"+t);if(el&&q&&q.price!=null){el.innerHTML='<span style="text-align:right;display:inline-block"><span style="font-size:14px;font-weight:700;font-family:Inter">$'+fmt(q.price)+'</span><br/><span style="font-size:12px;font-weight:700;color:'+chgCol(q.changePercent)+';font-family:Inter">'+chgTxt(q.changePercent)+'</span></span>'}}
+function paintWatchCell(t,q){const wa=document.getElementById("wAt");if(wa&&!window._wlEdit)wa.textContent=watchAt();const el=document.getElementById("wq_"+t);if(el&&q&&q.price!=null){el.innerHTML='<span style="text-align:right;display:inline-block"><span style="font-size:14px;font-weight:700;font-family:Inter">$'+fmt(q.price)+'</span><br/><span style="font-size:12px;font-weight:700;color:'+chgCol(q.changePercent)+';font-family:Inter">'+chgTxt(q.changePercent)+'</span>'+(pxOlder(q)?'<br/><span style="font-size:11px;color:var(--faint)">'+pxOlder(q)+'</span>':"")+'</span>'}}
 async function hydrateWatch(){const w=getList("watchlist");if(!w.length)return;window._wq=window._wq||{};let fetched=false;
   await Promise.all(w.map(async(x)=>{const o=window._wq[x.ticker];let q=o&&!pxOld(o.g||0)?o:null;if(!q)try{q=await quoteOf(x.ticker);fetched=true}catch(e){q=o}if(q){window._wq[x.ticker]=q;paintWatchCell(x.ticker,q)}}));
   const m=getWatchSort();const sig=w.map(x=>x.ticker).join(",")+"|"+m;
@@ -1583,7 +1585,7 @@ function watchBriefCardHtml(){
 function wbToneBadge(t){const m=({positive:["Bullish trend","var(--up)"],negative:["Bearish trend","var(--down)"],neutral:["Mixed","var(--steel)"]})[t];if(!m)return "";return '<span class="pill" style="font-size:10px;font-weight:700;background:color-mix(in srgb,'+m[1]+' 14%,transparent);color:'+m[1]+'">'+m[0]+'</span>'}
 function watchBriefHtml(b){return morningBriefHtml(b)}
 function paintWatchBrief(b){const el=document.getElementById("watchBrief");const tn=document.getElementById("wbTone");const pv=document.getElementById("wbProv");if(tn)tn.innerHTML=wbToneBadge(b.tone);if(pv)pv.textContent=b._provider?String(b._provider).toUpperCase():"";if(el)el.innerHTML=watchBriefHtml(b)}
-async function fillWatchQuotes(){await Promise.all(getList("watchlist").map(async(x)=>{try{const q=await quoteOf(x.ticker),el=document.getElementById("wq_"+x.ticker);if(el&&q&&q.price!=null){el.innerHTML='<span style="text-align:right;display:inline-block"><span style="font-size:14px;font-weight:700;font-family:Inter">$'+fmt(q.price)+'</span><br/><span style="font-size:12px;font-weight:700;color:'+chgCol(q.changePercent)+';font-family:Inter">'+chgTxt(q.changePercent)+'</span></span>'}}catch(e){}}))}
+async function fillWatchQuotes(){await Promise.all(getList("watchlist").map(async(x)=>{try{paintWatchCell(x.ticker,await quoteOf(x.ticker))}catch(e){}}))}
 window.loadWatchBrief=async function(force){
   const w=getList("watchlist");const card=document.getElementById("watchBriefCard");const el=document.getElementById("watchBrief");if(!card||!el)return;
   const sig="wbrief_"+w.map(x=>x.ticker).join(",")+"|"+new Date().toDateString();
@@ -2249,7 +2251,7 @@ function cmpTable(list){
   window._cmp=window._cmp||{};
   list.forEach(t=>{if(!window._cmp[t]){window._cmp[t]="loading";Promise.all([finApi("quote",{symbol:t}).catch(()=>null),finApi("financials",{symbol:t}).catch(()=>({metrics:{}})),finApi("sparkline",{symbol:t}).catch(()=>({spark:[]}))]).then(([q,f,sp])=>{window._cmp[t]={quote:q,fin:(f&&f.metrics)||{},spark:(sp&&sp.spark)||[]};if(state.view==="compare"){const b=document.getElementById("cmpBody");if(b)b.innerHTML=cmpTable(getList("compare"))}})}});
   if(!list.every(t=>window._cmp[t]&&window._cmp[t]!=="loading"))return '<div class="skel" style="height:240px"></div>';
-  const chartRow=`<tr><td style="padding:12px 14px;color:var(--sub)">Past month</td>${list.map(t=>{const c=window._cmp[t];const up=c.quote&&c.quote.changePercent>=0;return `<td style="padding:10px 14px;text-align:right">${c.spark&&c.spark.length>1?`<div style="display:inline-block">${sparkline(c.spark,up)}</div>`:'<span style="color:var(--faint)">—</span>'}</td>`}).join("")}</tr>`;
+  const chartRow=`<tr><td style="padding:12px 14px;color:var(--sub)">Past month</td>${list.map(t=>{const c=window._cmp[t];return `<td style="padding:10px 14px;text-align:right">${c.spark&&c.spark.length>1?`<div style="display:inline-block">${sparkline(c.spark,c.spark.at(-1)>=c.spark[0])}</div>`:'<span style="color:var(--faint)">—</span>'}</td>`}).join("")}</tr>`;
   const rows=[
     ["Current price",t=>{const q=window._cmp[t].quote;return q&&q.price!=null?"$"+fmt(q.price):"—"}],
     ["Change (%)",t=>{const q=window._cmp[t].quote;if(!q||q.changePercent==null)return "—";const up=q.changePercent>=0;return `<span style="color:${up?"var(--up)":"var(--down)"}">${up?"+":""}${fmt(q.changePercent,2)}%</span>`}],

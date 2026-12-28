@@ -152,7 +152,7 @@
     try{
       var r=await fetch("/api/finance?type=fx",{cache:"no-store"});
       var j=await r.json();
-      if(j&&j.usdkrw){ rate=j.usdkrw; rateTxt.textContent="1 USD = "+fmt(rate,2)+" KRW"; var t=j.t||Date.now(); asOf.textContent="기준 시각: "+new Date(t).toLocaleString("ko-KR",{dateStyle:"medium",timeStyle:"short"})+(Date.now()-t>12e5?" · 외환시장이 쉬거나 새 값이 늦어 마지막 값을 보여 줘요":" (근실시간)"); }
+      if(j&&j.usdkrw){ rate=j.usdkrw; rateTxt.textContent="1 USD = "+fmt(rate,2)+" KRW"; var t=j.t||Date.now(); var ago=Date.now()-t; asOf.textContent="기준 시각: "+new Date(t).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",dateStyle:"medium",timeStyle:"short"})+" 한국 시간"+(ago>36e5?" · 외환시장이 쉬거나 새 값이 늦어 마지막 값을 보여 줘요":ago>12e5?"":" (근실시간)"); }
       else throw 0;
     }catch(e){ rateTxt.textContent="환율을 불러오지 못했어요 (새로고침 눌러주세요)"; }
     calc();

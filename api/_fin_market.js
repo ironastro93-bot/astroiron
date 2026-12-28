@@ -63,7 +63,7 @@ async function yahooCandles(sym, period) {
     else if (interval === "60m") d = (dt.getMonth() + 1) + "/" + dt.getDate() + " " + p2(dt.getHours()) + "시";
     else if (interval === "1mo") d = String(dt.getFullYear()).slice(2) + "/" + p2(dt.getMonth() + 1);
     else d = (dt.getMonth() + 1) + "/" + dt.getDate();
-    return { d, t: x.t, o: x.o, h: x.h, l: x.l, c: x.c, v: x.v || 0 };
+    return { d, t: x.t, o: x.o, h: x.h, l: x.l, c: x.c, v: x.v || 0, ...(res.cut && x.t === ts[0] && { cut: 1 }) }; // cut: 이 봉 앞은 분할이 반영되지 않은 값이라 뺐음(fixSplits)
   });
 }
 function ymd(dt) { return dt.toISOString().slice(0, 10).replace(/-/g, ""); }
