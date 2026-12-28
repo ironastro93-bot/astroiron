@@ -1,6 +1,6 @@
 // 일일·주간·월간 시황 페이지와 저장 (api/finance.js에서 분리)
 import "../js/market-clock.js";
-import { EV, KEY, SNAP_TOK, SNAP_URL, earnCal, prevOf, shareGet, shareSet, snapCmd, yahooJson } from "./_fin_core.js";
+import { EV, KEY, PLAIN, SNAP_TOK, SNAP_URL, earnCal, noDiv, prevOf, shareGet, shareSet, snapCmd, yahooJson } from "./_fin_core.js";
 import { releaseCalendar, usd2 } from "./_fin_official.js";
 import { escH, fmtWhen, padDesc, relShell } from "./_fin_html.js";
 import { CAL_KIND } from "./_fin_release.js";
@@ -40,8 +40,8 @@ async function fillClose(sym, r, day) {
   if (m.regularMarketPrice > 0 && etDayOf(t) === day && +new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", hour12: false }).format(new Date(t)) >= 13) return { v: m.regularMarketPrice }; // 단축 거래일은 13시 마감
   // 다음 거래일 장이 열리면 현재가는 그날 값으로 바뀜 → 하루짜리 차트의 '전일 종가'가 비어 있는 날의 공식 종가(2026-12-23 확인: 전날 적어 둔 종가 6개와 모두 같음)
   if (etDayOf(t) > day && prevTradeDay(etDayOf(t)) === day) {
-    const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d${EV}`).catch(() => null), r1 = j?.chart?.result?.[0], q = r1?.meta || {}, c = prevOf(r1);
-    if (c > 0 && q.regularMarketTime && prevTradeDay(etDayOf(q.regularMarketTime * 1000)) === day) return { v: c };
+    const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d${EV}`).catch(() => null), r1 = j?.chart?.result?.[0], q = r1?.meta || {}, c = prevOf(r1, sym);
+    if (c > 0 && q.regularMarketTime && prevTradeDay(etDayOf(q.regularMarketTime * 1000)) === day) { const v = noDiv(c, PLAIN.test(sym) ? await hourlyClose(sym, day) : null, day); return v === c ? { v } : { v, est: true }; }
   }
   const v = await hourlyClose(sym, day); return v != null ? { v, est: true } : null;
 }

@@ -295,6 +295,8 @@
   }
   /* ---------- 자산군 묶음: 금리 / 환율 / 원자재 / 변동성·코인 ---------- */
   function atOf(rows) { var t = 0; rows.forEach(function (r) { if (r.at && r.at > t) t = r.at; }); if (!t) return ""; var d = new Date(t), o = { timeZone: TZ }; return d.toLocaleDateString("en-US", Object.assign({ month: "numeric", day: "numeric" }, o)) + " " + hhmm(t); }
+  // 묶음에서 가장 새 시각보다 한 시간 넘게 뒤처진 줄은 그 줄의 시각을 따로 적음(원/달러는 새벽·휴일에 한두 시간 멈추기도 함)
+  function lateOf(rows) { var m = Math.max.apply(null, rows.map(function (r) { return r.at || 0; })); return rows.filter(function (r) { return r.at && m - r.at > 36e5; }).map(function (r) { return " · " + r.n.replace(/ ?\(.*/, "") + " " + atOf([r]); }).join(""); }
   function assetGroups() {
     var tr = grp("treasury", "dash_tr", "items"), fx = grp("dollar", "dash_fxg", "items"), com = grp("commodity", "dash_com", "items"), vol = grp("vol", "dash_vol", "items"), cr = grp("crypto", "dash_crypto", "crypto");
     var num = function (v, d) { return Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); };
@@ -310,9 +312,9 @@
     var ds = rates.map(function (r) { return r.date; }).filter(Boolean).sort(), day = ds.length ? mdOf(ds[ds.length - 1]) : "";
     return [
       { id: "rates", t: T("금리", "Rates"), rows: rates, src: T("연준 FRED", "Fed (FRED)") + (day ? " · " + T(day + " 마감", day + " close") : "") },
-      { id: "fx", t: T("환율", "Currencies"), rows: fxs, src: SRC_Y + (atOf(fxs) ? " · " + atOf(fxs) : "") },
-      { id: "com", t: T("원자재 선물", "Commodity futures"), rows: coms, src: SRC_Y + (atOf(coms) ? " · " + atOf(coms) : "") },
-      { id: "risk", t: T("변동성 · 코인", "Volatility & crypto"), rows: risk, src: SRC_Y }
+      { id: "fx", t: T("환율", "Currencies"), rows: fxs, src: SRC_Y + (atOf(fxs) ? " · " + atOf(fxs) : "") + lateOf(fxs) },
+      { id: "com", t: T("원자재 선물", "Commodity futures"), rows: coms, src: SRC_Y + (atOf(coms) ? " · " + atOf(coms) : "") + lateOf(coms) },
+      { id: "risk", t: T("변동성 · 코인", "Volatility & crypto"), rows: risk, src: SRC_Y + (atOf(risk) ? " · VIX " + atOf(risk) : "") }
     ];
   }
   window.paintAssets = function () {
@@ -690,7 +692,7 @@
     myQuotes(syms, function (s, q) {
       if (!q || q.price == null) return; got[s] = q;
       var el = document.querySelector('.my-q[data-q="' + s + '"]');
-      if (el) el.innerHTML = "<b>" + money(q.price) + '</b><small class="' + sgn(q.changePercent || 0) + '">' + pct(q.changePercent) + "</small>";
+      if (el) el.innerHTML = "<b>" + money(q.price) + '</b><small class="' + (q.changePercent == null ? "" : sgn(q.changePercent)) + '">' + pct(q.changePercent) + "</small>";
     }).then(function () {
       show.forEach(function (x) { if (!got[x.ticker]) { var el = document.querySelector('.my-q[data-q="' + x.ticker + '"]'); if (el) el.textContent = "—"; } });
       var v = document.getElementById("myPfV"), c = document.getElementById("myPfC"); if (!v) return;

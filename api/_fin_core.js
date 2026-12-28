@@ -147,38 +147,84 @@ async function yahooJson(url) {
     return r.j;
   }
   const last = _yLast.get(url);
-  const ttl = /range=1d|\/spark\?/.test(url) ? 15 * 60e3 : Y_LAST_TTL; // 실시간 시세는 오래된 값을 오래 쓰지 않음
+  const ttl = /range=1d|range=5d&interval=1d|\/spark\?/.test(url) ? 15 * 60e3 : Y_LAST_TTL; // 현재 시세는 오래된 값을 오래 쓰지 않음
   return last && Date.now() - last.t < ttl ? last.j : null;
 }
 
-// ── 등락률의 기준이 되는 종가 ──
-// 야후의 chartPreviousClose는 배당락일이면 배당만큼 깎여 있어(2026-12-24 PM 183.87 → 182.27) 그대로 쓰면 등락률이 종목 화면보다 높게 나온다.
-// chart 응답(events=div|split)은 그날 배당을 더해 되돌리고, 분할한 날은 나누기 전 값일 때가 있어 비운다.
-const EV = "&events=div%7Csplit";
-function prevOf(r) {
-  const p = r?.meta?.chartPreviousClose ?? r?.meta?.previousClose ?? null;
-  return p == null || r.events?.splits ? null : Object.values(r.events?.dividends || {}).reduce((a, x) => a + (+x.amount || 0), p);
+// ── 등락률의 기준이 되는 직전 거래일 종가 ──
+// 야후의 '직전 종가'(chartPreviousClose)는 배당락일이면 배당만큼 깎여 있고 장중에는 배당 표시도 없다(2026-12-28 MO 77.42 → 76.31). 그대로 쓰면 등락률이 종목 화면보다 높게 나온다.
+// 그래서 5일 일봉에서 '지금 값이 속한 날'의 바로 앞 거래일 종가(배당으로 조정하지 않은 값)를 읽는다. 앞선 봉이 하나도 없으면(첫 상장·병합 직후·하루짜리 응답) 야후 값에 그날 배당을 더한다.
+// 분할 무렵에는 나누기 전·후 값이 섞여 오므로 지금 값에 가까운 쪽을 고르고, 그래도 세 배 넘게 차이 나면 비운다. 그날 봉만 비어 있으면 undefined(하루짜리 응답에 다시 묻게).
+const EV = "&events=div%7Csplit", PLAIN = /^[A-Z]{1,6}(-[A-Z]{1,2})?$/; // 미국 주식·ETF. 코인·환율·선물·지수는 배당이 없어 야후 값 그대로
+const regAt = (m, sym) => (PLAIN.test(sym) ? nyClock.regT(m.regularMarketTime * 1000) : m.regularMarketTime * 1000); // 지금 값의 시각. 뮤추얼펀드는 전날 기준가가 다음 날 아침 시각으로 옴(2026-12-28 08:08 VFIAX = 12/24 값)
+function prevOf(r, sym) {
+  const m = r?.meta || {}, now = m.regularMarketPrice, y = m.chartPreviousClose ?? m.previousClose ?? null;
+  if (!PLAIN.test(sym)) return y;
+  if (!m.regularMarketTime) return null;
+  const day = _etDay(regAt(m, sym)), want = prevTD(day), c = r.indicators?.quote?.[0]?.close || [], old = (r.timestamp || []).map((t, i) => [_etDay(t * 1000), c[i]]).filter((x) => x[0] < day);
+  let p = old.find((x) => x[0] === want)?.[1] ?? null;
+  if (p == null) {
+    if (old.length) return undefined;
+    if (y == null) return null;
+    p = Object.values(r.events?.dividends || {}).reduce((a, x) => a + (_etDay(x.date * 1000) === day ? +x.amount || 0 : 0), y);
+  }
+  for (const s of Object.values(r.events?.splits || {})) {
+    const f = s.denominator / s.numerator;
+    if (_etDay(s.date * 1000) > want && (f > 1.4 || f < 0.72) && Math.abs(Math.log(now / (p * f))) < Math.abs(Math.log(now / p))) p *= f;
+  }
+  return now > p * 3 || now < p / 3 ? null : p;
 }
-// spark 응답에는 배당이 없고, 조기 마감일의 마지막 5분 값에는 마감 뒤 거래가 섞인다(2026-12-24 COIN 101.26 ↔ 공식 종가 101.72).
-// 그래서 끝난 거래일의 공식 종가(배당으로 조정하지 않은 일봉)를 거래일마다 한 번 받아 둔다. 비어 있으면 10분 뒤에 다시 묻고 그동안은 야후 값을 쓴다.
-const PLAIN = /^[A-Z]{1,6}(-[A-Z]{1,2})?$/, _days = new Map(); // 종목 → {ok: 받아 둔 마지막 거래일, at, c: {날짜: 종가}}. 코인·환율·선물은 빼고
+async function dayChart(sym) { // {m: 지금 값들, t: 그 시각, prev: 직전 거래일 종가}
+  if (/^[A-Z]{1,5}\.[A-Z]{1,2}$/.test(sym)) sym = sym.replace(".", "-"); // 야후는 BRK.B를 BRK-B로 씀
+  const get = async (range) => (await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=1d${EV}`))?.chart?.result?.[0];
+  const r = await get(PLAIN.test(sym) ? "5d" : "1d"), m = r?.meta;
+  if (!m || m.regularMarketPrice == null) return null;
+  const p = prevOf(r, sym);
+  return { m, t: m.regularMarketTime ? regAt(m, sym) : null, prev: p === undefined ? prevOf(await get("1d"), sym) ?? null : p };
+}
+// 일봉이 비어 하루짜리 응답을 쓸 때: 그날의 시간별 마지막 값 h보다 0.2% 넘게 낮으면 배당만큼 깎인 값으로 보고 h를 쓴다.
+// 평일의 h는 공식 종가와 99%가 0.22% 안으로 같다(2026-12, 92종목 1,656건). 조기 마감일은 h에 마감 뒤 거래가 섞여 그대로 둔다.
+const noDiv = (c, h, day) => (c > 0 && h > 0 && c < h * 0.998 && nyClock.info(day).k === "" ? h : c);
+// 목록(spark) 응답에는 배당·분할 표시가 없고, 조기 마감일의 마지막 5분 값에는 마감 뒤 거래가 섞인다(2026-12-24 COIN 101.26 ↔ 공식 종가 101.72).
+// 그래서 끝난 거래일의 공식 종가(배당으로 조정하지 않은 일봉)를 따로 받아 둔다.
+const _days = new Map(), _ask = new Map(); // 종목 → {ok: 받아 둔 마지막 거래일, at: 받은 때, c: {날짜: 종가}} / 종목 → 지금 받고 있는 요청(동시에 온 요청이 함께 기다림)
 const prevTD = (d) => { do d = new Date(Date.parse(d + "T12:00:00Z") - 864e5).toISOString().slice(0, 10); while (!nyClock.isOpen(d)); return d; };
 const doneDay = (now) => { const d = nyClock.at(now).date; return nyClock.isOpen(d) && nyClock.openAt(d) + (nyClock.info(d).k === "half" ? 3.5 : 6.5) * 36e5 + 12e5 <= now ? d : prevTD(d); }; // 마감 20분 뒤부터 끝난 날로 봄
-function sparkVal(row, days) {
+// 일봉을 받을 때: 새 거래일이 끝났거나, 프리마켓·정규장이 열린 뒤 아직 안 받았을 때(밤사이 분할이 반영됨). 비었거나 실패했으면 그 뒤로 10분마다
+function daysDue(d, now) {
+  const today = nyClock.at(now).date, o = nyClock.isOpen(today) ? nyClock.openAt(today) : 0, mark = now >= o ? o : now >= o - 198e5 ? o - 198e5 : 0; // 198e5 = 5시간 30분(04:00 ET)
+  return !d || (now - d.at >= 6e5 && !(d.ok === doneDay(now) && d.at >= mark));
+}
+function sparkVal(row, days, last) {
   const c = row.close || [], ok = c.map((v, i) => i).filter((i) => c[i] != null && !isNaN(c[i])), closes = ok.map((i) => c[i]), t = row.timestamp?.[ok.at(-1)], y = row.previousClose ?? row.chartPreviousClose ?? null;
-  const day = days && t ? _etDay(t * 1000) : "", on = day && nyClock.isOpen(day), raw = on ? days[prevTD(day)] ?? null : null;
+  // 오늘 거래가 없으면(거래가 뜸한 종목·뮤추얼펀드·병합 직후) 마지막 일봉의 종가와 그날 등락률(종목 화면과 같음). 마지막 날 일봉이 빠져 있으면(y가 받아 둔 종가에 없음) 가격만
+  const got = Object.keys(days || {}).sort(), idle = days?.[last] != null || got.some((d) => Math.abs(days[d] / y - 1) < 1e-4) ? got.at(-1) : "";
+  const day = !days ? "" : t ? _etDay(t * 1000) : idle, on = day && nyClock.isOpen(day), raw = on ? days[prevTD(day)] ?? null : null;
   const price = (on ? days[day] : null) ?? (closes.length ? closes[closes.length - 1] : y);
-  // 두 값이 20% 넘게 다르면 분할한 날이므로 지금 값에 가까운 쪽. 그래도 세 배 넘게 차이 나면 등락률을 비움
-  const prev = raw == null || y == null ? raw ?? y : Math.abs(raw / y - 1) < 0.2 || Math.abs(price / raw - 1) < Math.abs(price / y - 1) ? raw : y;
+  // 두 값이 20% 넘게 다르면 분할한 날이므로 지금 값에 가까운 쪽. 그래도 세 배 넘게 차이 나면 등락률을 비움. 거래가 없었으면 야후 값은 며칠 자인지 알 수 없어 쓰지 않음
+  const prev = !t ? raw : raw == null || y == null ? raw ?? y : Math.abs(raw / y - 1) < 0.2 || Math.abs(price / raw - 1) < Math.abs(price / y - 1) ? raw : y;
   return { price, changePercent: price != null && prev && price < prev * 3 && price > prev / 3 ? ((price - prev) / prev) * 100 : null, spark: closes.slice(-20) };
 }
 // Yahoo spark는 한 번에 10개 제한 → 10개씩 나눠 호출
 async function sparkOne(symbols) {
   const get = async (list, range, interval) => { const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/spark?symbols=${encodeURIComponent(list.join(","))}&range=${range}&interval=${interval}`); return Array.isArray(j?.spark?.result) ? Object.fromEntries(j.spark.result.map((x) => [x.symbol, x])) : j; };
-  const now = Date.now(), last = doneDay(now), need = symbols.filter((s) => { const d = _days.get(s); return PLAIN.test(s) && !(d && (d.ok === last || now - d.at < 6e5)); });
-  const [rows, bars] = await Promise.all([get(symbols, "1d", "5m"), need.length ? get(need, "5d", "1d") : null]), out = {};
-  if (bars) { if (_days.size > 3000) _days.clear(); for (const s of need) { const c = {}; (bars[s]?.timestamp || []).forEach((t, i) => { const d = _etDay(t * 1000); if (bars[s].close?.[i] != null && d <= last) c[d] = bars[s].close[i]; }); _days.set(s, { ok: c[last] != null ? last : "", at: now, c }); } }
-  if (rows) for (const s of symbols) out[s] = rows[s] ? sparkVal(rows[s], _days.get(s)?.c) : { price: null, changePercent: null, spark: [] };
+  const now = Date.now(), last = doneDay(now), need = symbols.filter((s) => PLAIN.test(s) && !_ask.has(s) && daysDue(_days.get(s), now)), out = {};
+  const keep = (bars) => { // 실패해도 때를 적어 두어 요청마다 다시 묻지 않게(2분 뒤 다시). 새로 받은 봉에 마지막 날이 비면 전에 받아 둔 종가를 그대로 둠
+    if (_days.size > 3000) _days.clear();
+    for (const s of need) {
+      const c = {}, had = _days.get(s)?.c || {}, b = bars?.[s];
+      (b?.timestamp || []).forEach((t, i) => { const d = _etDay(t * 1000); if (b.close?.[i] != null && d <= last) c[d] = b.close[i]; });
+      if (!bars) Object.assign(c, had); else if (c[last] == null && had[last] != null) c[last] = had[last];
+      _days.set(s, { ok: c[last] != null ? last : "", at: bars ? now : now - 48e4, c }); _ask.delete(s);
+    }
+  };
+  if (need.length) { const p = get(need, "5d", "1d").then(keep); for (const s of need) _ask.set(s, p); }
+  const daily = symbols.map((s) => _ask.get(s)).filter(Boolean), rows = await get(symbols, "1d", "5m");
+  if (daily.length) await Promise.race([Promise.all(daily), new Promise((r) => setTimeout(r, 1500))]); // 일봉이 늦으면 1.5초만 더 기다리고 이번에는 야후 값으로
+  if (rows) for (const s of symbols) {
+    const v = out[s] = rows[s] ? sparkVal(rows[s], _days.get(s)?.c, last) : { price: null, changePercent: null, spark: [] }, d = _days.get(s);
+    if (d && !(Math.abs(v.changePercent ?? 99) < 25)) d.ok = ""; // 비었거나 크게 움직였으면 분할이 늦게 반영된 것일 수 있어 10분 뒤 다시 받음
+  }
   return out;
 }
 async function yahooSpark(symbols) {
@@ -192,13 +238,10 @@ async function yahooSpark(symbols) {
 
 // 단일 종목 시세 (chart meta)
 async function yahooQuote(sym) {
-  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d${EV}`); // range=1d → chartPreviousClose = 직전 거래일 종가 (5d면 5일 전 종가가 잡힘)
-  const r = j?.chart?.result?.[0], m = r?.meta;
-  if (!m || m.regularMarketPrice == null) return null;
-  const prev = prevOf(r);
-  const price = m.regularMarketPrice;
+  const q = await dayChart(sym); if (!q) return null;
+  const { m, prev, t } = q, price = m.regularMarketPrice;
   return { price, change: prev != null ? price - prev : null, changePercent: prev ? ((price - prev) / prev) * 100 : null,
-    high: m.regularMarketDayHigh ?? null, low: m.regularMarketDayLow ?? null, open: m.regularMarketOpen ?? null, prevClose: prev, t: m.regularMarketTime ? m.regularMarketTime * 1000 : null, name: m.shortName || m.longName || sym };
+    high: m.regularMarketDayHigh ?? null, low: m.regularMarketDayLow ?? null, open: m.regularMarketOpen ?? null, prevClose: prev, t, name: m.shortName || m.longName || sym };
 }
 
 async function yahooSearch(q) {
@@ -213,7 +256,7 @@ async function yahooSearch(q) {
 
 // ── 배당: 배당 이력(Yahoo)과 최근 12개월 배당금·수익률. 사이트 전체가 이 계산 하나만 씀 ──
 // Finnhub의 dividendYieldIndicatedAnnual은 실제 배당금과 크게 어긋나는 종목이 많아(AT&T 6.85% ↔ 4.7%) 쓰지 않음
-const _etDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+const _etF = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }), _etDay = (ms) => _etF.format(new Date(ms));
 async function divHist(sym) {
   const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1mo&events=div`);
   const r = j?.chart?.result?.[0]; if (!r) return null;
@@ -226,4 +269,4 @@ function divTtm(divs, price) {
   const ttm = l.reduce((s, x) => s + x.a, 0);
   return { ttm, n, freq: n >= 10 ? 12 : n >= 3 ? 4 : n === 2 ? 2 : 1, yld: price > 0 ? (ttm / price) * 100 : null };
 }
-export { caller, earnCal, divHist, divTtm, EV, KEY, prevOf, sparkVal, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, fhLive, shareGet, shareSet, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };
+export { caller, dayChart, daysDue, earnCal, divHist, divTtm, EV, KEY, noDiv, PLAIN, prevOf, regAt, sparkVal, SNAP_TOK, SNAP_URL, UA, decodeEnt, fetchText, fh, fhLive, shareGet, shareSet, snapCmd, withTimeout, yahooJson, yahooQuote, yahooSearch, yahooSpark };

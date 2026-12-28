@@ -1,6 +1,6 @@
 // 시장 데이터: 캔들·공시·이벤트·지수·랭킹·종목 이름 (api/finance.js에서 분리)
 import "../js/market-clock.js";
-import { EV, UA, prevOf, withTimeout, yahooJson, yahooSpark } from "./_fin_core.js";
+import { EV, PLAIN, UA, dayChart, noDiv, prevOf, regAt, withTimeout, yahooJson, yahooSpark } from "./_fin_core.js";
 import { divHist, shareGet, shareSet } from "./_fin_core.js";
 import { addDays, etDayOf } from "./_fin_recap.js";
 
@@ -25,13 +25,13 @@ async function spacexStats() {
 const etDay = (t) => new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 async function fillDaily(sym, res) {
   const ts = res?.timestamp || [], q = res?.indicators?.quote?.[0], m = res?.meta, k = ts.length - 1;
-  if (!q?.close || k < 1 || !m?.regularMarketTime || !(m.regularMarketPrice > 0) || etDay(ts[k]) !== etDay(m.regularMarketTime)) return;
+  if (!q?.close || k < 1 || !m?.regularMarketTime || !(m.regularMarketPrice > 0) || etDay(ts[k]) !== etDay(regAt(m, sym) / 1000)) return;
   if (q.close[k] == null) q.close[k] = m.regularMarketPrice;
   if (q.close[k - 1] != null) return;
   const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}`, get = (p) => yahooJson(u + p).then((j) => j?.chart?.result?.[0], () => null);
-  const [d1, h] = await Promise.all([get("?range=1d&interval=1d" + EV), get("?range=5d&interval=60m")]), c = prevOf(d1);
-  if (!(c > 0) || etDay(d1.meta.regularMarketTime) !== etDay(ts[k])) return;
-  const day = etDay(ts[k - 1]), hq = h?.indicators?.quote?.[0], ix = (h?.timestamp || []).map((t, i) => i).filter((i) => etDay(h.timestamp[i]) === day && hq?.close?.[i] != null);
+  const [d1, h] = await Promise.all([get("?range=1d&interval=1d" + EV), get("?range=5d&interval=60m")]);
+  const day = etDay(ts[k - 1]), hq = h?.indicators?.quote?.[0], ix = (h?.timestamp || []).map((t, i) => i).filter((i) => etDay(h.timestamp[i]) === day && hq?.close?.[i] != null), c = noDiv(prevOf(d1, sym), PLAIN.test(sym) ? hq?.close?.[ix.at(-1)] : null, day);
+  if (!(c > 0) || etDay(regAt(d1.meta, sym) / 1000) !== etDay(ts[k])) return;
   q.close[k - 1] = c; if (!ix.length) return;
   const set = (key, v) => { if (q[key] && q[key][k - 1] == null) q[key][k - 1] = v; };
   set("open", hq.open[ix[0]]); set("high", Math.max(c, ...ix.map((i) => hq.high[i]))); set("low", Math.min(c, ...ix.map((i) => hq.low[i]))); set("volume", ix.reduce((a, i) => a + (hq.volume[i] || 0), 0));
@@ -221,10 +221,8 @@ const POPULAR = [
   ["XOM","Exxon"],["WMT","Walmart"],["BABA","Alibaba"],["LCID","Lucid"],
 ];
 async function yahooMeta(sym) {
-  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d${EV}`);
-  const r = j?.chart?.result?.[0], m = r?.meta;
-  if (!m || m.regularMarketPrice == null) return null;
-  const prev = prevOf(r);
+  const q = await dayChart(sym); if (!q) return null;
+  const { m, prev } = q;
   return { price: m.regularMarketPrice, changePercent: prev ? ((m.regularMarketPrice - prev) / prev) * 100 : null, volume: m.regularMarketVolume ?? null };
 }
 // 프리마켓·애프터마켓의 마지막 거래가. 등락률은 직전 정규장 종가와 비교. 그 시간대가 아니거나 아직 거래가 없으면 null

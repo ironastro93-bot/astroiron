@@ -15,12 +15,11 @@
   function sheet(id, html) {
     closeSheet();
     var bg = document.createElement("div");
-    bg.className = "ax-bg"; bg.id = "axSheet"; bg.setAttribute("role", "dialog"); bg.setAttribute("aria-modal", "true");
+    bg.className = "ax-bg on"; bg.id = "axSheet"; bg.setAttribute("role", "dialog"); bg.setAttribute("aria-modal", "true");
     bg.innerHTML = '<div class="ax" data-id="' + id + '"><button class="ax-x" onclick="axClose()" aria-label="' + T("닫기", "Close") + '">✕</button>' + html + '</div>';
     bg.addEventListener("click", function (e) { if (e.target === bg) closeSheet(); });
     document.body.appendChild(bg);
     document.addEventListener("keydown", escKey);
-    requestAnimationFrame(function () { bg.classList.add("on"); });
     return bg;
   }
   function escKey(e) { if (e.key === "Escape") closeSheet(); }

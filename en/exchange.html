@@ -152,7 +152,7 @@
     try{
       var r=await fetch("/api/finance?type=fx",{cache:"no-store"});
       var j=await r.json();
-      if(j&&j.usdkrw){ rate=j.usdkrw; rateTxt.textContent="1 USD = "+fmt(rate,2)+" KRW"; var d=new Date(); asOf.textContent="As of: "+d.toLocaleString("en-US")+" (near-real-time)"; }
+      if(j&&j.usdkrw){ rate=j.usdkrw; rateTxt.textContent="1 USD = "+fmt(rate,2)+" KRW"; var t=j.t||Date.now(); asOf.textContent="As of: "+new Date(t).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"})+(Date.now()-t>12e5?" · last available rate (the market is closed or new data is late)":" (near-real-time)"); }
       else throw 0;
     }catch(e){ rateTxt.textContent="Could not load the rate (tap refresh)"; }
     calc();

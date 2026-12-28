@@ -260,6 +260,8 @@ async function flowChecks() {
         await nav(pre + "/#watchlist");
         const txt = await waitFor(`(()=>{const t=document.getElementById("app").innerText;return /NVDA/.test(t)&&/\\$\\s?[0-9]/.test(t)?t:""})()`);
         if (!txt) return "관심종목 화면에 NVDA·가격이 안 나옴";
+        const un = await ev(`(()=>{const e=document.getElementById("wq_NVDA");paintWatchCell("NVDA",{price:1.5,changePercent:null});const a=e.innerText;paintWatchCell("NVDA",{price:1.5,changePercent:-2});return a.replace(/\\s+/g," ").trim()+"|"+e.innerText.replace(/\\s+/g," ").trim()})()`);
+        if (un !== "$1.5 —|$1.5 ▼ 2%") return "등락률을 모르면 0%가 아니라 —로 적어야 함: " + un;
         if (BAD.test(txt)) return "화면에 '" + txt.match(BAD)[0] + "' 노출";
         await clickOn("toggleWatch('NVDA'"); await sleep(400);
         if (((await LS("watchlist")) || []).length) return "삭제가 안 됨";
@@ -317,6 +319,15 @@ async function flowChecks() {
         const b = await ev(`(function(){var r=document.querySelector("#hBreadth .br-r"),n=[].map.call(r.querySelectorAll(".br-n span"),function(x){return +x.textContent.replace(/[^0-9]/g,"")});return {n:n,p:parseInt(r.querySelector("b").textContent.replace(/[^0-9]/g,"")),s:parseInt(document.getElementById("mktScore").textContent)}})()`);
         const t = b.n[0] + b.n[1] + b.n[2], p = Math.round((b.n[0] / t) * 100);
         if (t < 1000 || p !== b.p || p !== b.s) return "비율이 종목 수와 맞지 않음: " + JSON.stringify(b);
+        const fx = await ev(`(function(){var c=window._collected,o=c&&c.dollar;if(!o)return "환율 자료가 없음";var q=function(){return document.querySelector('.ast-g[data-g="fx"] .ast-src').textContent},m=Math.max.apply(null,o.map(function(x){return x.at||0}));
+          var set=function(h){c.dollar=o.map(function(x){return Object.assign({},x,{at:x.id==="KRW=X"?m-h*36e5:m})});paintAssets();return q()},a=set(0),b=set(2);c.dollar=o;paintAssets();return [a,b].join("|")})()`);
+        if (!/^[^|]*\d:\d\d[^|]*\|.*\d:\d\d.*(원\/달러|USD\/KRW).*\d:\d\d/.test(fx) || /(원\/달러|USD\/KRW).*\|/.test(fx)) return "두 시간 뒤처진 환율의 시각을 따로 적지 않음: " + fx;
+      });
+      await flow(`${lang} 환율 계산: 지금이 아니라 그 환율의 시각을 적음`, async () => {
+        await nav(pre + "/exchange");
+        if (!(await waitFor(`/\\d/.test(document.getElementById("rateTxt").textContent)&&/\\d/.test(document.getElementById("asOf").textContent)`, 15000))) return "환율이 나오지 않음";
+        const r = await ev(`(async function(){var f=window.fetch,o=[],a=document.getElementById("asOf");try{for(const h of [0,3]){const t=Date.now()-h*36e5;window.fetch=function(){return Promise.resolve(new Response(JSON.stringify({usdkrw:1300,usdkrwChg:0,t:t})))};document.getElementById("refresh").click();await new Promise(function(r){setTimeout(r,150)});o.push(a.textContent.indexOf(new Date(t).toLocaleTimeString("${pre ? "en-US" : "ko-KR"}",{timeStyle:"short"}))>=0,/마지막 값|last available/.test(a.textContent))}}finally{window.fetch=f}return o.join()+" "+a.textContent})()`);
+        if (!r.startsWith("true,false,true,true")) return "환율 시각이 값과 다름: " + r;
       });
       await flow(`${lang} 차트 탭: 크게 움직인 날 → 그날 소식(NVDA)`, async () => {
         await nav(pre + "/stock/NVDA");

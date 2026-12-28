@@ -66,7 +66,13 @@
     return utc(D, 570);
   }
   function open(d) { var D = toD(d); return D === D && (typeof d === "number" || iso(D) === d) && isOpen(D); } // 없는 날짜(2026-13-45)는 거래일이 아님
-  function regT(t) { var p = ny(t), e = endOf(p.D); return isOpen(p.D) && p.min > e ? utc(p.D, e) : t; } // 정규장 시세의 시각이 마감 뒤로 적혀 오면(조기 마감일에도 16시로 줌) 실제 마감 시각으로
+  // 정규장 시세의 시각: 정규장 밖의 시각으로 적혀 오면 그 값이 정해진 마감 시각으로(조기 마감일에도 16시로 주는 곳, 전날 기준가를 다음 날 아침에 올리는 뮤추얼펀드). 개장 10분 전부터는 그날 값으로 봄
+  function regT(t) {
+    var p = ny(t), D = p.D, d = isOpen(D);
+    if (d && p.min >= 560 && p.min <= endOf(D)) return t;
+    if (!d || p.min < 560) do D -= DAY; while (!isOpen(D));
+    return utc(D, endOf(D));
+  }
   function closures(from, to) { // from~to(YYYY-MM-DD, 양 끝 포함)의 휴장일과 조기 마감일
     var out = [], D = toD(from), E = toD(to), f;
     for (; D <= E; D += DAY) { f = info(D); if (f.k === "holi" || f.k === "half") out.push({ d: iso(D), k: f.k, n: f.n, obs: !!f.obs, close: f.k === "half" ? utc(D, 780) : null, next: at(utc(D, 1200)).open }); }

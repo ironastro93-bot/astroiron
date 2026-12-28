@@ -6,7 +6,7 @@
 // 읽기 전용. Finnhub 한도(분당 60회)를 넘지 않게 종목을 두 개씩만 확인. 알림 발송 주소는 부르지 않음
 import { bigMoveDays, closeMs, countBreadth, metricIssues, rankNews, quoteStale, valuation, zoneToMs } from "../api/_metrics.js";
 import { CB_BANKS, cbGaps, worldCalendar } from "../api/_cb_dates.js";
-import { divTtm, prevOf, sparkVal } from "../api/_fin_core.js";
+import { daysDue, divTtm, noDiv, prevOf, sparkVal, yahooQuote, yahooSpark } from "../api/_fin_core.js";
 import fs from "node:fs";
 import "../js/market-clock.js";
 import { extOf } from "../api/_fin_market.js";
@@ -79,18 +79,46 @@ const near = (a, b, tol) => a != null && b != null && Math.abs(a / b - 1) <= tol
   ok("프리마켓 가격: 마지막 거래가와 직전 종가 대비", pm && pm.k === "pre" && pm.price === 190 && pm.changePercent === -5 && pm.t === Date.parse("2026-12-28T12:00Z"), JSON.stringify(pm));
   ok("프리마켓 가격: 정규장·밤·아직 거래 없음이면 null", [X(bars(200, ["2026-12-28T15:00", 190]), "2026-12-28T15:00"), X(bars(200, ["2026-12-28T12:00", 190]), "2026-12-29T03:00"), X(bars(200, ["2026-12-24T20:00", 199]), "2026-12-28T10:00"), X(bars(200, ["2026-12-28T12:00", 190]), "2026-12-28T21:30")].every((x) => x === null));
   ok("프리마켓 가격: 분할·병합 당일이면 null", X(split, "2026-12-28T12:06") === null && X(bars(0.11, ["2026-12-28T12:05", 3.2]), "2026-12-28T12:06") === null && X(bars(10, ["2026-12-28T12:05", 25]), "2026-12-28T12:06")?.changePercent === 150);
-  // 등락률의 기준이 되는 직전 종가(실제 값: 2026-12-24 필립모리스 배당락 1.60달러·조기 마감, 코인베이스 조기 마감)
-  const pv = (p, ev) => prevOf({ meta: { chartPreviousClose: p }, events: ev }), sec = (s) => Date.parse(s + "Z") / 1000;
-  ok("직전 종가: 배당락일은 배당을 되돌리고 분할한 날은 비움", Math.abs(pv(182.27, { dividends: { a: { amount: 1.6 } } }) - 183.87) < 1e-9 && pv(342.43) === 342.43 && pv(1, { splits: {} }) === null && prevOf(null) === null);
+  // 등락률의 기준이 되는 직전 종가(야후에서 실제로 받은 값: 2026-12-24 조기 마감일, 12-28 장중)
+  const sec = (s) => Date.parse(s + "Z") / 1000, D = (d) => "2026-12-" + d + "T14:30";
+  const pv = (now, at, y, days, ev = {}, sym = "MO") => prevOf({ meta: { regularMarketPrice: now, regularMarketTime: sec(at), chartPreviousClose: y }, timestamp: Object.keys(days).map((d) => sec(D(d))), indicators: { quote: [{ close: Object.values(days) }] }, events: { splits: ev.s ? { a: { date: sec(D(ev.s[0])), numerator: ev.s[1], denominator: ev.s[2] } } : undefined, dividends: ev.d ? { a: { date: sec(D(ev.d[0])), amount: ev.d[1] } } : undefined } }, sym);
+  ok("직전 종가: 배당락일 장중에도 배당만큼 깎이지 않은 종가(알트리아 77.42)", pv(77.985, "2026-12-28T19:35", 76.39, { 22: 76.4, 23: 76.83, 24: 77.42, 28: 77.985 }) === 77.42);
+  ok("직전 종가: 앞선 일봉이 없는 하루짜리 응답은 야후 값에 그날 배당만 더함", Math.abs(pv(184.37, "2026-12-24T18:00", 182.27, { 24: 184.37 }, { d: [24, 1.6] }) - 183.87) < 1e-9 && pv(186, "2026-12-28T15:00", 184.37, { 28: 186 }, { d: [24, 1.6] }) === 184.37);
+  ok("직전 종가: 직전 거래일 일봉만 비어 있으면 하루짜리 응답에 다시 묻게 함", pv(78, "2026-12-28T19:35", 76.39, { 23: 76.83, 24: null, 28: 78 }) === undefined && prevOf(null, "MO") === null && pv(1337, "2026-12-28T19:35", 1332, { 27: 1300, 28: 1337 }, {}, "KRW=X") === 1332);
+  ok("직전 종가: 병합·분할은 지금 값과 같은 기준으로(PULM 1:8, YOUL 1:20, 10:1)", near(pv(11.024, "2026-12-24T17:58", 1.4399, { 24: 11.024 }, { s: [28, 1, 8] }), 11.5192, 1e-9) && near(pv(2.19, "2026-12-28T19:33", 0.119, { 28: 2.19 }, { s: [28, 1, 20] }), 2.38, 1e-9) && pv(2.19, "2026-12-28T19:33", 2.38, { 28: 2.19 }, { s: [28, 1, 20] }) === 2.38
+    && near(pv(121, "2026-12-28T15:00", 1190, { 23: 1190, 24: 1208, 28: 121 }, { s: [28, 10, 1] }), 120.8, 1e-9) && pv(121, "2026-12-28T15:00", 119, { 23: 119, 24: 120.8, 28: 121 }, { s: [28, 10, 1] }) === 120.8 && pv(92, "2026-12-28T15:00", 99, { 23: 99, 24: 100, 28: 92 }, { s: [28, 11, 10] }) === 100);
+  ok("직전 종가: 분할 표시 없이 세 배 넘게 어긋나면 비움", pv(2.25, "2026-12-28T15:00", 0.119, { 28: 2.25 }) === null && pv(25, "2026-12-28T15:00", 10, { 24: 10, 28: 25 }) === 10);
+  ok("직전 종가: 뮤추얼펀드는 아침 시각으로 올라온 전날 기준가를 그 전날과 비교(VFIAX)", pv(685.47, "2026-12-28T13:08", 675.46, { 22: 675.01, 23: 680.6, 24: 685.47, 28: null }, {}, "VFIAX") === 680.6);
+  ok("일봉이 비었을 때: 평일의 시간별 값보다 0.2% 넘게 낮으면 배당락으로 보고 시간별 값을 씀", noDiv(76.31, 77.4, "2026-12-23") === 77.4 && noDiv(77.35, 77.4, "2026-12-23") === 77.35 && noDiv(76.31, 77.4, "2026-12-24") === 76.31 && noDiv(76.31, null, "2026-12-23") === 76.31 && noDiv(null, 77.4, "2026-12-23") === null);
   const row = (y, ...c) => ({ chartPreviousClose: y, timestamp: c.map((v, i) => sec("2026-12-24T18:00") - 300 * (c.length - 1 - i)), close: c }), pmv = sparkVal(row(182.27, 184.2, null, 184.78), { "2026-12-23": 183.87, "2026-12-24": 184.37 });
   ok("목록 시세: 끝난 날은 공식 종가, 등락률은 배당 조정 없는 종가와 비교", pmv.price === 184.37 && pmv.changePercent.toFixed(2) === "0.27" && pmv.spark.length === 2, JSON.stringify(pmv));
   const live = sparkVal(row(98.23, 101.67, 101.26), { "2026-12-23": 98.23 }), gap = sparkVal(row(98.23, 101.26), {}), coin = sparkVal(row(100, 101), undefined);
   ok("목록 시세: 장중이거나 일봉이 비어 있으면 마지막 값과 야후의 직전 종가", live.price === 101.26 && live.changePercent.toFixed(2) === "3.08" && gap.changePercent.toFixed(2) === "3.08" && coin.changePercent === 1);
   const sp = sparkVal(row(0.126, 2.4), { "2026-12-23": 2.52 }), sp2 = sparkVal(row(0.126, 2.4), {});
   ok("목록 시세: 분할한 날은 지금 값에 가까운 종가와 비교하고, 세 배 넘게 어긋나면 비움", sp.changePercent.toFixed(1) === "-4.8" && sp2.price === 2.4 && sp2.changePercent === null, JSON.stringify([sp, sp2]));
+  const two = sparkVal(row(100, 101), { "2026-12-23": 200 }), mon = sparkVal({ chartPreviousClose: 99, timestamp: [sec("2026-12-28T15:00")], close: [101] }, { "2026-12-24": 100, "2026-12-23": 90 });
+  ok("목록 시세: 일봉이 아직 나누기 전 값이면 야후의 직전 종가, 연휴 다음 날은 마지막 거래일과 비교", two.changePercent === 1 && mon.changePercent === 1, JSON.stringify([two, mon]));
+  const idle = (y, days, last) => { const v = sparkVal({ chartPreviousClose: y, timestamp: null, close: null }, days, last); return v.price + " " + (v.changePercent == null ? "—" : v.changePercent.toFixed(2)); };
+  ok("목록 시세: 오늘 거래가 없으면 마지막 종가와 그날 등락률, 모르면 0% 대신 비움", idle(1.4399, { "2026-12-24": 11.024 }, "2026-12-24") === "11.024 —" && idle(11, { "2026-12-23": 10, "2026-12-24": 11 }, "2026-12-24") === "11 10.00" && idle(680.6, { "2026-12-23": 680.6, "2026-12-24": 685.47 }, "2026-12-24") === "685.47 0.72"
+    && idle(680.6, { "2026-12-23": 680.6, "2026-12-24": 685.47 }, "2026-12-28") === "685.47 0.72" && idle(11, { "2026-12-22": 9, "2026-12-23": 10 }, "2026-12-24") === "11 —" && idle(100, undefined, "2026-12-24") === "100 —", idle(680.6, { "2026-12-23": 680.6, "2026-12-24": 685.47 }, "2026-12-28"));
+  const due = (at, now, okDay = "2026-12-24") => daysDue({ ok: okDay, at: Date.parse(at + "Z") }, Date.parse(now + "Z"));
+  ok("일봉을 다시 받는 때: 프리마켓·개장·마감 20분 뒤 한 번씩, 비었으면 10분마다", [["2026-12-24T18:21", "2026-12-26T15:00"], ["2026-12-24T18:21", "2026-12-28T08:59"], ["2026-12-28T09:01", "2026-12-28T14:29"], ["2026-12-28T14:31", "2026-12-28T21:19"]].every((x) => !due(...x))
+    && [["2026-12-24T18:21", "2026-12-28T09:00"], ["2026-12-28T09:01", "2026-12-28T14:30"], ["2026-12-28T14:31", "2026-12-28T21:20"]].every((x) => due(...x)) && !due("2026-12-28T15:00", "2026-12-28T15:09", "") && due("2026-12-28T15:00", "2026-12-28T15:10", "") && daysDue(undefined, Date.now()));
+  { // 일봉 요청이 실패하거나 답이 없을 때(가짜 야후): 목록이 오래 늦지 않고, 요청마다 다시 묻지 않는가
+    const real = globalThis.fetch, tk = Math.floor(Date.now() / 1000); let n = 0, mode = "500";
+    globalThis.fetch = (u, o) => { n++; if (!/range=5d/.test(u)) return Promise.resolve(Response.json({ QAAA: { timestamp: [tk], close: [101], previousClose: 100 }, QBBB: { timestamp: [tk], close: [101], previousClose: 100 } })); return mode === "500" ? Promise.resolve(new Response("", { status: 500 })) : new Promise((r, x) => o.signal.addEventListener("abort", () => x(Object.assign(new Error("끊음"), { name: "AbortError" })))); };
+    try {
+      for (let i = 0; i < 20; i++) await yahooSpark(["QAAA"]); const fail = n; n = 0; mode = "none";
+      const t0 = Date.now(), many = await Promise.all(Array.from({ length: 10 }, () => yahooSpark(["QBBB"]))), ms = Date.now() - t0;
+      ok("목록 시세: 일봉이 실패해도 20번 요청에 22번 안쪽, 답이 없어도 2초 안에 야후 값으로", fail <= 22 && ms < 2000 && n === 11 && many.every((v) => v.QBBB.changePercent === 1), `실패 ${fail}번, 무응답 ${ms}ms · ${n}번`);
+      const asked = []; globalThis.fetch = (u) => { asked.push(u); return Promise.resolve(Response.json({ chart: { result: [{ meta: { symbol: "BRK-B", regularMarketPrice: 590, regularMarketTime: sec("2026-12-28T19:35"), chartPreviousClose: 576.17 }, timestamp: /range=5d/.test(u) ? [sec(D(23)), sec(D(24)), sec(D(28))] : [sec(D(28))], indicators: { quote: [{ close: /range=5d/.test(u) ? [585.42, 587.84, 590] : [590] }] } }] } })); };
+      const bk = await yahooQuote("BRK.B"); ok("예비 시세: BRK.B는 야후 표기(BRK-B)로 묻고 일봉 한 번으로 직전 종가까지", asked.length === 1 && asked[0].includes("/BRK-B?") && bk.prevClose === 587.84, asked.join(" "));
+    } finally { globalThis.fetch = real; }
+  }
   ok("없는 날짜는 거래일이 아님", N.isOpen("2026-12-28") && ["2026-13-45", "2026-11-31", "", undefined].every((d) => N.isOpen(d) === false));
   const rt = (s) => iso(N.regT(Date.parse(s + "Z")));
   ok("조기 마감일 시세 시각은 실제 마감 시각으로", rt("2026-12-24T21:00") === "2026-12-24T18:00" && rt("2026-12-24T17:30") === "2026-12-24T17:30" && rt("2026-12-23T21:00") === "2026-12-23T21:00" && rt("2026-12-28T15:00") === "2026-12-28T15:00");
+  ok("정규장 밖의 시세 시각은 직전 마감 시각으로(뮤추얼펀드·주말), 개장 직전 몇 분은 그대로", rt("2026-12-28T13:08") === "2026-12-24T18:00" && rt("2026-12-26T15:00") === "2026-12-24T18:00" && rt("2026-12-29T01:01") === "2026-12-28T21:00" && rt("2026-12-28T14:29") === "2026-12-28T14:29");
   ok("장 상태 문구", word("2026-12-28T12:20", 0) === "프리마켓 / 개장까지 2시간 10분" && word("2026-12-24T16:00", 0) === "정규장 / 조기 마감까지 2시간" && word("2026-12-25T15:00", 0) === "크리스마스 휴장 / 다음 개장 월 23:30" && word("2026-12-26T15:00", 1) === "Closed for the weekend / Opens Mon 9:30 AM ET", word("2026-12-25T15:00", 0));
   // 장 시간 페이지의 휴장일 표(손으로 읽는 HTML)가 계산과 같은가. 올해가 표에 없으면 표를 새로 만들 때
   for (const [f, en] of [["market-hours.html", 0], ["en/market-hours.html", 1]]) {
@@ -149,6 +177,8 @@ if (!process.argv.includes("--unit") && !process.argv.includes("--cal")) {
   { // 목록(야후)과 종목 화면(Finnhub)이 같은 값인가. 배당락일과 조기 마감일에 어긋난 적이 있음(2026-12-24)
     const L = ["SPY", "AAPL", "MSFT", "JPM", "KO", "PM", "XLE", "COIN"], [b, ...q] = await Promise.all([json("/api/finance?type=quotes&symbols=" + L.join()), ...L.map((s) => json("/api/finance?type=quote&symbol=" + s))]);
     const v = (x) => (x ? x.price + "/" + (x.changePercent == null ? "—" : x.changePercent.toFixed(2) + "%") : "없음"), bad = L.filter((s, i) => { const a = b?.quotes?.[s], c = q[i]; return !(a && c && near(a.price, c.price, 0.004) && Math.abs(a.changePercent - c.changePercent) < 0.3); });
+    const rk = (await json("/api/finance?type=ranking"))?.ranking || [], rq = (await json("/api/finance?type=quotes&symbols=" + rk.map((x) => x.symbol).join()))?.quotes || {}, gap = rk.map((x) => [x.symbol, x.changePercent, rq[x.symbol]?.changePercent, Math.abs(x.changePercent - rq[x.symbol]?.changePercent)]).filter((x) => !(x[3] < 0.3));
+    ok("인기 종목과 목록의 등락률이 같음", rk.length > 20 && gap.length <= 3 && gap.every((x) => x[3] < 0.8), rk.length + "종목 · " + gap.map((x) => x[0] + " " + (+x[1]).toFixed(2) + " ↔ " + (+x[2]).toFixed(2)).join(", ")); // 받은 때가 1분쯤 달라 조금씩은 다름
     ok("목록과 종목 화면의 가격·등락률이 같음", !bad.length, bad.map((s) => s + " " + v(b?.quotes?.[s]) + " ↔ " + v(q[L.indexOf(s)])).join(", "));
   }
   const N = (s) => { const m = String(s ?? "").replace(/,/g, "").match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; };

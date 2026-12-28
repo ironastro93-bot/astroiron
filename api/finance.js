@@ -411,7 +411,7 @@ async function serve(req, res) {
       case "fx": {
         const y = await yahooQuote("KRW=X");
         if (y && y.price != null) edge(res, 60, 120);
-        return res.status(200).json({ usdkrw: y?.price ?? null, usdkrwChg: y?.changePercent ?? null });
+        return res.status(200).json({ usdkrw: y?.price ?? null, usdkrwChg: y?.changePercent ?? null, t: y?.t ?? null }); // t = 그 환율의 시각(새벽·휴일에는 한두 시간 멈추기도 함)
       }
     }
 
