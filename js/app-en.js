@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 94c51304f7)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 9caccc816c)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -912,9 +912,9 @@ function paywallBox(title,teaser){
   return `<div class="pw"><div class="pw-blur">${teaser}</div><div class="pw-over"><div style="max-width:320px"><div style="font-size:22px;margin-bottom:2px">🔒</div><div style="font-size:14px;font-weight:700;margin-bottom:4px">${esc(title)}</div><div style="font-size:12px;color:var(--sub);margin-bottom:12px;line-height:1.5">Unlock with Premium · For reference only</div><button class="btn-sm" onclick="showPro()">Unlock →</button></div></div></div>`;
 }
 function renderAiTab(d){
-  if(d.aiState==="idle")return `<div class="aibox"><p style="font-size:14px;line-height:1.6;margin-bottom:8px">Based on the real-time data above, AI summarizes the risks for you.</p><p style="font-size:12px;color:var(--faint);margin-bottom:12px">${Math.max(0,FREE-getUsage())} free uses remaining · concise analysis</p><div><button class="btn-sm" onclick="runAiAnalysis()">Run AI analysis</button></div></div>`;
+  if(d.aiState==="idle")return `<div class="aibox"><p style="font-size:14px;line-height:1.6;margin-bottom:8px">AI sums up the data above and points out the risks.</p><p style="font-size:12px;color:var(--faint);margin-bottom:12px">${Math.max(0,FREE-getUsage())} free uses remaining · concise analysis</p><div><button class="btn-sm" onclick="runAiAnalysis()">Run AI analysis</button></div></div>`;
   if(d.aiState==="loading")return '<div class="aibox"><div class="skel" style="height:20px;width:55%;margin-bottom:12px"></div><div class="skel" style="height:70px"></div></div>';
-  if(d.aiState==="unavailable")return `<div class="aiwarn">⚠ AI analysis is currently unavailable. You can still use real-time financial data (quotes · charts · news · filings · financials) in the tabs above.${d.aiError?`<div style="font-size:12px;color:var(--faint);margin-top:8px">${esc(d.aiError)}</div>`:""}<br/><button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">Try again</button></div>`;
+  if(d.aiState==="unavailable")return `<div class="aiwarn">⚠ AI analysis is currently unavailable. Quotes, charts, news, filings and financials are still available in the tabs above.${d.aiError?`<div style="font-size:12px;color:var(--faint);margin-top:8px">${esc(d.aiError)}</div>`:""}<br/><button class="btn-g" style="margin-top:10px" onclick="runAiAnalysis()">Try again</button></div>`;
   const ai=d.ai,s=ai.summary,r=ai.risk,sc=ai.scenario;let t="";
   if(s&&!s.aiUnavailable){const rc=["","var(--steel)"];t+=(typeof aiIndHtml==="function"?aiIndHtml(s.indicators):"");
     t+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px"><div style="font-size:15px;font-weight:700">AI data read</div></div>`;
@@ -928,7 +928,7 @@ function renderAiTab(d){
   if(sc&&!sc.aiUnavailable)t+=`<div class="aibox"><div style="font-size:13px;font-weight:700;margin-bottom:10px">Investment scenarios <span class="pill" style="background:color-mix(in srgb,var(--steel) 12%,transparent);color:color-mix(in srgb,var(--steel) 80%,var(--ink));font-size:10.5px">PRO</span></div><div style="font-size:13.5px;line-height:1.7"><b style="color:var(--up)">Bull case:</b> ${esc(sc.bull)}<br/><b style="color:var(--hold)">Neutral case:</b> ${esc(sc.neutral)}<br/><b style="color:var(--down)">Bear case:</b> ${esc(sc.bear)}</div></div>`;
   t+=renderStockDeep(d);
   t+=contextualAffiliate(d.symbol, JSON.stringify(d.ai||{}));
-  t+='<p style="font-size:11.5px;color:var(--faint);margin-top:14px;line-height:1.6">AI analysis is based on the real-time data above and is for reference only, not investment advice.</p>';
+  t+='<p style="font-size:11.5px;color:var(--faint);margin-top:14px;line-height:1.6">AI analysis is based on the data above and is for reference only, not investment advice.</p>';
   return '<div onmouseenter="aiDwellStart()" onmouseleave="aiDwellStop()">'+t+'</div>';
 }
 function renderStockDeep(d){
@@ -1141,7 +1141,7 @@ function renderHome(){
   ${morningBriefCardHtml()}
   <div id="idxBoard" class="idxgrid"><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div></div>
   <div id="pulseStrip" class="pstrip"><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div></div>
-  <div id="pulseStatus" role="button" tabindex="0" onclick="pollHome()" title="Refresh now" style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint);margin:-6px 0 14px;cursor:pointer"><span class="live-dot" style="background:var(--faint)"></span> Live connection initializing…</div>
+  <div id="pulseStatus" role="button" tabindex="0" onclick="pollHome()" title="Refresh now" style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint);margin:-6px 0 14px;cursor:pointer"><span class="live-dot" style="background:var(--faint)"></span> Loading quotes…</div>
   <div style="font-size:12px;font-weight:800;color:var(--sub);letter-spacing:.02em;margin:2px 2px 9px">Quick links</div>
   <div class="qagrid">
     ${[["news","News"],["cal","Calendar"],["watchlist","Watchlist"],["portfolio","Portfolio"],["paper","Paper trading"],["map","Global map"]].map(f=>`<button class="qa" onclick="switchView('${f[0]}')"><div style="height:24px;display:flex;align-items:center;justify-content:center;color:var(--steel)">${navIcon(f[0])}</div><div style="font-weight:700;font-size:12.5px;margin-top:9px;color:var(--ink)">${f[1]}</div></button>`).join("")}
@@ -1152,7 +1152,7 @@ function renderHome(){
     <div style="font-size:10.5px;opacity:.68;margin-top:10px">Based on tracked stocks’ advance ratio · For reference only</div>
   </div></div>
   ${watch.length?`<div class="card" style="margin-bottom:16px"><div style="padding:14px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)"><h2 style="font-size:14.5px">Watchlist (${watch.length})</h2><button class="btn-g" onclick="switchView('watchlist')">All →</button></div><div style="padding:4px 12px 8px">${watch.slice(0,5).map(w=>`<div class="tk" style="border:none;width:100%;justify-content:space-between;background:none;padding:11px 8px" onclick="loadStock('${w.ticker}')"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${w.ticker}</b> <span>${esc(showName(w.ticker,w.name))}</span></span><span id="hwq_${w.ticker}" style="color:var(--faint);font-size:12.5px;white-space:nowrap">·</span></div>`).join("")}</div></div>`:""}
-  <div class="card" style="margin-bottom:16px"><div style="padding:18px 20px 8px;display:flex;align-items:center;gap:8px"><h2 style="font-size:15px">Popular stocks in real time</h2><span class="live"><span class="live-dot"></span>LIVE</span></div>
+  <div class="card" style="margin-bottom:16px"><div style="padding:18px 20px 8px;display:flex;align-items:center;gap:8px"><h2 style="font-size:15px">Popular stocks now</h2></div>
   <div id="dashRank"><div style="padding:6px 20px 14px">${Array(5).fill('<div class="skel" style="height:34px;margin-bottom:12px"></div>').join("")}</div></div>
   <div style="padding:4px 20px 15px;font-size:9.5px;color:var(--faint)">By trading volume · Yahoo Finance · Up to 15 min delay</div></div>
   <button onclick="toggleHomeMore()" style="width:100%;padding:12px;background:var(--soft);border:1px solid var(--line);border-radius:12px;color:var(--sub);font-weight:700;font-size:13px;cursor:pointer;margin-bottom:16px">${state.homeMore?"Collapse market details ▲":"＋ Market details · heatmap · sectors · crypto · rates · commodities ▾"}</button>
@@ -1249,7 +1249,8 @@ function paintPulse(){
 function updatePulse(st){
   const el=document.getElementById("pulseStatus");if(!el)return;
   const now=new Date(),z=n=>String(n).padStart(2,"0");const t=z(now.getHours())+":"+z(now.getMinutes())+":"+z(now.getSeconds());
-  if(st==="live"){window._pulseAt=t;el.innerHTML=`<span class="live-dot" style="background:#22C55E"></span> Live · updated ${t} · auto-refreshes every 15 sec<div class="pbar"><i></i></div>`;el.style.color="var(--sub)"}
+  // 정규장·프리마켓·애프터마켓은 15초, 시세가 움직이지 않는 야간·휴장은 1분마다(pollHome)
+  if(st==="live"){const idle=mktIdle();window._pulseAt=t;el.innerHTML=`<span class="live-dot" style="background:${idle?"var(--faint);animation:none":"#22C55E"}"></span> Updated ${t} · refreshes every ${idle?"minute":"15 sec"}<div class="pbar"><i${idle?' style="animation-duration:60s"':""}></i></div>`;el.style.color="var(--sub)"}
   else if(st==="refreshing"){el.innerHTML=`<span class="live-dot" style="background:#EAB308"></span> Updating…${window._pulseAt?" · Last updated "+window._pulseAt:""}`;el.style.color="var(--faint)"}
   else{el.innerHTML=`<span class="live-dot" style="background:#EF4444;animation:none"></span> Reconnecting… Retrying soon${window._pulseAt?" · Last updated "+window._pulseAt:""}`;el.style.color="var(--sub)"}
 }
@@ -1291,7 +1292,7 @@ function renderRank(list){
 window.rankMore=()=>{window._rankShow=(window._rankShow||10)+10;renderRank()};
 // 데이터가 충분히 모이면 AI 시장 요약 1회 실행
 let summaryDone=false;
-function mktFailHtml(){return '<span style="color:var(--sub)">Could not load the AI summary. Real-time data is working normally.</span> <button class="btn-g" style="margin-left:6px" onclick="retryMktSummary()">Try again</button>'}
+function mktFailHtml(){return '<span style="color:var(--sub)">Could not load the AI summary. Quotes and news are not affected.</span> <button class="btn-g" style="margin-left:6px" onclick="retryMktSummary()">Try again</button>'}
 window.retryMktSummary=async()=>{const el=document.getElementById("mktSummary");if(!el||!window._mktCtx)return;el.innerHTML='<span style="color:var(--sub)">Reloading…</span>';const r=await aiApi("market_summary",window._mktCtx);if(r.aiUnavailable||!r.summary){el.innerHTML=mktFailHtml();return}el.innerHTML=esc(r.summary)+'<div style="font-size:11px;color:var(--faint);margin-top:8px">AI summary · For reference only, not investment advice</div>'};
 // 데이터만으로 즉시 만드는 시장 한 줄 요약(AI 없이도 항상 채워짐)
 function mktAutoSummary(c){
@@ -1375,8 +1376,8 @@ function keepTyping(id,draw,now){
 }
 
 // ═══ 뷰: 시장 ═══
-function renderMarket(){document.getElementById("app").innerHTML=`<h1>Market</h1><p class="lede">View major indexes in real time.</p><button class="btn" id="mBtn" onclick="loadMarket()">Load indexes</button><div id="mBody" style="margin-top:16px"></div>`}
-window.loadMarket=async()=>{const b=document.getElementById("mBtn"),body=document.getElementById("mBody");b.disabled=true;b.textContent="Loading···";try{const d=cGet("indices")||await finApi("indices");cSet("indices",d);body.innerHTML=`<div class="card"><div style="display:flex;flex-wrap:wrap">${d.indices.map(it=>{const cc=it.changePercent>=0?"var(--up)":"var(--down)";return `<div style="flex:1 1 180px;padding:16px 20px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:160px"><div style="font-size:12.5px;color:var(--faint)">${esc(it.name)} <span style="font-size:10.5px">(${it.symbol})</span></div><div style="font-size:19px;font-weight:700;margin-top:4px;font-family:Inter">${it.price!=null?"$"+fmt(it.price):"—"}</div><div style="font-size:13px;font-weight:700;color:${cc};font-family:Inter">${it.changePercent!=null?(it.changePercent>=0?"▲":"▼")+" "+fmt(Math.abs(it.changePercent))+"%":"—"}</div></div>`}).join("")}</div></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Indexes use real-time quotes for representative ETFs (SPY·QQQ·DIA·IWM) (Finnhub).</p>`;b.style.display="none"}catch(e){body.innerHTML=`<div class="err">${esc(e.message)}</div>`;b.disabled=false;b.textContent="Try again"}};
+function renderMarket(){document.getElementById("app").innerHTML=`<h1>Market</h1><p class="lede">Major indexes at a glance.</p><button class="btn" id="mBtn" onclick="loadMarket()">Load indexes</button><div id="mBody" style="margin-top:16px"></div>`}
+window.loadMarket=async()=>{const b=document.getElementById("mBtn"),body=document.getElementById("mBody");b.disabled=true;b.textContent="Loading···";try{const d=cGet("indices")||await finApi("indices");cSet("indices",d);body.innerHTML=`<div class="card"><div style="display:flex;flex-wrap:wrap">${d.indices.map(it=>{const cc=it.changePercent>=0?"var(--up)":"var(--down)";return `<div style="flex:1 1 180px;padding:16px 20px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:160px"><div style="font-size:12.5px;color:var(--faint)">${esc(it.name)} <span style="font-size:10.5px">(${it.symbol})</span></div><div style="font-size:19px;font-weight:700;margin-top:4px;font-family:Inter">${it.price!=null?"$"+fmt(it.price):"—"}</div><div style="font-size:13px;font-weight:700;color:${cc};font-family:Inter">${it.changePercent!=null?(it.changePercent>=0?"▲":"▼")+" "+fmt(Math.abs(it.changePercent))+"%":"—"}</div></div>`}).join("")}</div></div><p style="font-size:11.5px;color:var(--faint);margin-top:12px">Indexes are shown with quotes for representative ETFs (SPY·QQQ·DIA·IWM) (Finnhub).</p>`;b.style.display="none"}catch(e){body.innerHTML=`<div class="err">${esc(e.message)}</div>`;b.disabled=false;b.textContent="Try again"}};
 
 // ═══ 뷰: 관심종목 ═══
 // 백업·복원 화면 (규칙은 아래 '사용자 데이터' 부분)
@@ -1599,7 +1600,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-en.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=388dca6985";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=56e129735d";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load the portfolio. Please refresh.</div>'})}
 // ═══ 뷰: 계산기 ═══
 const calcIn=(id,name)=>`<label class="calcf"><span>${name}</span><input id="${id}" inputmode="decimal" autocomplete="off"/></label>`;
