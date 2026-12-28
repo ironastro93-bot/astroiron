@@ -42,7 +42,11 @@ const CHECKS = [
   ["지수·섹터 시세", async () => priced((await api("indices")).indices, 5, "지수") + ", " + priced((await api("sectors")).sectors, 9, "섹터")],
   ["시세 기준 시각", async () => { // 화면에 적는 시각과 지연 안내가 실제와 맞는지. 장이 바뀐 뒤 30분은 봐줌
     const N = globalThis.nyClock, now = Date.now(), s = N.at(now), open = N.lastOpen(now), q = await api("quote&symbol=AAPL"), late = (t) => (now - t) / 6e4; need(q.t > 0, "시세 시각이 없음");
-    if (s.k === "reg") { if (now - open > 18e5) need(late(q.t) <= 20, `정규장인데 시세가 ${late(q.t).toFixed(0)}분 늦음 (기준 20분 이내)`); return `정규장, ${Math.max(0, late(q.t)).toFixed(1)}분 늦음`; }
+    if (s.k === "reg") { // 데이터 출처 페이지에 '주식 1분 안팎, 원유 약 10분, VIX 약 15분'이라고 적었으므로 그보다 크게 늦으면 이상(원유·VIX는 저장 시간 7분까지 더함)
+      const M = async (g, id) => { const i = (JSON.parse(await get("/api/macro?group=" + g)).items || []).find((x) => x.id === id); return i?.at ? Math.max(0, late(i.at)) : 999; }, [v, c] = await Promise.all([M("vol", "^VIX"), M("commodity", "CL=F")]), n = (m) => (m === 999 ? "값 없음" : m.toFixed(0) + "분");
+      if (now - open > 18e5) { need(late(q.t) <= 10, `정규장인데 시세가 ${late(q.t).toFixed(0)}분 늦음 (기준 10분 이내)`); need(v <= 30 && c <= 30, `정규장인데 VIX ${n(v)}, 원유 ${n(c)} 늦음 (기준 30분 이내)`); }
+      return `정규장, 주식 ${Math.max(0, late(q.t)).toFixed(1)}분 · VIX ${n(v)} · 원유 ${n(c)} 늦음`;
+    }
     const d = N.at(q.t).date, want = N.at(open).date; need(d === want, `마지막 시세가 ${d} 값 (기준 ${want})`);
     if ((s.k !== "pre" && s.k !== "post") || N.at(now - 18e5).k !== s.k) return d + " 종가";
     const x = await api("ext&symbol=SPY"); need(num(x.price) && late(x.t) <= 30, `${s.k === "pre" ? "프리마켓" : "애프터마켓"} 가격이 ${x.t ? late(x.t).toFixed(0) + "분 전 값" : "없음"} (기준 30분 이내)`);
