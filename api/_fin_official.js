@@ -115,9 +115,12 @@ function parseBlsPage(html, id) {
     return { id: `bls-${id}-${y}${String(mo).padStart(2, "0")}${d}`, at: etToMs(+y, mo, +d, (+h % 12) + (ap === "PM" ? 12 : 0), +mi), t: rule.t, c: rule.c, note: ref, src: "bls", match: rule.match };
   }).filter(Boolean);
 }
-let _relCache = null, _relTs = 0;
+let _relCache = null, _relTs = 0; // 지난 400일부터 앞으로 150일까지
 const _relPart = []; // 출처마다 마지막으로 제대로 받은 일정
-async function releaseCalendar() {
+async function releaseCalendar(back = 3) { // back일 전 발표부터(화면의 일정은 3일, 지난 기간의 정리는 400일)
+  const cal = await relAll(), from = Date.now() - back * 864e5, out = cal.filter((e) => e.at >= from); out.partial = cal.partial; out.since = cal.since; return out;
+}
+async function relAll() {
   if (_relCache && Date.now() - _relTs < (_relCache.partial ? 5 : 360) * 60000) return _relCache;
   const get = async (u) => { const t = withTimeout(); try { const r = await fetch(u, { signal: t.signal, headers: OFFICIAL_UA }); return r.ok ? await r.text() : ""; } catch { return ""; } finally { t.done(); } };
   const ids = Object.keys(BLS_PAGES);
@@ -127,7 +130,7 @@ async function releaseCalendar() {
     get("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"),
     ...ids.map((k) => get(`https://www.bls.gov/schedule/news_release/${BLS_PAGES[k]}.htm`)),
   ]);
-  const from = Date.now() - 3 * 86400000, to = Date.now() + 150 * 86400000;
+  const from = Date.now() - 400 * 86400000, to = Date.now() + 150 * 86400000;
   const seen = new Set();
   // 한 곳이라도 못 받으면(partial) 전에 받은 일정으로 채우고 5분 뒤 다시 받음. 빠진 목록을 6시간 동안 들고 있지 않게
   const got = [parseIcs(bls, "bls"), ...pages.map((h, i) => parseBlsPage(h, ids[i])), parseIcs(bea, "bea"), parseFomcCalendar(fomc)];
@@ -138,6 +141,8 @@ async function releaseCalendar() {
     .filter((e) => e.at >= from && e.at <= to && !seen.has(e.id) && seen.add(e.id))
     .sort((a, b) => a.at - b.at);
   all.partial = got.some((x) => !x.length);
+  // 받은 기관의 일정이 모두 있는 첫 달(그 앞의 기간은 빠진 발표가 있을 수 있음). 발표가 매달 있으므로 달 단위로 봄
+  all.since = [0, ids.length + 1, ids.length + 2].map((i) => got[i].map((e) => nyClock.at(e.at).date.slice(0, 8) + "01").sort()[0]).filter(Boolean).sort().at(-1);
   if (all.length) { _relCache = all; _relTs = Date.now(); }
   return all;
 }

@@ -75,18 +75,27 @@ async function snapSet(key, d) {
 // 거의 다 받은 자료만 저장: 3대 지수를 포함한 지수 8개·종목 90% 이상, 실적 일정도 받은 경우
 const recapFull = (d, tks, earn) => d.assets.length >= 8 && ["^GSPC", "^IXIC", "^DJI"].every((s) => d.assets.some((x) => x.sym === s)) && d.stocks.length >= Math.max(100, tks.length * 0.9) && (!KEY || !!earn) && ![...d.assets, ...d.sectors, ...d.stocks].some((x) => x.m.est); // 잠정치가 있으면 곧 다시 받음
 const estNote = (d, en) => { const l = d.assets.filter((a) => a.m.est).map((a) => (en ? a.en : a.ko)); if ([...d.sectors, ...d.stocks].some((x) => x.m.est)) l.push(en ? "some sectors and stocks" : "일부 섹터·종목"); return l.length ? `<p class="note">${en ? `Preliminary: the official close for ${escH(l.join(", "))} is not available yet, so the last intraday value is shown.` : `잠정치: ${escH(l.join(", "))}의 공식 종가가 아직 나오지 않아 장중 마지막 값을 표시했습니다.`}</p>` : ""; };
+// 그 기간의 공식 발표. 2026-12-29 전에 저장한 주간 정리에는 비어 있으므로 채워서 다시 저장.
+// 일부만 받았으면 저장하지 않고, 받은 일정이 그 기간까지 거슬러 올라가지 않는 곳이 하나라도 있으면(해가 바뀌면 지난해 일정을 내림) 빠진 목록이 되므로 비워 둠
+async function addRel(d, from, to, key) {
+  if (d.rel?.length) return d;
+  const cal = await releaseCalendar(400).catch(() => []);
+  d.rel = !(cal.since <= from) ? [] : cal.filter((e) => { const x = etDayOf(e.at); return x >= from && x <= to; });
+  if (key && d.rel.length && !cal.partial) await snapSet(key, d);
+  return d;
+}
 async function weeklyData(mon) {
   const hit = _wkCache.get(mon); if (hit && Date.now() - hit.t < 6 * 3600e3) return hit.d;
   const final = mon < latestWeekMonday(); // 지난 주 = 확정
-  if (final) { const sn = await snapGet("snap:wk:" + mon); if (sn) { const d = { ...sn, names: await stockNames() }; _wkCache.set(mon, { t: Date.now(), d }); return d; } }
-  else { const x = await shareGet("wk:" + mon, 6 * 3600); if (x) { const d = { ...x.d, names: await stockNames() }; _wkCache.set(mon, { t: x.t, d }); _snapState = "live"; return d; } }
+  if (final) { const sn = await snapGet("snap:wk:" + mon); if (sn) { const d = await addRel({ ...sn, names: await stockNames() }, mon, addDays(mon, 4), "snap:wk:" + mon); _wkCache.set(mon, { t: Date.now(), d }); return d; } }
+  else { const x = await shareGet("wk:" + mon, 6 * 3600); if (x) { const d = await addRel({ ...x.d, names: await stockNames() }, mon, addDays(mon, 4)); _wkCache.set(mon, { t: x.t, d }); _snapState = "live"; return d; } }
   const names = await stockNames(), tks = Object.keys(names.ko);
   const [assets, sectors, stocks, earn, cal] = await Promise.all([
     pooled(WK_ASSETS, 11, (a) => weekMove(a[0], mon)),
     pooled(SECTORS, 11, (s) => weekMove(s[0], mon)),
     pooled(tks, 24, (t) => weekMove(t, mon)),
     KEY ? earnCal(mon, addDays(mon, 4)).catch(() => null) : null,
-    releaseCalendar().catch(() => []),
+    addRel({}, mon, addDays(mon, 4)),
   ]);
   const d = {
     assets: WK_ASSETS.map((a, i) => ({ sym: a[0], ko: a[1], en: a[2], m: assets[i] })).filter((x) => x.m),
@@ -94,7 +103,7 @@ async function weeklyData(mon) {
     stocks: tks.map((t, i) => ({ sym: t, ko: names.ko[t], en: names.en[t] || t, m: stocks[i] })).filter((x) => x.m).sort((a, b) => b.m.pct - a.m.pct),
     earn: (earn || []).filter((r) => r && typeof r.epsActual === "number" && (names.ko[r.symbol] || (r.revenueEstimate || 0) >= 10e9))
       .sort((a, b) => (b.revenueEstimate || 0) - (a.revenueEstimate || 0)).slice(0, 24),
-    rel: (cal || []).filter((e) => { const dd = etDayOf(e.at); return dd >= mon && dd <= addDays(mon, 4); }).sort((a, b) => a.at - b.at),
+    rel: cal.rel,
     names,
   };
   const full = recapFull(d, tks, earn); if (!full) d.partial = true;
@@ -299,7 +308,7 @@ const _dyCache = new Map();
 async function dailyData(day) {
   const hit = _dyCache.get(day); if (hit && Date.now() - hit.t < 3600e3) return hit.d;
   const final = day < latestTradeDay(); // 지난 거래일 = 확정
-  if (final) { const sn = await snapGet("snap:dy:" + day); if (sn) { const d = { ...sn, names: await stockNames() }; _dyCache.set(day, { t: Date.now(), d }); return d; } }
+  if (final) { const sn = await snapGet("snap:dy:" + day); if (sn) { const d = await addRel({ ...sn, names: await stockNames() }, day, day, "snap:dy:" + day); _dyCache.set(day, { t: Date.now(), d }); return d; } }
   else { const x = await shareGet("dy:" + day, 3600); if (x) { const d = { ...x.d, names: await stockNames() }; _dyCache.set(day, { t: x.t, d }); _snapState = "live"; return d; } }
   const names = await stockNames(), tks = Object.keys(names.ko);
   const [assets, sectors, stocks, earn, cal] = await Promise.all([
@@ -307,7 +316,7 @@ async function dailyData(day) {
     pooled(SECTORS, 11, (s) => dayMove(s[0], day)),
     pooled(tks, 24, (t) => dayMove(t, day)),
     KEY ? earnCal(day, day).catch(() => null) : null,
-    releaseCalendar().catch(() => []),
+    addRel({}, day, day),
   ]);
   const d = {
     assets: WK_ASSETS.map((a, i) => ({ sym: a[0], ko: a[1], en: a[2], m: assets[i] })).filter((x) => x.m),
@@ -315,7 +324,7 @@ async function dailyData(day) {
     stocks: tks.map((t, i) => ({ sym: t, ko: names.ko[t], en: names.en[t] || t, m: stocks[i] })).filter((x) => x.m).sort((a, b) => b.m.pct - a.m.pct),
     earn: (earn || []).filter((r) => r && typeof r.epsActual === "number" && (names.ko[r.symbol] || (r.revenueEstimate || 0) >= 10e9))
       .sort((a, b) => (b.revenueEstimate || 0) - (a.revenueEstimate || 0)).slice(0, 20),
-    rel: (cal || []).filter((e) => etDayOf(e.at) === day).sort((a, b) => a.at - b.at),
+    rel: cal.rel,
     names,
   };
   const full = recapFull(d, tks, earn); if (!full) d.partial = true;
@@ -414,4 +423,4 @@ function weeklySitemap() {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }
 
-export { DAILY_START, SNAP_TOK, SNAP_URL, WEEKLY_START, _snapState, addDays, dailyData, dailyPage, dailySitemap, etDayOf, isTradeDay, latestTradeDay, latestWeekMonday, monthlyPage, pooled, prevTradeDay, recapFull, setSnapState, snapCmd, weeklyData, weeklyPage, weeklySitemap };
+export { DAILY_START, SNAP_TOK, SNAP_URL, WEEKLY_START, _snapState, addDays, addRel, dailyData, dailyPage, dailySitemap, etDayOf, isTradeDay, latestTradeDay, latestWeekMonday, monthlyPage, pooled, prevTradeDay, recapFull, setSnapState, snapCmd, weeklyData, weeklyPage, weeklySitemap };

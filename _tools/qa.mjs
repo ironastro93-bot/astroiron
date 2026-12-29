@@ -128,6 +128,12 @@ async function guard() {
   }
   m = await call(fin, { q: { type: "chart_events", symbol: ["KO", "PEP"] }, ip: "7.0.0.9" }).catch((e) => ({ code: "예외 " + e.message })); rec("같은 값을 두 번 보내도 잘못된 요청으로 답함", m.code === 400 ? "" : m.code);
 
+  { // 분할 표시가 있는데 견줄 일봉을 못 받은 차트: 보여 주되 공용 저장소에 남기지 않음
+    const sp = (g) => ({ chart: { result: [{ meta: { dataGranularity: g, exchangeTimezoneName: "America/New_York", regularMarketPrice: 3.9, regularMarketTime: 1798556400 }, events: { splits: { a: { date: 1798554600, numerator: 1, denominator: 80 } } }, timestamp: [1797829200, 1798434000], indicators: { quote: [Object.fromEntries(["open", "high", "low", "close", "volume"].map((k) => [k, [4.4, 3.9]]))] } }] } }), keep = plan, got = [];
+    for (const [s, miss] of [["QAAW", 1], ["QAAX", 0]]) { plan = (u) => (/interval=1wk/.test(u) ? J(sp("1wk")) : miss ? J({}, 404) : J(sp("1d"))); const r = await call(fin, { q: { type: "candle", symbol: s, resolution: "1w" }, ip: "7.0.0.8" }); got.push(r.body.candles?.length, /s-maxage=60/.test(r.head["cache-control"] || "")); }
+    plan = keep; rec("분할을 견줄 일봉을 못 받은 차트는 보여 주되 나눠 저장하지 않음", got.join() === "2,false,2,true" ? "" : got.join());
+  }
+
   // 덜 받은 답: 있는 것은 보여 주되 오래 나눠 주지 않음
   const age = (r) => +((/s-maxage=(\d+)/.exec(r.head["cache-control"] || "") || [])[1] || 0), H = 3600e3, clock = Date.now, chart = (u) => J({ chart: { result: [{ meta: { regularMarketPrice: 10 }, timestamp: [], indicators: { quote: [{ close: [] }] } }] } });
   let down = /category=merger/; const src = (u) => (down.test(u) ? J({}, 500) : /company_tickers/.test(u) ? J([{ ticker: "KO", cik_str: 1 }]) : /submissions/.test(u) ? J({ filings: { recent: { form: ["8-K"], items: ["2.02"], filingDate: [new Date(clock() - 60 * 864e5).toISOString().slice(0, 10)] } } }) : /yahoo.*search/.test(u) ? J({ news: [{ title: "Yahoo headline about markets", publisher: "p", link: "https://y.test/1", providerPublishTime: 1 }] }) : /yahoo.*chart/.test(u) ? chart(u) : /quote\?/.test(u) ? J({ c: 10, dp: 1, h: 11, l: 9, pc: 9.9, t: 1 }) : /news/.test(u) ? J([{ headline: "Apple supplier news, report number " + hits.length, source: "s", url: "https://x.test/" + hits.length, datetime: 1 }]) : /calendar\/earnings/.test(u) ? J({ earningsCalendar: [{ symbol: "KO", date: "2026-12-10", hour: "amc", epsEstimate: 1 }, { symbol: "ZZZ", date: "2026-12-11" }].filter((e) => e.date >= /from=([\d-]+)/.exec(u)[1] && e.date <= /to=([\d-]+)/.exec(u)[1]) }) : J({})); plan = src;
@@ -286,7 +292,7 @@ async function browser() {
   const go = async (p, ready = "document.readyState==='complete'") => { await send("Page.navigate", { url: "about:blank" }); await sleep(60); await send("Page.navigate", { url: BASE + p }); return until(ready); };
   const size = (w, h = 850) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 1000 });
   for (const m of ["Page", "Runtime", "Network"]) await send(m + ".enable");
-  await send("Network.setBlockedURLs", { urls: ["*googlesyndication*", "*doubleclick*", "*google-analytics*", "*googletagmanager*"] }); // 광고·통계에 시험 방문이 섞이지 않게
+  await send("Network.setBlockedURLs", { urls: ["*googlesyndication*", "*doubleclick*", "*google-analytics*", "*googletagmanager*", "*coupa.ng*", "*coupang*"] }); // 광고·통계에 시험 방문이 섞이지 않게
   await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/ai*" }] });
   return { send, ev, until, go, size, errs, reqs };
 }

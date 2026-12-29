@@ -1,6 +1,6 @@
 // 종목 페이지·실적 페이지·환산 (api/finance.js에서 분리)
 import "../js/market-clock.js";
-import { KEY, divTtm, fh, yahooJson, yahooQuote } from "./_fin_core.js";
+import { checkedQuote, KEY, divTtm, fh, yahooJson, yahooQuote } from "./_fin_core.js";
 import { isClickbait } from "./_fin_news.js";
 import { toKo, usd2 } from "./_fin_official.js";
 import { SHARE_BAR, escH, fmtWhen, relShell } from "./_fin_html.js";
@@ -108,7 +108,7 @@ async function stockData(sym) {
   const safe = (p) => p.catch((e) => { if (!(e && e.gone)) miss++; return null; });
   const today = new Date(), iso = (d) => d.toISOString().slice(0, 10);
   const fq = async () => { // Finnhub 시세(앱과 같은 출처) → 실패 시 Yahoo
-    if (KEY) { try { const x = await fh(`/quote?symbol=${sym}`); if (x && x.c) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc, t: x.t ? nyClock.regT(x.t * 1000) : null }; } catch { /* fallback */ } }
+    if (KEY) { try { let x = await fh(`/quote?symbol=${sym}`); if (x && x.c && (x = await checkedQuote(x, sym))) return { price: x.c, changePercent: x.dp, high: x.h, low: x.l, prevClose: x.pc, t: x.t ? nyClock.regT(x.t * 1000) : null }; } catch { /* fallback */ } }
     return yahooQuote(sym);
   };
   const [yq, met, earn, rec, news, cal, hist, ev, hl, cur, fund] = await Promise.all([
@@ -175,7 +175,7 @@ function stockDesc(tplDesc, name, sym, d, en, g5, react) {
 }
 function stockBlock(sym, name, d, en, koNews) {
   const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
-  const usd = (v) => (num(v) == null ? null : "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const usd = (v) => (num(v) == null ? null : "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 }));
   const pct = (v, sign) => (num(v) == null ? null : (sign && v > 0 ? "+" : "") + v.toFixed(2) + "%");
   const x2 = (v) => (num(v) == null || v <= 0 ? null : v.toFixed(1) + (en ? "x" : "배"));
   const cap = (mil) => { if (num(mil) == null || mil <= 0) return null; const v = mil * 1e6;

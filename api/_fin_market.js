@@ -1,8 +1,8 @@
 // 시장 데이터: 캔들·공시·이벤트·지수·랭킹·종목 이름 (api/finance.js에서 분리)
 import "../js/market-clock.js";
 import { EV, PLAIN, UA, dayChart, noDiv, prevOf, regAt, withTimeout, yahooJson, yahooSpark } from "./_fin_core.js";
-import { divHist, shareGet, shareSet } from "./_fin_core.js";
-import { addDays, etDayOf } from "./_fin_recap.js";
+import { divHist, shareGet, shareSet, soon } from "./_fin_core.js";
+import { addDays, etDayOf, pooled } from "./_fin_recap.js";
 
 // ── SpaceX 발사 통계 (Launch Library 2, 무키·best-effort) ──
 let spacexCache = null, spacexAt = 0;
@@ -36,6 +36,13 @@ async function fillDaily(sym, res) {
   const set = (key, v) => { if (q[key] && q[key][k - 1] == null) q[key][k - 1] = v; };
   set("open", hq.open[ix[0]]); set("high", Math.max(c, ...ix.map((i) => hq.high[i]))); set("low", Math.min(c, ...ix.map((i) => hq.low[i]))); set("volume", ix.reduce((a, i) => a + (hq.volume[i] || 0), 0));
 }
+// 야후는 이번 주·이번 달을 '지난 거래일까지의 봉'과 '오늘 봉'으로 떼어 보내고, 이번 달 봉에는 최근 며칠이 빠져 있기도 함(2026-12-29에 12월 봉이 12/24까지였음) → 한 봉으로 합침. days = 이번 달 일봉
+function onePeriod(rows, wk, days, tz) {
+  const key = (t) => { const d = new Date(t * 1000).toLocaleDateString("en-CA", { timeZone: tz }), x = new Date(d); if (!wk) return d.slice(0, 7); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  const z = rows.at(-1), now = key(z.t), cur = rows.filter((x) => key(x.t) === now), day = days.filter((x) => key(x.t) === now), all = [...cur, ...day].sort((a, b) => a.t - b.t), sum = (L) => L.reduce((a, x) => a + (x.v || 0), 0);
+  if (all.length < 2) return rows;
+  return [...rows.slice(0, -cur.length), { t: all[0].t, o: all[0].o, h: Math.max(...all.map((x) => x.h ?? x.c)), l: Math.min(...all.map((x) => x.l ?? x.c)), c: z.c, v: Math.max(sum(cur), sum(day)) }];
+}
 async function yahooCandles(sym, period) {
   const map = {
     "1m": ["1d", "1m"], "5m": ["5d", "5m"], "15m": ["1mo", "15m"], "1h": ["3mo", "60m"],
@@ -45,17 +52,17 @@ async function yahooCandles(sym, period) {
   };
   const [range, interval] = map[period] || map["1d"];
   const mins = interval.endsWith("m");
-  const j = await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}`);
-  const res = j?.chart?.result?.[0];
+  const get = async (r, i) => (await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${r}&interval=${i}`))?.chart?.result?.[0];
+  const rowsOf = (r) => { const q = r?.indicators?.quote?.[0] || {}; return (r?.timestamp || []).map((t, i) => ({ t, o: q.open?.[i], h: q.high?.[i], l: q.low?.[i], c: q.close?.[i], v: q.volume?.[i] })).filter((x) => x.c != null && !isNaN(x.c)); };
+  const [res, days] = await Promise.all([get(range, interval), interval === "1mo" ? get("1mo", "1d").catch(() => null) : null]);
   const ts = res?.timestamp || [];
-  const q = res?.indicators?.quote?.[0] || {};
-  const op = q.open || [], hi = q.high || [], lo = q.low || [], cl = q.close || [], vol = q.volume || [];
   if (interval === "1d") await fillDaily(sym, res);
-  let rows = ts.map((t, i) => ({ t, o: op[i], h: hi[i], l: lo[i], c: cl[i], v: vol[i] })).filter((x) => x.c != null && !isNaN(x.c));
+  let rows = rowsOf(res);
   if (!rows.length) return [];
+  if (interval === "1wk" || interval === "1mo") rows = onePeriod(rows, interval === "1wk", rowsOf(days), res.meta?.exchangeTimezoneName || "America/New_York");
   if (rows.length > 500) rows = rows.slice(rows.length - 500); // 지표 정확도 위해 다운샘플 대신 최근 500개
   const intradayLabel = ["1m", "5m", "15m"].includes(interval);
-  return rows.map((x) => {
+  const out = rows.map((x) => {
     const dt = new Date(x.t * 1000);
     const p2 = (n) => String(n).padStart(2, "0");
     let d;
@@ -63,8 +70,11 @@ async function yahooCandles(sym, period) {
     else if (interval === "60m") d = (dt.getMonth() + 1) + "/" + dt.getDate() + " " + p2(dt.getHours()) + "시";
     else if (interval === "1mo") d = String(dt.getFullYear()).slice(2) + "/" + p2(dt.getMonth() + 1);
     else d = (dt.getMonth() + 1) + "/" + dt.getDate();
-    return { d, t: x.t, o: x.o, h: x.h, l: x.l, c: x.c, v: x.v || 0, ...(res.cut && x.t === ts[0] && { cut: 1 }) }; // cut: 이 봉 앞은 분할이 반영되지 않은 값이라 뺐음(fixSplits)
+    const hi = x.h == null ? x.h : Math.max(x.h, x.o ?? x.c, x.c), lo = x.l == null ? x.l : Math.min(x.l, x.o ?? x.c, x.c); // 장중 마지막 봉은 시가가 고가~저가 밖에 있을 때가 있음(314종목 가운데 21종목)
+    return { d, t: x.t, o: x.o, h: hi, l: lo, c: x.c, v: x.v || 0, ...(res.cut && x.t === ts[0] && { cut: 1 }) }; // cut: 이 봉 앞은 분할이 반영되지 않은 값이라 뺐음(fixSplits)
   });
+  if (res.raw) out.raw = 1; // 분할을 대조하지 못한 차트 → 공용 캐시에 두지 않음(finance.js). 배열의 속성이라 응답에는 실리지 않음
+  return out;
 }
 function ymd(dt) { return dt.toISOString().slice(0, 10).replace(/-/g, ""); }
 async function stooqCandles(sym, period) {
@@ -239,6 +249,18 @@ async function extQuote(sym) {
   const k = globalThis.nyClock.at().k; if (k !== "pre" && k !== "post") return null;
   return extOf(await yahooJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym.replace(".", "-"))}?range=1d&interval=5m&includePrePost=true&events=split`), Date.now());
 }
+// 관심종목의 시간외 가격을 한 번에(10종목에 요청 1번). 이 응답에는 분할 표시가 없으므로, 4% 넘게 움직인 종목(21:20 분할이 -4.8%)은 하나씩 다시 확인. 동시에 6개까지, 2.5초 안에 확인하지 못하면 보내지 않음
+async function extQuotes(syms) {
+  const k = globalThis.nyClock.at().k, out = {}, y = (s) => s.replace(".", "-"); if (k !== "pre" && k !== "post") return out;
+  const parts = []; for (let i = 0; i < syms.length; i += 10) parts.push(syms.slice(i, i + 10));
+  await Promise.all(parts.map(async (c) => {
+    const j = await soon(yahooJson(`https://query1.finance.yahoo.com/v7/finance/spark?symbols=${encodeURIComponent(c.map(y).join(","))}&range=1d&interval=5m&includePrePost=true`), 4000), rows = j?.spark?.result;
+    for (const s of c) { const r = Array.isArray(rows) ? rows.find((x) => x?.symbol === y(s))?.response?.[0] : null, x = r && extOf({ chart: { result: [r] } }, Date.now()); if (x) out[s] = x; }
+  }));
+  const big = Object.keys(out).filter((s) => Math.abs(out[s].changePercent) > 4), until = Date.now() + 2500;
+  await pooled(big, 6, async (s) => { const ms = until - Date.now(), x = ms > 0 ? await soon(extQuote(s).catch(() => null), ms) : null; if (x) out[s] = x; else delete out[s]; });
+  return out;
+}
 let popCache = null, popAt = 0;
 async function popularRanking() {
   if (popCache && Date.now() - popAt < 30000) return popCache; // 30초 캐시(폴링 부하 방지)
@@ -288,4 +310,4 @@ async function stockNames() {
   return out;
 }
 
-export { extOf, extQuote, CRYPTO, IDX, MOVERS, SECTORS, chartEvents, earnBook, fillDaily, filingEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };
+export { extOf, extQuote, extQuotes, CRYPTO, IDX, MOVERS, SECTORS, chartEvents, earnBook, fillDaily, filingEvents, getCandles, getFilings, heatList, popularRanking, spacexStats, stockNames };

@@ -16,6 +16,7 @@ const PART = /(\/js\/(\w+)-(ko|en)\.js\?v=)[0-9a-f]*/g; // 나중에 불러오�
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "");
 const jsPath = (name, lang) => path.join(R, `js/${name}-${lang}.js`);
 const INC = /^\/\/ @include (\S+)[^\n]*\n/gm;
+const VER = /__APPV__/g; // 원본 전체의 해시로 바뀜: 앱과 나중에 불러오는 조각이 같은 배포의 것인지 서로 확인
 const shared = (line, f) => lf(fs.readFileSync(path.join(R, f), "utf8")).trimEnd().split("\n").concat("").join(line.endsWith("\r\n") ? "\r\n" : "\n");
 const include = (s) => s.replace(INC, shared);
 
@@ -33,9 +34,9 @@ const edited = (s) => { const t = lf(s), m = t.match(HEAD); return !!t && (!m ||
 
 export function buildLang(check) {
   const names = fs.readdirSync(SRC).filter((x) => x.endsWith(".js")).map((x) => x.slice(0, -3)).sort((a, b) => (a === "app") - (b === "app")); // app은 조각들의 버전을 담으므로 마지막
-  const made = {}, todo = [], errors = [];
+  const made = {}, todo = [], errors = [], ver = sum(names.map((n) => include(fs.readFileSync(path.join(SRC, n + ".js"), "utf8"))).join(""));
   for (const n of names) for (const lang of ["ko", "en"]) {
-    const body = pick(include(fs.readFileSync(path.join(SRC, n + ".js"), "utf8")), lang)
+    const body = pick(include(fs.readFileSync(path.join(SRC, n + ".js"), "utf8")), lang).replace(VER, ver)
       .replace(PART, (m, pre, part, l) => { const t = made[`${part}-${l}`]; if (!t) throw new Error(`${n}: ${part}-${l}.js 원본이 없음`); return pre + sum(t); });
     const eol = body.includes("\r\n") ? "\r\n" : "\n";
     const text = made[`${n}-${lang}`] = `// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/${n}.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 ${sum(body)})${eol}` + body;
@@ -86,7 +87,7 @@ export function merge(ko, en) {
   flush(); return o;
 }
 export function importLang(name) {
-  const get = (lang) => { const s = read(jsPath(name, lang)); if (!s) throw new Error(`js/${name}-${lang}.js 없음`); return s.replace(/^\/\/ 자동 생성 파일[^\n]*\n/, "").replace(PART, (m, pre) => pre + "0"); };
+  const get = (lang) => { const s = read(jsPath(name, lang)); if (!s) throw new Error(`js/${name}-${lang}.js 없음`); return s.replace(/^\/\/ 자동 생성 파일[^\n]*\n/, "").replace(PART, (m, pre) => pre + "0").replace(/(\bAPPV={1,3}")[0-9a-f]{10}(?=")/g, "$1__APPV__"); };
   const ko = get("ko"), en = get("en"); let src = merge(ko, en);
   for (const [line, f] of read(path.join(SRC, name + ".js")).matchAll(INC)) { // 넣었던 파일은 다시 한 줄로
     const t = shared(line, f); if (!src.includes(t)) throw new Error(`js/${name}-*.js 안의 ${f} 내용이 바뀜 → ${f}을(를) 고칠 것`);

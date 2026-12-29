@@ -8,8 +8,10 @@
   function T(ko, en) { return EN ? en : ko; }
   var LOCALE = EN ? "en-US" : "ko-KR";
   var TZ = EN ? "America/New_York" : "Asia/Seoul";
-  function money(v) { return v == null || isNaN(v) ? "—" : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function pct(v) { return v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "") + Number(v).toFixed(2) + "%"; }
+  function money(v, of) { return v == null || isNaN(v) ? "—" : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(of == null ? v : of) < 1 ? 4 : 2 }); } // of: 변동 금액의 자리수는 주가를 따름
+  function r2(v) { return +Number(v).toFixed(2) || 0; } // 화면에 보이는 등락률(−0.004는 0)
+  function pct(v) { if (v == null || isNaN(v)) return "—"; v = r2(v); return (v > 0 ? "+" : "") + v.toFixed(2) + "%"; }
+  function psg(v) { v = r2(v); return v > 0 ? "up" : v < 0 ? "down" : ""; } // 등락률의 색
   function sgn(v) { return v >= 0 ? "up" : "down"; }
   function e(s) { return typeof esc === "function" ? esc(s) : String(s == null ? "" : s); }
 
@@ -90,6 +92,8 @@
 
   /* mountChart(id, sym, {name, live, prev, compact}) — header (price/change follow the cursor), plot, period pills */
   var perOf = {};
+  // 1일 차트의 값이 언제 것인지: 정규장 중이면 '오늘', 아니면 마지막 정규장의 날짜
+  function dayLab() { var a = typeof pxAt === "function" ? pxAt() : null; return !a || a.live ? PER_NAME["1D"] : a.txt; }
   function mountChart(id, sym, o) {
     var box = document.getElementById(id); if (!box) return;
     o = o || {}; var per = perOf[id + sym] || perOf[id] || "1D";
@@ -110,7 +114,7 @@
         var diff = v - base, p = base ? diff / base * 100 : 0;
         px.textContent = money(v);
         ch.className = "hc-ch " + sgn(diff);
-        ch.innerHTML = (diff >= 0 ? "▲ " : "▼ ") + money(Math.abs(diff)).replace("$", "$") + " (" + pct(p) + ') <span class="hc-per-l">' + e(lab || PER_NAME[per]) + "</span>";
+        ch.innerHTML = (diff >= 0 ? "▲ " : "▼ ") + money(Math.abs(diff), v) + " (" + pct(p) + ') <span class="hc-per-l">' + e(lab || (per === "1D" ? dayLab() : PER_NAME[per])) + "</span>";
       }
       box._head = head;
       head(last);
@@ -144,13 +148,17 @@
       var c = el.querySelector('.idxc[data-sym="' + x.symbol + '"]'); if (!c) return;
       var has = x.changePercent != null, up = has && x.changePercent >= 0;
       c.querySelector(".qp").textContent = money(x.price);
-      var q = c.querySelector(".qc"); q.textContent = has ? pct(x.changePercent) : "—"; q.className = "qc " + (has ? sgn(x.changePercent) : "");
+      var q = c.querySelector(".qc"); q.textContent = has ? pct(x.changePercent) : "—"; q.className = "qc " + (has ? psg(x.changePercent) : "");
       c.querySelector(".idx-sp").innerHTML = typeof idxSpark === "function" ? idxSpark(x.spark, !has || up) : "";
     });
     // keep the hero header live (1D view, not while the user is scrubbing)
     var hb = document.getElementById("homeHero"), hq = findIdx(heroSym());
     if (hb && hq && hq.price != null) {
-      if (!hb.dataset.sym || (hb._state && hb._state.o && hb._state.o.prev == null && hb.dataset.sym === heroSym())) mountHero();
+      // 개장하면 기준이 어제 종가로 바뀜(배당락·분할 때도) → 1일 차트를 새 기준으로 다시 그리고, 다른 기간이면 기준만 바꿔 둠
+      var o = hb._state && hb._state.o, np = hq.changePercent != null ? hq.price / (1 + hq.changePercent / 100) : null;
+      var moved = o && np != null && hb.dataset.sym === heroSym() && (o.prev == null || Math.abs(np / o.prev - 1) > 0.0005);
+      if (moved && hb._state.per !== "1D") { o.prev = np; o.live = hq.price; moved = false; }
+      if (!hb.dataset.sym || moved) mountHero();
       else if (hb._state && hb._state.per === "1D" && hb._head) { hb._live = hq.price; var plot = hb.querySelector(".hc-plot"); if (!plot || !plot.classList.contains("hov")) hb._head(hq.price); }
     }
   };
@@ -221,7 +229,7 @@
   window.rankRow = function (x, i) {
     var has = x.changePercent != null;
     var vol = typeof volFmt === "function" ? volFmt(x.volume) : "";
-    return '<button type="button" class="rk-row" onclick="loadStock(\'' + e(x.symbol) + '\')"><span class="rk-n num">' + (i + 1) + "</span>" + logo(x.symbol, 36) + '<span class="rk-id"><span class="rk-sym">' + e(x.symbol) + '</span><span class="rk-nm">' + e(x.name) + '</span></span><span class="rk-r"><span class="rk-px num">' + money(x.price) + '</span><span class="chg ' + (has ? sgn(x.changePercent) : "") + '">' + (has ? pct(x.changePercent) : "—") + '</span></span><span class="rk-vol">' + T("거래량 ", "Vol ") + e(vol) + "</span></button>";
+    return '<button type="button" class="rk-row" onclick="loadStock(\'' + e(x.symbol) + '\')"><span class="rk-n num">' + (i + 1) + "</span>" + logo(x.symbol, 36) + '<span class="rk-id"><span class="rk-sym">' + e(x.symbol) + '</span><span class="rk-nm">' + e(x.name) + '</span></span><span class="rk-r"><span class="rk-px num">' + money(x.price) + '</span><span class="chg ' + (has ? psg(x.changePercent) : "") + '">' + (has ? pct(x.changePercent) : "—") + '</span></span><span class="rk-vol">' + T("거래량 ", "Vol ") + e(vol) + "</span></button>";
   };
 
   /* ---------- home news ---------- */
@@ -332,7 +340,7 @@
   function tapeChg(it) {
     if (it.bp != null) return { t: (it.bp > 0 ? "▲ " : it.bp < 0 ? "▼ " : "") + Math.abs(it.bp) + "bp", cls: it.bp > 0 ? "up" : it.bp < 0 ? "down" : "" };
     if (it.c == null || isNaN(it.c)) return { t: "", cls: "" };
-    return { t: (it.c >= 0 ? "▲ " : "▼ ") + Math.abs(it.c).toFixed(2) + "%", cls: sgn(it.c) };
+    var c = r2(it.c); return { t: (c > 0 ? "▲ " : c < 0 ? "▼ " : "") + Math.abs(c).toFixed(2) + "%", cls: psg(c) };
   }
   function tapeCell(it, dup) {
     var ch = tapeChg(it), body = '<span class="tp-n">' + e(it.n) + "</span>" + (it.tag ? '<span class="tp-t">' + e(it.tag) + "</span>" : "") +
@@ -489,7 +497,7 @@
   function paintStory() {
     var q = document.getElementById("stQ"), d = document.getElementById("stD"); if (!q || !d) return;
     var L = [["SPY", "S&P 500"], ["QQQ", T("나스닥 100", "Nasdaq 100")], ["DIA", T("다우", "Dow")]].map(function (p) { var x = findIdx(p[0]); return x && x.changePercent != null ? [p[1], x.changePercent] : null; }).filter(Boolean);
-    if (L.length) q.innerHTML = L.map(function (x) { return "<span>" + x[0] + ' <em class="' + sgn(x[1]) + '">' + pct(x[1]) + "</em></span>"; }).join("");
+    if (L.length) q.innerHTML = L.map(function (x) { return "<span>" + x[0] + ' <em class="' + psg(x[1]) + '">' + pct(x[1]) + "</em></span>"; }).join("");
     var out = [], mv = (window._movers || []).filter(function (x) { return x && x.changePercent != null; }).sort(function (a, b) { return Math.abs(b.changePercent) - Math.abs(a.changePercent); })[0];
     if (mv) out.push(T("주요 종목 중에서는 " + (mv.name || mv.symbol) + "(" + mv.symbol + ")의 움직임이 " + pct(mv.changePercent) + "로 가장 컸어요.", "Among tracked large caps, " + (mv.name || mv.symbol) + " (" + mv.symbol + ") moved the most at " + pct(mv.changePercent) + "."));
     var ev = null; try { ev = calRows().filter(function (x) { return x.kind === "econ" && x.at > Date.now(); }).sort(function (a, b) { return a.at - b.at; })[0]; } catch (x) {}
@@ -692,7 +700,7 @@
     myQuotes(syms, function (s, q) {
       if (!q || q.price == null) return; got[s] = q;
       var el = document.querySelector('.my-q[data-q="' + s + '"]');
-      if (el) el.innerHTML = "<b>" + money(q.price) + '</b><small class="' + (q.changePercent == null ? "" : sgn(q.changePercent)) + '">' + pct(q.changePercent) + "</small>";
+      if (el) el.innerHTML = "<b>" + money(q.price) + '</b><small class="' + (q.changePercent == null ? "" : psg(q.changePercent)) + '">' + pct(q.changePercent) + "</small>";
     }).then(function () {
       show.forEach(function (x) { if (!got[x.ticker]) { var el = document.querySelector('.my-q[data-q="' + x.ticker + '"]'); if (el) el.textContent = "—"; } });
       var v = document.getElementById("myPfV"), c = document.getElementById("myPfC"); if (!v) return;
