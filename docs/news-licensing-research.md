@@ -57,6 +57,7 @@
    - 뉴스 카드는 **제목·짧은 요약·출처 표기·원문 링크**만 표시 (본문 전체 번역 표시 금지)
 2. **이번 주 (직접)**: Benzinga, Marketaux, Finnhub에 아래 질문을 이메일로 보내고 서면 답변 받기
    - "한국 사용자를 위한 상업 웹사이트(광고·유료 구독 포함)에서 기사 제목과 요약을 한국어로 기계 번역해 원문 링크와 함께 표시해도 되나요? 어떤 플랜이 필요하고 비용은 얼마인가요?"
+   - Financial Modeling Prep에 종목 로고(`financialmodelingprep.com/image-stock/<티커>.png`) 사용을 문의: "We run astroiron.com, a Korean/English US stock information site with ads. May we display your company logo images on our public pages by linking to them directly? Which plan do we need, and what attribution do you require? If direct linking is not allowed, may we cache them?" 안 된다고 하면 첫 글자 아이콘만 쓰거나(코드에 이미 있음) 이용 조건이 분명한 로고 서비스로 바꿈
 3. **다음 단계 (차별화)**: 1차 자료(경제지표 발표·FOMC 성명·실적 발표문) 한국어 요약을 핵심 콘텐츠로 키우기 — 분석 데이터에서 `news_translate`·뉴스 체류시간이 높게 나오면 우선 진행
 4. **사업자등록 후**: 답변 받은 업체와 정식 계약, 이용약관·개인정보처리방침에 출처·번역 고지 추가
 
