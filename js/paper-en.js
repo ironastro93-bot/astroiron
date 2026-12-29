@@ -1,7 +1,8 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 cf4e234d9c)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 4284f7141b)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 // 배포 전에 열어 둔 탭(예전 앱)이 이 새 파일을 받으면 서로 맞지 않으므로, 이 화면을 그릴 때 한 번 새로고침해 새 앱으로 엶(주소가 이 화면으로 바뀐 뒤에. 그사이 옮겨 간 다른 화면에서 쓰던 글은 지우지 않음)
-function ppOldApp(){try{if(window.APPV==="97e45fb1b6"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");setTimeout(()=>location.reload(),0);return true}catch(e){return false}}
+function ppOldApp(){try{if(window.APPV==="7cc0ff7e8e"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");window._ppLoad=1;setTimeout(()=>location.reload(),120);return true}catch(e){return false}} // 120: 종목 화면에서 누른 '모의 매수'가 90 뒤에 여는 주문 창을 적어 둘 시간
+function ppReopen(){try{const v=JSON.parse(sessionStorage.getItem("ppOpen")||"null");sessionStorage.removeItem("ppOpen");if(v&&Date.now()-v[2]<6e4)setTimeout(()=>openSheet(v[0],v[1]),90)}catch(e){}}
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000206; // SEC 매도 수수료 100만 달러당 $20.60(2026-04-04부터). 요율: sec.gov/rules-regulations/fee-rate-advisories
 let paperQ={};
@@ -168,6 +169,7 @@ window.paperShare=async()=>{
 };
 window.paperTradeFrom=(t)=>{switchView("paper");setTimeout(()=>openSheet("buy",t),90)};
 window.openSheet=(side,t)=>{
+  if(window._ppLoad){try{sessionStorage.setItem("ppOpen",JSON.stringify([side||"buy",t||"",Date.now()]))}catch(e){}return} // 새로고침하는 중 → 끝난 뒤에 엶(ppReopen)
   PP.side=side||"buy";PP.otype="market";PP.qty="";PP.amt="";PP.limit="";PP.stop="";PP.quote=null;PP.mini=null;PP.sl="";PP.tp="";PP.editId=null;PP.qErr=PP.loadingQ=false;PP.aiComment=null;PP.ticker=(t||"").toUpperCase();
   var sh=document.getElementById("ppSheet");if(!sh){sh=document.createElement("div");sh.id="ppSheet";document.body.appendChild(sh)}
   paintSheet();
@@ -328,7 +330,7 @@ function ppEquitySpark(range){
   var start=paperStartAmt();var ys=Y(start);var base=(ys>=0&&ys<=H)?'<line x1="0" y1="'+ys.toFixed(1)+'" x2="'+W+'" y2="'+ys.toFixed(1)+'" stroke="var(--faint)" stroke-width="1" stroke-dasharray="3 3"/>':"";
   return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="110" preserveAspectRatio="none"><polygon points="0,'+H+' '+pts+' '+W+','+H+'" fill="'+col+'" opacity="0.08"/>'+base+'<polyline points="'+pts+'" fill="none" stroke="'+col+'" stroke-width="2"/></svg>';
 }
-function renderPaperReal(){if(ppOldApp())return;
+function renderPaperReal(){if(ppOldApp())return;ppReopen();
   ppInjectCSS();
   var eq=paperEquity();var start=paperStartAmt();var pnl=eq.equity-start,pct=start?pnl/start*100:0;
   var invested=0;ppPos().forEach(p=>invested+=p.avg*p.qty);

@@ -127,7 +127,7 @@ async function httpChecks() {
 // ── 5. 실제 브라우저(Chrome 헤드리스, CDP 직접 제어) ──
 const CHROME = [process.env.CHROME_PATH, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome"].find((p) => p && existsSync(p));
-const B_PAGES = ["/", "/en/", "/#map", "/stocks/nvda.html", "/calendar", "/tour.html", "/advertise.html"];
+const NOPE = /\/no-such-page/, B_PAGES = ["/", "/en/", "/#map", "/stocks/nvda.html", "/calendar", "/tour.html", "/advertise.html", "/no-such-page", "/en/no-such-page"];
 const THIRD = /googlesyndication|doubleclick|google-analytics|googletagmanager|adtrafficquality|fundingchoices|gstatic/;
 
 // 시험 방문이 운영의 AI 무료 횟수·성공 기록, 광고, 방문 통계에 섞이지 않게. AI를 쓰지 않는 요청(규칙으로 계산한 지표, 저장된 답)은 그대로 보냄
@@ -174,7 +174,7 @@ async function browserChecks() {
         if (m.method === "Runtime.exceptionThrown") errs.push("예외: " + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split("\n")[0].slice(0, 140));
         if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") errs.push("console.error: " + m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 140));
         if (m.method === "Network.responseReceived" && m.params.response.status >= 400) {
-          const u = m.params.response.url; (THIRD.test(u) ? warn : bad).push(m.params.response.status + " " + u.slice(0, 110));
+          const u = m.params.response.url; if (NOPE.test(u)) return; (THIRD.test(u) ? warn : bad).push(m.params.response.status + " " + u.slice(0, 110));
         }
       });
       await c.send("Runtime.enable"); await quiet(c); await c.send("Page.enable");
@@ -188,7 +188,8 @@ async function browserChecks() {
         const broken=[...document.images].filter(i=>i.complete&&i.naturalWidth===0&&i.src).map(i=>i.src.slice(0,100));
         let sw=null; if(location.pathname==='/'&&'serviceWorker' in navigator){await new Promise(r=>setTimeout(r,1500)); sw=(await navigator.serviceWorker.getRegistrations()).length}
         const h1=document.querySelectorAll('h1').length;
-        return {W,sW,over,broken,sw,h1,title:document.title};
+        const bar=['.sh','.sf'].map(s=>document.querySelector(s)).filter(e=>e&&Math.abs(e.offsetWidth-W)>1).map(e=>e.className+' '+e.offsetWidth+'px');
+        return {W,sW,over,broken,sw,h1,bar,lang:document.documentElement.lang,path:location.pathname,title:document.title};
       })()` });
       const v = result.value || {}, problems = [];
       if (went.errorText) problems.push("접속 실패 " + went.errorText); // 오류 페이지를 정상으로 세지 않게
@@ -197,6 +198,8 @@ async function browserChecks() {
       if (errs.length) problems.push(...errs.slice(0, 3));
       if (bad.length) problems.push(...bad.slice(0, 3).map((b) => "응답 " + b));
       if (v.h1 === 0) problems.push("h1 없음");
+      if ((v.bar || []).length) problems.push("상단·하단이 화면 폭과 다름: " + v.bar.join(", ")); // 틀이 가로로 나란히 놓이면(2026-12 없는 주소 화면)
+      if (NOPE.test(p) && (v.lang !== (p.startsWith("/en") ? "en" : "ko") || v.path !== p)) problems.push("없는 주소의 안내가 다른 언어이거나 주소가 바뀜: " + v.lang + " " + v.path);
       record("브라우저", `${width}px ${p}`, !problems.length, problems.join(" | ") || (v.title || "").slice(0, 40) + (v.sw != null ? ` · 서비스워커 ${v.sw}개` : ""));
       if (warn.length) record("브라우저", `${width}px ${p} 외부 스크립트`, true, warn.length + "건 4xx(광고·분석, 참고용)", true);
       c.close(); await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`).catch(() => {});
@@ -307,6 +310,10 @@ async function flowChecks() {
           if (await ev(`sessionStorage.getItem("ppNew")`)) return v + ": 새로고침한 뒤에도 표시가 남아 있음";
           await ev(`window._old=1;1`); await sleep(1200); if (!(await ev("window._old"))) return v + ": 새로고침이 되풀이됨";
         }
+        // 종목 화면에서 '모의 매수'를 누른 것이면 새로고침한 뒤 그 종목의 주문 창이 열림(한 번만)
+        await nav(pre + "/?f=1#cal"); if (!(await waitFor(`!!window.APPV`))) return "앱의 버전 표시가 없음"; await ev(`sessionStorage.removeItem("ppNew");window._old=1;APPV="old";paperTradeFrom("AAPL");1`);
+        if (!(await waitFor(`!window._old&&!!document.querySelector("#ppSheet.show")&&PP.ticker==="AAPL"&&PP.side==="buy"`))) return "새로고침한 뒤 주문 창이 열리지 않음"; if (await ev(`sessionStorage.getItem("ppOpen")`)) return "주문 창을 연 뒤에도 표시가 남아 있음";
+        await nav(pre + "/?f=2#cal"); if (!(await waitFor(`!!window.APPV`))) return "앱의 버전 표시가 없음";
         // 파일이 늦게 와서 이미 다른 화면에 있으면 새로고침하지 않고(쓰던 글을 지킴), 다시 열 때 함
         await ev(`sessionStorage.removeItem("ppNew");window._old=1;APPV="old";switchView("paper");switchView("news");1`);
         if (!(await waitFor(`typeof renderPaperReal==="function"`))) return "모의투자 파일이 오지 않음"; await sleep(500); if (!(await ev("window._old"))) return "다른 화면으로 옮긴 뒤인데 새로고침함";

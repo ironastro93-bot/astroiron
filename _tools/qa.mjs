@@ -5,6 +5,7 @@
 //   node _tools/qa.mjs guard                서버 코드(가짜 응답, 무료): 요청 제한, 점검 기능 잠금, 응답 없는 상대, 알림 발송이 한 기기 때문에 멈추지 않는지
 //   node _tools/qa.mjs pay                  결제 확인(가짜 Toss·저장소, 무료): 끊김·지연·중복·바꿔치기에도 이용권이 빠지거나 두 번 늘지 않는지
 //   node _tools/qa.mjs journey [--lang ko]  실제 조작: 검색→종목→관심→새로고침, 포트폴리오 백업·복원, 뉴스 지도, 캘린더
+//   node _tools/qa.mjs pages [--lang en]    정보 페이지 전 종류를 320px에서: 넘침, 상단·하단 폭, 제목 단계(로컬은 --base http://localhost:5182, serve.mjs --api local)
 //   node _tools/qa.mjs layout [--lang en]   휴대폰·태블릿·PC × 밝은·어두운 테마: 넘침·오류·읽기 어려운 글자
 //   node _tools/qa.mjs calls                첫 화면·종목 화면이 같은 데이터를 두 번 부르는지, 화면 전환 시간
 //   node _tools/qa.mjs ai-live [--lang en]  실제 AI 답변 1회(하루 무료 횟수 1회 사용) — 완결성·언어·가격 일치
@@ -355,6 +356,15 @@ async function layout() {
     rec(`${L} ${n} (3개 크기 × 2개 테마)`, [...bad].join(", "), low.size ? "읽기 어려운 글자: " + [...low].slice(0, 5).join(" / ") : "", low.size > 0);
   }
 }
+// 정보 페이지 전 종류를 가장 좁은 폭(320px: 작은 휴대폰, 또는 글자를 크게 키운 화면)에서. 서버가 만드는 쪽도 보므로 로컬은 serve.mjs --api local 주소로
+async function pages() {
+  const b = await browser(), P = ["/stocks/", "/stocks/nvda.html", "/stocks/brk-b.html", "/earnings/nvda", "/calendar", "/earnings", "/weekly", "/monthly", "/daily", "/screener", "/etf", "/compare", "/compare/nvda-vs-amd", "/dividends", "/52-week-highs", "/what-if", "/market-hours", "/exchange", "/tax-calculator", "/fomc", "/cpi", "/jobs", "/ppi", "/pce", "/gdp", "/blog/", "/blog/us-market-hours-kst.html", "/about.html", "/faq.html", "/data-sources.html", "/privacy.html", "/terms.html", "/contact.html", "/advertise.html", "/no-such-page"];
+  await b.size(320);
+  for (const [, L, pre] of LANGS) { const bad = []; let n = 0;
+    for (const p of P) { if (left() < 5000) { rec(`${L} 정보 페이지`, "", `시간이 모자라 ${P.length - n}쪽은 확인하지 못함`, true); break; } n++; await b.go(pre + p, "!!document.querySelector('.sf')"); await sleep(150);
+      const r = await b.ev(`(()=>{const W=document.documentElement.clientWidth,o=[];if(document.documentElement.scrollWidth>W+1||innerWidth>321)o.push("옆으로 넘침 "+Math.max(document.documentElement.scrollWidth,innerWidth)+"px");for(const s of [".sh",".sf"]){const e=document.querySelector(s);if(!e||Math.abs(e.offsetWidth-W)>1)o.push(s+" 폭 "+(e?e.offsetWidth:"없음"))}let d=0;for(const h of document.querySelectorAll("h1,h2,h3,h4,h5,h6,[role=heading]")){if(!h.offsetParent)continue;const l=+(h.getAttribute("aria-level")||h.tagName[1]);if(l>d+1){o.push("제목 단계 건너뜀 h"+d+"→h"+l+" "+h.textContent.trim().slice(0,12));break}d=l}return o.join(", ")})()`); if (r) bad.push(p + " " + r); }
+    if (n) rec(`${L} 정보 페이지 ${n}쪽 (320px): 넘침, 상단·하단 폭, 제목 단계`, bad.join(" / ")); }
+}
 async function calls() {
   const b = await browser(); await b.size(390); await b.send("Network.setCacheDisabled", { cacheDisabled: true });
   for (const [, L, pre] of LANGS) for (const [n, p, ready] of [["첫 화면", "/", "document.querySelectorAll('.idxc').length>2"], ["종목 화면", "/#stock/AAPL", PX]]) {
@@ -365,8 +375,8 @@ async function calls() {
   for (const v of ["news", "cal", "watchlist", "home"]) r.push(v + " " + (await b.ev(`(async()=>{const t=performance.now();switchView("${v}");await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));return Math.round(performance.now()-t)})()`)) + "ms"); rec(`${L} 화면 전환 시간`, "", r.join(", "));
 }
 
-const run = { data, ai, guard, pay, "ai-live": aiLive, journey, layout, calls }[MODE];
-if (!run) { console.log("사용법: node _tools/qa.mjs data | ai | guard | pay | journey | layout | calls | ai-live  [--lang ko|en] [--base 주소] [--edge] [--max 초]"); process.exit(2); }
+const run = { data, ai, guard, pay, "ai-live": aiLive, journey, layout, pages, calls }[MODE];
+if (!run) { console.log("사용법: node _tools/qa.mjs data | ai | guard | pay | journey | layout | pages | calls | ai-live  [--lang ko|en] [--base 주소] [--edge] [--max 초]"); process.exit(2); }
 console.log(`ASTRO IRON 품질 점검(${MODE}) · ${/^(ai|guard|pay)$/.test(MODE) ? "로컬 코드" : BASE} · ${argv.includes("--edge") ? "Edge" : "Chrome"} · ${new Date().toISOString()}`);
 let done = false, ending = false; const end = async () => { if (ending) return; ending = true; await kill(); const f = out.filter((x) => x.bad).length, w = out.filter((x) => x.warn).length; console.log(`\n결과: ${out.length}개 중 실패 ${f} · 확인 필요 ${w}${done ? "" : " · 미완료(시간 초과 또는 중단)"}`); process.exit(f || !done ? 1 : 0); };
 process.on("SIGINT", end); process.on("SIGTERM", end); setTimeout(end, MAX);

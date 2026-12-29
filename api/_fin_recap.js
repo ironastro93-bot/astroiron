@@ -147,7 +147,7 @@ async function weeklyPage(en, monArg) {
     body += `<h2>${en ? "Sector performance (SPDR ETFs)" : "섹터별 주간 등락 (섹터 ETF)"}</h2>` + d.sectors.map((s) => { const w = Math.round((Math.abs(s.m.pct) / mx) * 50);
       return `<div class="bar"><span class="l">${escH(nm(s))} <span class="meta">${s.sym}</span></span><span class="t"><i style="${s.m.pct >= 0 ? `left:50%;width:${w}%;background:var(--up)` : `right:50%;width:${w}%;background:var(--down)`}"></i></span><span class="v ${cls(s.m.pct)}">${escH(sgn(s.m.pct))}</span></div>`; }).join(""); }
   if (d.stocks.length > 9) {
-    const li = (x) => `<li><a href="${en ? "/en" : ""}/stocks/${x.sym.toLowerCase()}.html">${escH(nm(x))}</a> <span class="meta">${x.sym}</span> <span class="${cls(x.m.pct)}" style="float:right">${escH(sgn(x.m.pct, 1))}</span></li>`;
+    const li = (x) => `<li><a href="${en ? "/en" : ""}/stocks/${x.sym.toLowerCase()}.html">${escH(nm(x))}</a> <span class="meta" style="min-width:0">${x.sym}</span> <span class="${cls(x.m.pct)}" style="min-width:0;margin-left:auto">${escH(sgn(x.m.pct, 1))}</span></li>`;
     body += `<h2>${en ? "Biggest movers among our stock pages" : "ASTRO IRON 종목 주간 상승·하락 TOP 5"}</h2><div class="two"><div class="card"><b>${en ? "Top gainers" : "많이 오른 종목"}</b><ul class="past">${d.stocks.slice(0, 5).map(li).join("")}</ul></div><div class="card"><b>${en ? "Top losers" : "많이 내린 종목"}</b><ul class="past">${d.stocks.slice(-5).reverse().map(li).join("")}</ul></div></div>`;
   }
   if (d.earn.length) {
@@ -253,7 +253,7 @@ async function monthlyPage(en, ymArg) {
     body += `<h2>${en ? "Sector performance (SPDR ETFs)" : "섹터별 월간 등락 (섹터 ETF)"}</h2>` + d.sectors.map((s) => { const w = Math.round((Math.abs(s.m.pct) / mx) * 50);
       return `<div class="bar"><span class="l">${escH(nm(s))} <span class="meta">${s.sym}</span></span><span class="t"><i style="${s.m.pct >= 0 ? `left:50%;width:${w}%;background:${UPC}` : `right:50%;width:${w}%;background:${DNC}`}"></i></span><span class="v ${cls(s.m.pct)}">${escH(sgn(s.m.pct))}</span></div>`; }).join(""); }
   if (d.stocks.length > 19) {
-    const li = (x) => `<li><a href="${en ? "/en" : ""}/stocks/${x.sym.toLowerCase()}.html">${escH(nm(x))}</a> <span class="meta">${x.sym}</span> <span class="${cls(x.m.pct)}" style="float:right">${escH(sgn(x.m.pct, 1))}</span></li>`;
+    const li = (x) => `<li><a href="${en ? "/en" : ""}/stocks/${x.sym.toLowerCase()}.html">${escH(nm(x))}</a> <span class="meta" style="min-width:0">${x.sym}</span> <span class="${cls(x.m.pct)}" style="min-width:0;margin-left:auto">${escH(sgn(x.m.pct, 1))}</span></li>`;
     body += `<h2>${en ? "Biggest movers of the month" : "월간 상승·하락 TOP 10"}</h2><div class="two"><div class="card"><b>${en ? "Top gainers" : "많이 오른 종목"}</b><ul class="past">${d.stocks.slice(0, 10).map(li).join("")}</ul></div><div class="card"><b>${en ? "Top losers" : "많이 내린 종목"}</b><ul class="past">${d.stocks.slice(-10).reverse().map(li).join("")}</ul></div></div>`;
   }
   // 그달의 주간 정리 + 지난 월간 정리
@@ -371,7 +371,7 @@ async function dailyPage(en, dayArg, late = "") { // late: 종가가 아직 안 
     body += `<h2>${en ? "Sector performance (SPDR ETFs)" : "섹터별 등락 (섹터 ETF)"}</h2>` + d.sectors.map((s) => { const w = Math.round((Math.abs(s.m.pct) / mx) * 50);
       return `<div class="bar"><span class="l">${escH(nm(s))} <span class="meta">${s.sym}</span></span><span class="t"><i style="${s.m.pct >= 0 ? `left:50%;width:${w}%;background:var(--up)` : `right:50%;width:${w}%;background:var(--down)`}"></i></span><span class="v ${cls(s.m.pct)}">${escH(sgn(s.m.pct))}</span></div>`; }).join(""); }
   if (mv.length > 9) {
-    const li = (x) => `<li><a href="${en ? "/en" : ""}/stocks/${x.sym.toLowerCase()}.html">${escH(nm(x))}</a> <span class="meta">${x.sym}</span> <span class="${cls(x.m.pct)}" style="float:right">${escH(sgn(x.m.pct, 1))}</span></li>`;
+    const li = (x) => `<li><a href="${en ? "/en" : ""}/stocks/${x.sym.toLowerCase()}.html">${escH(nm(x))}</a> <span class="meta" style="min-width:0">${x.sym}</span> <span class="${cls(x.m.pct)}" style="min-width:0;margin-left:auto">${escH(sgn(x.m.pct, 1))}</span></li>`;
     body += `<h2>${en ? "Biggest movers among our stock pages" : "ASTRO IRON 종목 상승·하락 TOP 5"}</h2><div class="two"><div class="card"><b>${en ? "Top gainers" : "많이 오른 종목"}</b><ul class="past">${mv.slice(0, 5).map(li).join("")}</ul></div><div class="card"><b>${en ? "Top losers" : "많이 내린 종목"}</b><ul class="past">${mv.slice(-5).reverse().map(li).join("")}</ul></div></div>`;
   }
   if (d.earn.length) {

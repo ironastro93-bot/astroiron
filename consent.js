@@ -35,8 +35,8 @@
     b.id = "cookieBar"; b.setAttribute("role", "region"); b.setAttribute("aria-label", EN ? "Cookie choice" : "쿠키 선택");
     b.style.cssText = "position:fixed;left:12px;right:12px;bottom:" + (lift + 12) + "px;max-width:640px;margin:0 auto;z-index:200;box-sizing:border-box;background:var(--card,#fff);color:var(--sub,#4B5565);border:1px solid var(--line-d,#D3D8E0);border-radius:14px;padding:12px 14px;box-shadow:0 10px 34px rgba(0,0,0,.28);font-size:12.5px;line-height:1.5;display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap";
     var btn = "min-height:38px;padding:0 18px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--line-d,#D3D8E0);background:var(--soft,#F5F7FA);color:var(--ink,#0F172A)";
-    b.innerHTML = '<div style="flex:1;min-width:210px">' + (EN ? 'May we use cookies to count visits (Google Analytics)? Everything works either way. <a href="/en/privacy.html" style="color:var(--accent,#2563EB);text-decoration:underline">Privacy</a>'
-      : '방문 통계(Google Analytics)에 쿠키를 써도 될까요? 거부해도 모든 기능을 그대로 쓸 수 있어요. <a href="/privacy.html" style="color:var(--accent,#2563EB);text-decoration:underline">자세히</a>') +
+    b.innerHTML = '<div style="flex:1;min-width:210px">' + (EN ? 'May we use cookies to count visits (Google Analytics)? Everything works either way. <a href="/en/privacy.html" style="color:var(--accent,#2563EB);text-decoration:underline;padding:4px 2px">Privacy</a>'
+      : '방문 통계(Google Analytics)에 쿠키를 써도 될까요? 거부해도 모든 기능을 그대로 쓸 수 있어요. <a href="/privacy.html" style="color:var(--accent,#2563EB);text-decoration:underline;padding:4px 2px">자세히</a>') +
       '</div><div style="display:flex;gap:8px"><button type="button" data-v="denied" style="' + btn + '">' + (EN ? "Decline" : "거부") + '</button><button type="button" data-v="granted" style="' + btn + '">' + (EN ? "Accept" : "동의") + "</button></div>";
     b.addEventListener("click", function (e) { var v = e.target.getAttribute && e.target.getAttribute("data-v"); if (v) choose(v); });
     document.body.appendChild(b); lifted();
