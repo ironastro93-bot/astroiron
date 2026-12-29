@@ -549,6 +549,7 @@ footer{margin-top:48px;border-radius:16px;background:var(--charcoal-d);color:var
   .h-main,.h-side{display:contents}
   .h-cols .card,.h-cols .h-recent{margin:0!important}
   .h-cols .h-pair{align-self:stretch}
+  .h-cols .h-sec,.st-more{content-visibility:auto;contain-intrinsic-size:auto 340px} /* 화면 밖 칸은 가까이 내려올 때 그림: 처음 뜰 때의 배치 계산을 줄임 */
   @media(max-width:1179px){
     .h-cols [data-o="1"]{order:1}.h-cols [data-o="2"]{order:2}.h-cols [data-o="3"]{order:3}.h-cols [data-o="4"]{order:4}.h-cols [data-o="5"]{order:5}.h-cols [data-o="6"]{order:6}
     .h-cols [data-o="7"]{order:7}.h-cols [data-o="8"]{order:8}.h-cols [data-o="9"]{order:9}.h-cols [data-o="10"]{order:10}.h-cols [data-o="11"]{order:11}.h-cols [data-o="12"]{order:12}
@@ -1048,6 +1049,9 @@ html[lang=en] .st-l .up{color:#3DDC84}html[lang=en] .st-l .down{color:#FF6B76}
 .mk{padding:6px 11px;background:color-mix(in srgb,var(--mk) 15%,transparent);color:color-mix(in srgb,var(--mk) 55%,var(--ink))}
 .mk i,#mktPill i{width:7px;height:7px;border-radius:50%;background:var(--mk);flex:0 0 auto}
 .mk b,#mktPill b{font-weight:800}
+.h-greet .mk:empty{visibility:hidden;width:176px;height:27px;box-sizing:border-box} /* 앱이 채우기 전의 빈자리(index.html의 첫 화면) */
+#hFirst{display:block;height:70vh} /* 첫 화면 아래 내용이 들어올 자리: 맨 아래 안내가 올라왔다 내려가지 않게 */
+html.rt .st-top{display:none} /* 다른 화면으로 바로 들어온 때는 홈 사진 줄을 받지 않음 */
 .mk-u{font-weight:600}
 #mktPill{min-height:28px;min-width:28px;overflow:hidden;padding:5px 10px;margin-left:12px;border:1px solid var(--line);background:var(--soft,var(--bg));color:var(--ink);text-decoration:none}
 #mktPill b,#mktPill .mk-u{min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.35}

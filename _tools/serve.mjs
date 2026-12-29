@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), LIVE = "https://astroiron.com";
@@ -37,11 +38,20 @@ const [redirects, rewrites, headers] = ["redirects", "rewrites", "headers"].map(
 const find = (list, p) => { for (const r of list) { const v = r.match(p); if (v) return { ...r, to: (r.destination || "").replace(/:([a-zA-Z]\w*)\*?/g, (m, k) => v[k] ?? m) }; } };
 
 const json = (res, code, o) => { res.writeHead(code, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(o)); };
+// 글 파일은 운영처럼 압축해 보냄: 압축 없이 보내면 속도를 잰 값이 운영보다 훨씬 나쁘게 나옴
+const packed = new Map();
+function pack(f) {
+  const { mtimeMs, size } = fs.statSync(f), k = mtimeMs + "|" + size, old = packed.get(f);
+  if (old && old.k === k) return old.b;
+  const b = zlib.brotliCompressSync(fs.readFileSync(f), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } });
+  packed.set(f, { k, b }); return b;
+}
 function sendFile(res, p, code = 200) {
   const f = path.join(ROOT, p);
   if (isHidden(p) || !f.startsWith(ROOT) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return false;
-  res.writeHead(code, { "Content-Type": TYPES[path.extname(f).toLowerCase()] || "application/octet-stream", "Cache-Control": "no-store" });
-  res.end(fs.readFileSync(f));
+  const type = TYPES[path.extname(f).toLowerCase()] || "application/octet-stream", br = /^text|json|xml|javascript/.test(type) && /\bbr\b/.test(res.req.headers["accept-encoding"] || "");
+  res.writeHead(code, { "Content-Type": type, "Cache-Control": /^image|font/.test(type) ? "public, max-age=600" : "no-store", ...(br ? { "Content-Encoding": "br", Vary: "Accept-Encoding" } : {}) });
+  res.end(br ? pack(f) : fs.readFileSync(f));
   return true;
 }
 let turn = 0;

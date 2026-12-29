@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
+import zlib from "node:zlib";
 import { execFile, execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -238,6 +239,14 @@ async function stamps(root) { // HTML의 ?v=가 실제 파일과 맞는지. 어�
   }
   return bad.length ? bad.join(", ") + " → node _tools/stamp-assets.js" : "";
 }
+// 홈 첫 화면에서 받는 우리 파일(HTML·JS·CSS)의 압축 뒤 크기. 늘려야 할 이유가 있으면 WEIGHT를 고치고 docs/ASTROIRON_QA.md에 남김
+export const WEIGHT = 205;
+export function firstWeight(root, html) {
+  const s = fs.readFileSync(path.join(root, html), "utf8"), size = (b) => zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }).length;
+  const files = new Set([...s.matchAll(/(?:src|href)="\/([^"?]+\.(?:js|css))[?"]/g)].map((m) => m[1]).filter((f) => fs.existsSync(path.join(root, f))));
+  return [...files].reduce((n, f) => n + size(fs.readFileSync(path.join(root, f))), size(Buffer.from(s))) / 1024;
+}
+const weights = (root) => ["index.html", "en/index.html"].filter((h) => fs.existsSync(path.join(root, h))).map((h) => [h, firstWeight(root, h)]).filter(([, k]) => k > WEIGHT).map(([h, k]) => `${h}의 첫 화면 파일이 ${k.toFixed(0)}KB로 예산 ${WEIGHT}KB를 넘음`);
 // 서버 파일이 다른 파일의 함수를 가져오지 않고 쓰는 곳(문법 검사로는 안 잡히고 실행해야 드러남)
 export function missingImports(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -259,6 +268,7 @@ export async function coreChecks(root, files) {
     run(root, ["_tools/build-lang.mjs", "--check"]).then((e) => e && `한·영 파일이 원본과 다름: ${brief((e.match(/Error: ([\s\S]*?)(?:\n\s+at |$)/) || [, e])[1], 4)}`),
     stamps(root),
     ...missingImports(path.join(root, "api")),
+    ...weights(root),
     any(/^api\/|^_tools\/data-check/) && test("계산식 검사", ["_tools/data-check.mjs", "--unit"]),
     any(/^_tools\/(app-src\/app\.js|userdata-check)/) && test("사용자 데이터 검사", ["_tools/userdata-check.mjs"]),
     any(/^api\/(ai|_trust)\.js|^_tools\/qa\.mjs/) && test("AI 서버 검사", ["_tools/qa.mjs", "ai"]),

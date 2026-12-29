@@ -4,7 +4,7 @@
 // 야간 거래: 2026-12-06부터 NYSE Arca·나스닥 등이 뉴욕 21시~다음 날 4시에 연다. 다음 날이 거래일인 밤에만 열린다(금요일 밤·휴장일 전날 밤 없음).
 // 국가 애도일 같은 임시 휴장은 계산할 수 없다. 공지가 나오면 SPECIAL에 적는다.
 (function (g) {
-  var SPECIAL = {}, DAY = 864e5, MIN = 6e4, NIGHT0 = Date.UTC(2026, 11, 7, 2), fmt; // SPECIAL 예: "2025-01-09": { k: "holi", n: "mourn" }
+  var SPECIAL = {}, DAY = 864e5, MIN = 6e4, NIGHT0 = Date.UTC(2026, 11, 7, 2), fmt, OFF = {}, offN = 0; // SPECIAL 예: "2025-01-09": { k: "holi", n: "mourn" }
   var STATE = { pre: ["프리마켓", "Pre-market"], reg: ["정규장", "Regular session"], post: ["애프터마켓", "After-hours"], night: ["야간 거래", "Overnight"], closed: ["장 마감", "Closed"] };
   var NAME = {
     ny: ["새해 첫날", "New Year's Day"], mlk: ["마틴 루터 킹 데이", "Martin Luther King Jr. Day"], pres: ["대통령의 날", "Presidents' Day"], gf: ["성금요일", "Good Friday"],
@@ -13,9 +13,16 @@
   };
 
   function ny(t) { // UTC 밀리초 → 뉴욕의 그날(D = 그 날짜의 UTC 0시)과 0시부터 지난 분
-    fmt = fmt || new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
-    var o = {}; fmt.formatToParts(new Date(t)).forEach(function (p) { o[p.type] = +p.value; });
-    return { D: Date.UTC(o.year, o.month - 1, o.day), min: (o.hour % 24) * 60 + o.minute };
+    // 시간대 계산은 느리고 화면을 그릴 때 수백 번 불림. 뉴욕과 UTC의 차이는 정각에만 바뀌므로 한 시간에 한 번만 계산해 둠
+    var h = Math.floor(t / 36e5), d = OFF[h], x;
+    if (d == null) {
+      fmt = fmt || new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+      var o = {}; fmt.formatToParts(new Date(h * 36e5)).forEach(function (p) { o[p.type] = +p.value; });
+      if (++offN > 5000) { OFF = {}; offN = 1; } // 오래 켜 둔 서버에서 끝없이 쌓이지 않게
+      d = OFF[h] = Date.UTC(o.year, o.month - 1, o.day, o.hour % 24, o.minute) - h * 36e5;
+    }
+    x = t + d;
+    return { D: Math.floor(x / DAY) * DAY, min: Math.floor((x - Math.floor(x / DAY) * DAY) / MIN) };
   }
   function utc(D, min) { var t = D + min * MIN + 4 * 36e5; return ny(t).min === min ? t : t + 36e5; } // 뉴욕 시각 → UTC(서머타임 4시간, 겨울 5시간)
   function iso(D) { return new Date(D).toISOString().slice(0, 10); }

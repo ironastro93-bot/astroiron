@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 7714833e3c)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 f1bb067f9e)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -85,7 +85,7 @@ const PRIVATE={SPACEX:{name:"SpaceX",industry:"Space · Launch vehicles (Private
 
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const jsq=s=>esc(String(s??"").replace(/\\/g,"\\\\").replace(/'/g,"\\'")); // onclick="f('…')" 안에 넣는 글자: JS 따옴표 → HTML 순으로 이스케이프
-window.APPV="7cc0ff7e8e"; // paper·portfolio가 같은 배포의 앱인지 확인할 때 봄
+window.APPV="8623fcfbb4"; // paper·portfolio가 같은 배포의 앱인지 확인할 때 봄
 const fmt=(n,d=2)=>n==null||isNaN(n)?"—":Number(n).toLocaleString(undefined,{maximumFractionDigits:d});
 const fmtP=n=>n==null||isNaN(n)?"—":Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:Math.abs(n)<1?4:2}); // 주가·금액: 185.70, 1달러 미만은 0.0484
 const fmt2=(n,d=2)=>n==null||isNaN(n)?"—":Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}); // 등락률: 0.10, 2.00
@@ -116,7 +116,7 @@ function pushRecent(sym,name){const r=getList("recent").filter(x=>x.ticker!==sym
 // 야간 거래: 2026-12-06부터 NYSE Arca·나스닥 등이 뉴욕 21시~다음 날 4시에 연다. 다음 날이 거래일인 밤에만 열린다(금요일 밤·휴장일 전날 밤 없음).
 // 국가 애도일 같은 임시 휴장은 계산할 수 없다. 공지가 나오면 SPECIAL에 적는다.
 (function (g) {
-  var SPECIAL = {}, DAY = 864e5, MIN = 6e4, NIGHT0 = Date.UTC(2026, 11, 7, 2), fmt; // SPECIAL 예: "2025-01-09": { k: "holi", n: "mourn" }
+  var SPECIAL = {}, DAY = 864e5, MIN = 6e4, NIGHT0 = Date.UTC(2026, 11, 7, 2), fmt, OFF = {}, offN = 0; // SPECIAL 예: "2025-01-09": { k: "holi", n: "mourn" }
   var STATE = { pre: ["프리마켓", "Pre-market"], reg: ["정규장", "Regular session"], post: ["애프터마켓", "After-hours"], night: ["야간 거래", "Overnight"], closed: ["장 마감", "Closed"] };
   var NAME = {
     ny: ["새해 첫날", "New Year's Day"], mlk: ["마틴 루터 킹 데이", "Martin Luther King Jr. Day"], pres: ["대통령의 날", "Presidents' Day"], gf: ["성금요일", "Good Friday"],
@@ -125,9 +125,16 @@ function pushRecent(sym,name){const r=getList("recent").filter(x=>x.ticker!==sym
   };
 
   function ny(t) { // UTC 밀리초 → 뉴욕의 그날(D = 그 날짜의 UTC 0시)과 0시부터 지난 분
-    fmt = fmt || new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
-    var o = {}; fmt.formatToParts(new Date(t)).forEach(function (p) { o[p.type] = +p.value; });
-    return { D: Date.UTC(o.year, o.month - 1, o.day), min: (o.hour % 24) * 60 + o.minute };
+    // 시간대 계산은 느리고 화면을 그릴 때 수백 번 불림. 뉴욕과 UTC의 차이는 정각에만 바뀌므로 한 시간에 한 번만 계산해 둠
+    var h = Math.floor(t / 36e5), d = OFF[h], x;
+    if (d == null) {
+      fmt = fmt || new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+      var o = {}; fmt.formatToParts(new Date(h * 36e5)).forEach(function (p) { o[p.type] = +p.value; });
+      if (++offN > 5000) { OFF = {}; offN = 1; } // 오래 켜 둔 서버에서 끝없이 쌓이지 않게
+      d = OFF[h] = Date.UTC(o.year, o.month - 1, o.day, o.hour % 24, o.minute) - h * 36e5;
+    }
+    x = t + d;
+    return { D: Math.floor(x / DAY) * DAY, min: Math.floor((x - Math.floor(x / DAY) * DAY) / MIN) };
   }
   function utc(D, min) { var t = D + min * MIN + 4 * 36e5; return ny(t).min === min ? t : t + 36e5; } // 뉴욕 시각 → UTC(서머타임 4시간, 겨울 5시간)
   function iso(D) { return new Date(D).toISOString().slice(0, 10); }
@@ -1635,7 +1642,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-en.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=cfb833e7a8";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-en.js?v=8ed4d94604";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load the portfolio. Please refresh.</div>'})}
 // ═══ 뷰: 계산기 ═══
 const calcIn=(id,name)=>`<label class="calcf"><span>${name}</span><input id="${id}" inputmode="decimal" autocomplete="off"/></label>`;
@@ -2419,7 +2426,7 @@ async function loadEarningsCal(){
 }
 // ═══ 모의투자: 본체는 /js/paper-en.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=05c4a03cde";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-en.js?v=c26a0dff10";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Loading…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">Could not load paper trading. Please refresh.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){
@@ -2808,6 +2815,8 @@ function _boot(){
   try{ if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})} }catch(e){}
   try{ updateAuthUI() }catch(e){}
   try{ _deferHeavy() }catch(e){}
+  // 3) 앱이 뜨기 전에 누른 단추(index.html이 기억해 둠)를 이제 누름. 메뉴는 다시 그려졌으므로 같은 일을 하는 단추를 찾음
+  try{ const t=window._tap,k=t&&t.getAttribute("onclick");window._tap=null;const b=t&&(t.isConnected?t:[...document.querySelectorAll("[onclick]")].find(x=>x.getAttribute("onclick")===k));if(b)b.click() }catch(e){}
 }
 function _idle(fn,timeout){try{if(window.requestIdleCallback){requestIdleCallback(function(){try{fn()}catch(e){}},{timeout:timeout})}else{setTimeout(function(){try{fn()}catch(e){}},Math.min(timeout,1200))}}catch(e){try{setTimeout(fn,800)}catch(_){}}}
 function _fbHint(){return new Promise(function(res){try{

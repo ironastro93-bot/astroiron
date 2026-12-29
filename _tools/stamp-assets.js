@@ -4,12 +4,14 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { STAMPS, buildLang, sum } from "./build-lang.mjs";
+import { STAMPS, buildLang, sum, withFirst } from "./build-lang.mjs";
 const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAIRS = [["index.html", "js/app-ko.js"], ["en/index.html", "js/app-en.js"]];
 fs.mkdirSync(path.join(R, "js"), { recursive: true });
 // 한·영 공용 원본(_tools/app-src)에서 js/*-ko.js·*-en.js 생성 (가장 먼저)
 buildLang();
+// 홈의 맨 위 화면(home.js의 <first> 블록)을 #app에 미리 넣음
+for (const [html] of PAIRS) { const p = path.join(R, html), s = withFirst(html); if (s !== fs.readFileSync(p, "utf8")) { fs.writeFileSync(p, s); console.log("첫 화면", html); } }
 // 나중에 불러오는 조각(paper·portfolio)의 ?v=는 buildLang이 app 파일을 만들 때 넣음. 해시는 줄바꿈 방식과 무관(sum)
 for (const [html, js] of PAIRS) {
   const hp = path.join(R, html), jp = path.join(R, js);

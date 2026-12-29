@@ -14,6 +14,9 @@
   function psg(v) { v = r2(v); return v > 0 ? "up" : v < 0 ? "down" : ""; } // 등락률의 색
   function sgn(v) { return v >= 0 ? "up" : "down"; }
   function e(s) { return typeof esc === "function" ? esc(s) : String(s == null ? "" : s); }
+  // 날짜·시각 글. toLocale…String은 부를 때마다 서식 도구를 새로 만들어 느림(일정 80개면 휴대폰이 0.1초 멈춤) → 만든 것을 다시 씀
+  var FMT = {};
+  function dfmt(v, loc, o) { var d = new Date(v), k = loc + JSON.stringify(o); return isNaN(d) ? "Invalid Date" : (FMT[k] || (FMT[k] = new Intl.DateTimeFormat(loc, o))).format(d); }
 
   /* ---------- logo with letter fallback ---------- */
   // role="button"/"link"를 준 div도 키보드(Enter·Space)로 눌리게
@@ -254,7 +257,7 @@
   var SRC_Y = "Yahoo Finance";
   function cRaw(k) { try { return JSON.parse(localStorage.getItem((EN ? "en_c_" : "c_") + k) || "null"); } catch (x) { return null; } }
   function cData(k) { var o = cRaw(k); return o ? o.d : null; }
-  function hhmm(t) { return new Date(t).toLocaleTimeString(LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) + (EN ? " ET" : ""); }
+  function hhmm(t) { return dfmt(t, LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) + (EN ? " ET" : ""); }
   function mdOf(s) { var m = String(s || "").match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? (+m[1]) + "/" + (+m[2]) : ""; }
   // 정규장이 아니면 Yahoo 시세는 직전 정규장 종가 → '지연' 대신 '종가 기준'. a = 카드가 받은 값의 기준(없으면 지금)
   function delayTxt(a) { a = a || pxAt(); return a.live ? T("최대 15분 지연", "Up to 15 min delayed") : a.txt; }
@@ -374,13 +377,6 @@
   }
   var _tapeRz = 0;
   window.addEventListener("resize", function () { clearTimeout(_tapeRz); _tapeRz = setTimeout(function () { var tr = document.getElementById("hTapeTrack"); if (tr) { tr.dataset.keys = ""; paintTape(); } }, 300); });
-  var PP_PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="2.6" height="9" rx=".6"/><rect x="7.4" y="1.5" width="2.6" height="9" rx=".6"/></svg>';
-  var PP_PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.6v8.8l7.2-4.4z"/></svg>';
-  function tapeHtml() {
-    var p = false; try { p = localStorage.getItem("tapePaused") === "1"; } catch (x) {}
-    return '<div id="hTape" class="h-tape' + (p ? " paused" : "") + '" role="region" aria-label="' + T("주요 시세", "Market tickers") + '"><div class="h-tape-vp"><div id="hTapeTrack" class="h-tape-track"><span class="skel" style="height:14px;width:640px;margin:0 16px"></span></div></div>' +
-      '<button type="button" class="h-tape-pp" aria-label="' + (p ? T("시세 띠 재생", "Play ticker") : T("시세 띠 멈춤", "Pause ticker")) + '" onclick="tapeToggle(this)">' + (p ? PP_PLAY : PP_PAUSE) + "</button></div>";
-  }
   window.tapeToggle = function (b) {
     var t = document.getElementById("hTape"); if (!t) return;
     var p = !t.classList.contains("paused"); t.classList.toggle("paused", p);
@@ -409,9 +405,9 @@
     if (!rows.length) { el.innerHTML = '<div class="h-empty">' + T("예정된 일정이 없어요", "Nothing scheduled") + "</div>"; return; }
     el.innerHTML = rows.map(function (x) {
       var dd = calDays(x.d), dt = dd <= 0 ? T("오늘", "Today") : dd === 1 ? T("내일", "D-1") : "D-" + dd;
-      var tm = x.at ? new Date(x.at).toLocaleTimeString(LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+      var tm = x.at ? dfmt(x.at, LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) : "";
       var act = x.kind === "earn" ? "loadStock('" + e(x.tk) + "')" : x.kind === "econ" ? "evInfo(this.dataset.ev)" : x.kind === "mkt" ? "location.href='" + (EN ? "/en" : "") + "/market-hours'" : "switchView('cal')";
-      return '<button type="button" class="cl-row" data-ev="' + e(x.t) + '" onclick="' + act + '"><span class="cl-d' + (dd <= 1 ? " soon" : "") + '">' + dt + '</span><span class="cl-t">' + e(x.t) + '</span><span class="cl-w num">' + (x.at ? new Date(x.at).toLocaleDateString("en-US", { timeZone: TZ, month: "numeric", day: "numeric" }) : mdOf(x.d)) + (tm ? " " + tm : "") + "</span></button>";
+      return '<button type="button" class="cl-row" data-ev="' + e(x.t) + '" onclick="' + act + '"><span class="cl-d' + (dd <= 1 ? " soon" : "") + '">' + dt + '</span><span class="cl-t">' + e(x.t) + '</span><span class="cl-w num">' + (x.at ? dfmt(x.at, "en-US", { timeZone: TZ, month: "numeric", day: "numeric" }) : mdOf(x.d)) + (tm ? " " + tm : "") + "</span></button>";
     }).join("");
   }
   window._homeCalPaint = function () { paintHomeCal(); paintStory(); };
@@ -457,6 +453,14 @@
       "</div></section>";
   }
   /* ---------- 첫 화면 정리글 + 표지 이미지 ---------- */
+  /* <first> 맨 위 화면(시세 띠·제목·검색·사진 줄·지수 차트 자리). stamp-assets.js가 이 블록만 떼어 실행해 index.html·en/index.html의 #app에
+     미리 넣는다(앱 스크립트를 받는 동안에도 제목과 사진이 보이게). 그래서 이 안에서는 EN과 T만 쓰고, 볼 때마다 다른 값은 o로 받는다 */
+  var PP_PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="2.6" height="9" rx=".6"/><rect x="7.4" y="1.5" width="2.6" height="9" rx=".6"/></svg>';
+  var PP_PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.6v8.8l7.2-4.4z"/></svg>';
+  function tapeHtml(p) { // p: 멈춤
+    return '<div id="hTape" class="h-tape' + (p ? " paused" : "") + '" role="region" aria-label="' + T("주요 시세", "Market tickers") + '"><div class="h-tape-vp"><div id="hTapeTrack" class="h-tape-track"><span class="skel" style="height:14px;width:640px;margin:0 16px"></span></div></div>' +
+      '<button type="button" class="h-tape-pp" aria-label="' + (p ? T("시세 띠 재생", "Play ticker") : T("시세 띠 멈춤", "Pause ticker")) + '" onclick="tapeToggle(this)">' + (p ? PP_PLAY : PP_PAUSE) + "</button></div>";
+  }
   var IMG = "/img/cover/", EN_ = EN ? "-en" : "", BP = (EN ? "/en" : "") + "/blog/";
   function stories() {
     return [
@@ -475,9 +479,9 @@
     return '<a class="st-c" href="' + a[0] + '" data-st="' + a[1] + '"><span class="st-im"><img src="' + IMG + a[1] + '-s.webp" width="640" height="427" alt="" loading="lazy" decoding="async"></span>' +
       '<span class="st-b"><span class="st-k">' + a[2] + '</span><b>' + a[3] + '</b><span class="st-s">' + a[4] + "</span></span></a>";
   }
-  // 맨 위 묶음: 첫 화면에 바로 보이므로 미루지 않고(lazy 아님) 받고, 글자는 사진 위에 얹음
+  // 맨 위 묶음의 작은 타일: 글자는 사진 위에 얹음. 큰 사진·글꼴·스크립트가 먼저 오도록 화면이 그려진 다음에 받음(lazy)
   function stTile(a) {
-    return '<a class="st-c st-t" href="' + a[0] + '" data-st="' + a[1] + '"><img src="' + IMG + a[1] + '-s.webp" srcset="' + IMG + a[1] + "-s.webp 640w, " + IMG + a[1] + '.webp 1200w" sizes="(max-width:899px) 300px, 375px" width="1200" height="800" alt="" decoding="async">' +
+    return '<a class="st-c st-t" href="' + a[0] + '" data-st="' + a[1] + '"><img src="' + IMG + a[1] + '-s.webp" srcset="' + IMG + a[1] + "-s.webp 640w, " + IMG + a[1] + '.webp 1200w" sizes="(max-width:899px) 300px, 375px" width="1200" height="800" alt="" loading="lazy" decoding="async">' +
       '<span class="st-b"><span class="st-k">' + a[2] + '</span><b>' + a[3] + "</b></span></a>";
   }
   function storiesTop() {
@@ -486,6 +490,18 @@
       '<span class="st-lb"><span class="st-k">' + T("시장 정리", "Market recap") + '</span><b id="stT">' + T("오늘의 미국 증시 한눈에", "The US market at a glance") + '</b><span class="st-q" id="stQ"></span><span class="st-d" id="stD">' + T("지수·섹터·종목 등락과 그날의 실적·지표를 한 페이지로 정리했어요.", "Indices, sectors, movers and the day's releases on one page.") + '</span><span class="st-go">' + T("정리 읽기", "Read the recap") + " →</span></span></a>" +
       '<div class="st-r">' + stories().slice(0, 4).map(stTile).join("") + "</div></div></section>";
   }
+  function firstHome(o) { // o = { p: 시세 띠 멈춤, mk: 장 상태, q: 검색하던 글, dl: 시세 지연 안내 }
+    var skelIdx = new Array(5).join('<div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:12px;width:60%"></span><span class="skel" style="height:18px;width:80%;margin-top:8px"></span><span class="skel" style="height:14px;width:45%;margin-top:7px"></span></div>'); // 높이는 실제 칸과 같게(값이 들어올 때 밀리지 않게)
+    return tapeHtml(o.p) +
+      '<div class="h-top"><div class="h-greet"><h1>' + T("오늘의 미국 증시", "US markets today") + "</h1>" + o.mk + "</div>" +
+      '<div class="srow h-search" id="searchWrap"><svg class="h-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="tin" placeholder="' + T("종목·티커 검색 (예: 엔비디아, TSLA)", "Search stocks (e.g. NVDA, Apple)") + '" value="' + o.q + '" autocomplete="off" aria-label="' + T("종목 검색", "Search stocks") + '"/><button class="btn" onclick="loadStock()">' + T("검색", "Search") + "</button></div></div>" +
+      '<div id="pulseStatus" role="button" tabindex="0" onclick="pollHome()" title="' + T("지금 새로고침", "Refresh now") + '" class="h-status"><span class="live-dot" style="background:var(--faint)"></span> ' + T("시세를 불러오는 중…", "Loading quotes…") + "</div>" +
+      storiesTop() +
+      // 지수판(차트 + 4대 지수): 얇은 사진 줄(storiesTop) 바로 아래. 둘 다 첫 화면에 보여야 함
+      '<section class="card h-hero" aria-label="' + T("주요 지수", "Major indexes") + '"><div id="homeHero" class="hc"><div class="hc-head"><div class="skel" style="height:14px;width:120px"></div><div class="skel" style="height:40px;width:220px;margin-top:10px"></div></div><div class="hc-plot"><div class="skel" style="height:100%"></div></div><div class="hc-pers"><span class="skel" style="flex:1;height:34px"></span></div></div>' +
+      '<div id="idxBoard" class="idxgrid h-idx" role="group" aria-label="' + T("지수 선택", "Choose index") + '">' + skelIdx + "</div>" + '<div class="h-src"><span>' + T("지수 추종 ETF", "Index ETFs") + ' · Yahoo Finance</span><span data-delay>' + o.dl + '</span><span class="h-asof" data-asof="dash_idx" hidden></span></div>' + "</section>";
+  }
+  /* </first> */
   // '그때 샀다면' 계산기 입구 (값은 넣지 않음: 홈에서 따로 불러오지 않으려고)
   function whatIf() {
     return '<a class="card h-wi" data-st="whatif" href="' + (EN ? "/en" : "") + '/what-if?s=NVDA"><span><b>' + T("5년 전 엔비디아에 100만원을 넣었다면?", "What if you had put $1,000 in Nvidia 5 years ago?") + "</b><small>" + T("종목과 날짜를 골라 지금 얼마인지 확인해 보세요", "Pick any stock and date to see what it would be worth now") + '</small></span><span class="h-wi-go">' + T("계산하기", "Calculate") + " →</span></a>";
@@ -502,21 +518,16 @@
     if (mv) out.push(T("주요 종목 중에서는 " + (mv.name || mv.symbol) + "(" + mv.symbol + ")의 움직임이 " + pct(mv.changePercent) + "로 가장 컸어요.", "Among tracked large caps, " + (mv.name || mv.symbol) + " (" + mv.symbol + ") moved the most at " + pct(mv.changePercent) + "."));
     var ev = null; try { ev = calRows().filter(function (x) { return x.kind === "econ" && x.at > Date.now(); }).sort(function (a, b) { return a.at - b.at; })[0]; } catch (x) {}
     if (ev) { var w = new Date(ev.at), nm = String(ev.t).replace(/^[^A-Za-z0-9가-힣]+/, "");
-      out.push(T("다음 주요 발표는 ", "Next release: ") + nm + T(", 한국 시간 ", ", ") + w.toLocaleDateString(LOCALE, { timeZone: TZ, month: EN ? "short" : "long", day: "numeric" }) + " " + w.toLocaleTimeString(LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) + T("이에요.", " ET.")); }
+      out.push(T("다음 주요 발표는 ", "Next release: ") + nm + T(", 한국 시간 ", ", ") + dfmt(w, LOCALE, { timeZone: TZ, month: EN ? "short" : "long", day: "numeric" }) + " " + dfmt(w, LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) + T("이에요.", " ET.")); }
     if (out.length) { var t = out.join(" "); if (d.textContent !== t) d.textContent = t; }
   }
   document.addEventListener("click", function (ev) { var a = ev.target.closest && ev.target.closest("[data-st]"); if (a) try { va("event", { name: "home_story", data: { id: a.dataset.st } }); } catch (x) {} });
   window.renderHome = function () {
     state.homeMore = true;
     var recent = getList("recent"), watch = getList("watchlist");
-    var skelIdx = new Array(5).join('<div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:12px;width:60%"></span><span class="skel" style="height:18px;width:80%;margin-top:8px"></span></div>');
     var brief = typeof morningBriefCardHtml === "function" ? morningBriefCardHtml() : "";
     var Q = [SRC_Y, "@delay"];
     // 1180px 이상: 왼쪽 = 시장 데이터, 오른쪽 = 분위기·내 종목·일정·뉴스 (2단). 더 좁으면 data-o 순서대로 한 줄
-    // 지수판(차트 + 4대 지수): 얇은 사진 줄(storiesTop) 바로 아래. 둘 다 첫 화면에 보여야 함
-    var hero =
-      '<section class="card h-hero" aria-label="' + T("주요 지수", "Major indexes") + '"><div id="homeHero" class="hc"><div class="hc-head"><div class="skel" style="height:14px;width:120px"></div><div class="skel" style="height:40px;width:220px;margin-top:10px"></div></div><div class="hc-plot"><div class="skel" style="height:100%"></div></div></div>' +
-      '<div id="idxBoard" class="idxgrid h-idx" role="group" aria-label="' + T("지수 선택", "Choose index") + '">' + skelIdx + "</div>" + stamp([T("지수 추종 ETF", "Index ETFs") + " · " + SRC_Y, "@delay"], "dash_idx") + "</section>";
     window._astT = Date.now(); setTimeout(function () { paintAssets(); }, 12500);
     var main =
       '<section class="card h-sec h-ast" data-o="1"><div class="sec-h"><h2>' + T("금리 · 환율 · 원자재", "Rates, currencies & commodities") + '</h2><span class="sec-note">' + T("전일 대비", "vs previous close") + '</span></div><div id="dashAssets" class="ast"><div class="skel" style="height:300px;grid-column:1/-1"></div></div></section>' +
@@ -533,13 +544,18 @@
       blk({ o: 8, title: T("다가오는 일정", "Upcoming"), extra: '<button class="sec-link" onclick="switchView(\'cal\')">' + T("캘린더", "Calendar") + " →</button>", id: "hCal", src: [T("연준·BLS·BEA와 각국 중앙은행 공식 일정", "Fed, BLS, BEA & central-bank schedules"), T("한국 시간", "Times in ET")] }) +
       blk({ o: 7, pair: 1, title: T("오늘의 뉴스", "Top stories"), extra: '<button class="sec-link" onclick="switchView(\'news\')">' + T("더보기", "More") + " →</button>", id: "hNews", src: [T("Finnhub 시장 뉴스", "Finnhub market news")], key: "h_news" }) +
       guide();
-    document.getElementById("app").innerHTML = tapeHtml() +
-      '<div class="h-top"><div class="h-greet"><h1>' + T("오늘의 미국 증시", "US markets today") + "</h1>" + (typeof mktSessionBadge === "function" ? mktSessionBadge() : "") + "</div>" +
-      '<div class="srow h-search" id="searchWrap"><svg class="h-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="tin" placeholder="' + T("종목·티커 검색 (예: 엔비디아, TSLA)", "Search stocks (e.g. NVDA, Apple)") + '" value="' + e(state.q || "") + '" autocomplete="off" aria-label="' + T("종목 검색", "Search stocks") + '"/><button class="btn" onclick="loadStock()">' + T("검색", "Search") + "</button></div></div>" +
-      '<div id="pulseStatus" role="button" tabindex="0" onclick="pollHome()" title="' + T("지금 새로고침", "Refresh now") + '" class="h-status"><span class="live-dot" style="background:var(--faint)"></span> ' + T("시세를 불러오는 중…", "Loading quotes…") + "</div>" +
-      storiesTop() + hero + whatIf() +
+    var app = document.getElementById("app"), first = document.getElementById("hFirst"), paused = false, tin;
+    try { paused = localStorage.getItem("tapePaused") === "1"; } catch (x) {}
+    var rest = whatIf() +
       '<div class="h-cols"><div class="h-main">' + main + '</div><div class="h-side">' + side + "</div></div>" + storiesMore();
-    bindSearch(); paintPulse(); loadDashboard(); startHomePoll();
+    if (first && first.parentNode === app) { // 처음 열 때: HTML에 미리 들어 있던 맨 위 화면을 이어서 씀(사진과 입력하던 글이 사라지거나 깜박이지 않게)
+      first.insertAdjacentHTML("beforebegin", rest); first.remove();
+      if (paused) document.getElementById("hTape").outerHTML = tapeHtml(true);
+      app.querySelector(".h-hero [data-delay]").textContent = delayTxt();
+      tin = document.getElementById("tin"); if (tin.value) state.q = tin.value; else if (state.q) tin.value = state.q;
+    } else app.innerHTML = firstHome({ p: paused, mk: typeof mktSessionBadge === "function" ? mktSessionBadge() : "", q: e(state.q || ""), dl: delayTxt() }) + rest;
+    bindSearch(); if (tin && document.activeElement === tin) tin.dispatchEvent(new Event("focus")); // 앱이 뜨기 전부터 입력하던 중이면 추천 목록도 바로
+    paintPulse(); loadDashboard(); startHomePoll();
     try { Promise.resolve(fillHomeWatch()).then(stampAll, stampAll); } catch (x) {}
     try { loadMorningBrief(); } catch (x) {}
     loadHomeNews(); paintHomeCal(); paintStory(); stampAll();
@@ -1060,11 +1076,10 @@
     var REL = [], EN_T = { jobs: "🇺🇸 Jobs Report (NFP)", cpi: "🇺🇸 CPI", ppi: "🇺🇸 PPI", jolts: "🇺🇸 JOLTS Job Openings", pce: "🇺🇸 PCE / Personal Income", gdp: "🇺🇸 GDP", fomc: "🇺🇸 FOMC Rate Decision" };
     function pad(n) { return String(n).padStart(2, "0"); }
     // 발표 날짜·시각은 보는 곳과 상관없이 한국어판은 한국시간, 영어판은 뉴욕시간(ET)
-    function ymd(ms) { return new Date(ms).toLocaleDateString("sv", { timeZone: TZ }); }
+    function ymd(ms) { return dfmt(ms, "sv", { timeZone: TZ }); }
     function hm(ms) {
-      var d = new Date(ms);
-      if (EN) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ }) + " ET";
-      var p = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ }).split(":"), h = +p[0]; return (h < 12 ? "오전 " : "오후 ") + ((h % 12) || 12) + ":" + p[1];
+      if (EN) return dfmt(ms, "en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ }) + " ET";
+      var p = dfmt(ms, "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ }).split(":"), h = +p[0]; return (h < 12 ? "오전 " : "오후 ") + ((h % 12) || 12) + ":" + p[1];
     }
     function relKind(e) { return (e.id.match(/^(?:bls|bea)-(\w+)-|^(fomc)-/) || []).slice(1).filter(Boolean)[0] || ""; }
     function relTitle(e) { if (!EN) return e.t; var k = relKind(e), base = EN_T[k] || e.t; return k === "gdp" ? base + (/Advance/i.test(e.note) ? " (Advance)" : /Second/i.test(e.note) ? " (Second)" : /Third/i.test(e.note) ? " (Third)" : "") : base; }
@@ -1076,7 +1091,7 @@
       list.forEach(function (e) {
         if (ECON_EVENTS.some(function (x) { return x.rid === e.id; })) return;
         ECON_EVENTS.push({ d: ymd(e.at), t: relTitle(e), c: EN ? ({ "고용": "Employment", "물가": "Inflation", "성장": "Growth", "통화정책": "Monetary policy" }[e.c] || e.c) : e.c,
-          note: T("한국시간 ", "") + hm(e.at) + T(" 발표 (뉴욕 " + new Date(e.at).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" }) + ")", " release") + (relKind(e) === "fomc" ? " · " + T(e.note, /SEP/.test(e.note) ? "Statement + SEP/dot plot" : "Statement, then press conference") : ""),
+          note: T("한국시간 ", "") + hm(e.at) + T(" 발표 (뉴욕 " + dfmt(e.at, "en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" }) + ")", " release") + (relKind(e) === "fomc" ? " · " + T(e.note, /SEP/.test(e.note) ? "Statement + SEP/dot plot" : "Statement, then press conference") : ""),
           rid: e.id, at: e.at, match: e.match });
       });
       ECON_EVENTS.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : (a.at || 0) - (b.at || 0); });
@@ -1100,9 +1115,9 @@
         // 발표 시각이 없는 도쿄·서울 일정: 미국 동부에서는 전날 저녁이므로 영어판은 전날에 두고 현지 날짜를 적음
         var n = CBN[w.b], d = w.at ? ymd(w.at) : EN ? new Date(Date.parse(w.d) - 864e5).toISOString().slice(0, 10) : w.d;
         if (!n || ECON_EVENTS.some(function (x) { return x.rid === w.id || (!x.rid && x.d === d && x.t === n[0]); })) return;
-        var there = w.at ? new Date(w.at).toLocaleTimeString("en-GB", { timeZone: n[1], hour: "2-digit", minute: "2-digit" }) : "";
+        var there = w.at ? dfmt(w.at, "en-GB", { timeZone: n[1], hour: "2-digit", minute: "2-digit" }) : "";
         ECON_EVENTS.push({ d: d, at: w.at, rid: w.id, t: n[0], c: T("통화정책", "Monetary policy"),
-          note: (w.at ? T("한국시간 ", "") + hm(w.at) + T(" 발표 (" + n[2] + " " + there + ")", " (" + there + " in " + n[2] + ")") : n[2].replace("#", new Date(w.d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }))) + (w.rep && n[3] ? " · " + n[3] : "") });
+          note: (w.at ? T("한국시간 ", "") + hm(w.at) + T(" 발표 (" + n[2] + " " + there + ")", " (" + there + " in " + n[2] + ")") : n[2].replace("#", dfmt(w.d, "en-US", { month: "short", day: "numeric", timeZone: "UTC" }))) + (w.rep && n[3] ? " · " + n[3] : "") });
       });
     }
     async function loadRel() {

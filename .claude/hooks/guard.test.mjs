@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { file, findSecrets, isSecretPath, missingImports, newCtx, rules } from "./guard.mjs";
+import { WEIGHT, file, findSecrets, firstWeight, isSecretPath, missingImports, newCtx, rules } from "./guard.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, "../.."), GUARD = path.join(HERE, "guard.mjs");
 const HOME = os.homedir().replace(/\\/g, "/"), TMP = os.tmpdir().replace(/\\/g, "/");
@@ -105,6 +105,11 @@ await Promise.all([...commits.map(oneCommit), lost(),
   put("b.js", 'import { limit } from "./_a.js";\r\n// limit() 설명\r\nexport default async () => { await limit(); };\r\n'); is("가져온 함수는 그대로 둠", missingImports(dir).join(), "");
   put("b.js", "const x = { limit() {} }; x.limit(); // limit()\r\n"); is("같은 이름의 자기 함수는 그대로 둠", missingImports(dir).join(), "");
   is("지금 저장소의 서버 파일에는 없음", missingImports(path.join(ROOT, "api")).join(), ""); fs.rmSync(dir, { recursive: true, force: true });
+}
+{ // 첫 화면 크기: 화면이 부르는 파일만 한 번씩 더하고, 지금 저장소는 예산 안
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guard-test-")), put = (f, s) => fs.writeFileSync(path.join(dir, f), s), junk = (n) => Array.from({ length: n }, () => Math.random().toString(36)[3] || "x").join("");
+  put("i.html", '<link href="/a.js?v=1"><script src="/a.js?v=1"></script><script src="https://x.com/c.js"></script>'); put("a.js", junk(60000)); put("b.js", junk(60000));
+  const k = firstWeight(dir, "i.html"); is("첫 화면이 부르는 파일만 한 번 셈", k > 30 && k < 60, true); is("지금 첫 화면은 예산 안", firstWeight(ROOT, "index.html") <= WEIGHT && firstWeight(ROOT, "en/index.html") <= WEIGHT, true); fs.rmSync(dir, { recursive: true, force: true });
 }
 for (const b of bad) console.log("✗", b);
 console.log(`훅 시험: ${ok}개 통과, ${bad.length}개 실패`);

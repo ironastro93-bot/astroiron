@@ -2705,6 +2705,8 @@ function _boot(){
   try{ if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})} }catch(e){}
   try{ updateAuthUI() }catch(e){}
   try{ _deferHeavy() }catch(e){}
+  // 3) 앱이 뜨기 전에 누른 단추(index.html이 기억해 둠)를 이제 누름. 메뉴는 다시 그려졌으므로 같은 일을 하는 단추를 찾음
+  try{ const t=window._tap,k=t&&t.getAttribute("onclick");window._tap=null;const b=t&&(t.isConnected?t:[...document.querySelectorAll("[onclick]")].find(x=>x.getAttribute("onclick")===k));if(b)b.click() }catch(e){}
 }
 function _idle(fn,timeout){try{if(window.requestIdleCallback){requestIdleCallback(function(){try{fn()}catch(e){}},{timeout:timeout})}else{setTimeout(function(){try{fn()}catch(e){}},Math.min(timeout,1200))}}catch(e){try{setTimeout(fn,800)}catch(_){}}}
 function _fbHint(){return new Promise(function(res){try{

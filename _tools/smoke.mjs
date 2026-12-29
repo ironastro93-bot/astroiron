@@ -134,12 +134,13 @@ const THIRD = /googlesyndication|doubleclick|google-analytics|googletagmanager|a
 const NO_ADS = ["*googlesyndication*", "*doubleclick*", "*google-analytics*", "*googletagmanager*", "*coupa.ng*", "*coupang*"];
 const NO_AI = Buffer.from(JSON.stringify({ aiUnavailable: true, error: "시험 중에는 AI를 부르지 않아요." })).toString("base64");
 async function quiet(c) {
-  c.on((m) => {
+  c.on(async (m) => {
     if (m.method !== "Fetch.requestPaused") return;
+    if (c.held && m.params.request.url.includes("/js/app-")) await c.held; // 앱 파일이 늦게 오는 상황을 만들 때
     const { requestId, request: q } = m.params, asks = q.method === "POST" && !/"(dataOnly|cacheOnly)":true/.test(q.postData || "");
     c.send(asks ? "Fetch.fulfillRequest" : "Fetch.continueRequest", asks ? { requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }], body: NO_AI } : { requestId }).catch(() => {});
   });
-  await c.send("Network.enable"); await c.send("Network.setBlockedURLs", { urls: NO_ADS }); await c.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/ai*" }] });
+  await c.send("Network.enable"); await c.send("Network.setBlockedURLs", { urls: NO_ADS }); await c.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/ai*" }, { urlPattern: "*/js/app-*" }] });
 }
 function cdpConnect(url) {
   return new Promise((resolve, reject) => {
@@ -320,6 +321,21 @@ async function flowChecks() {
         await ev(`switchView("paper");1`); if (!(await waitFor(`!window._old&&state.view==="paper"&&typeof renderPaperReal==="function"`))) return "다시 열어도 새로고침하지 않음";
       });
 
+      await flow(`${lang} 홈: 앱 파일이 오기 전에도 제목·검색·사진이 보이고, 그때 누르고 적은 것이 이어짐`, async () => {
+        const pos = () => ev(`JSON.stringify(["h1",".h-search",".st-l",".h-hero"].map(s=>{const r=document.querySelector("#app "+s).getBoundingClientRect();return [r.left,r.top,r.width].map(Math.round)}))`);
+        const early = async (act, until) => { let go; c.held = new Promise((r) => (go = r));
+          try { await c.send("Page.navigate", { url: BASE + pre + "/?f=" + (0 | Math.random() * 1e6) });
+            if (!(await waitFor(`!window._bootT&&!!document.querySelector("#tin")&&document.querySelector(".st-l img").naturalWidth>0`, 9000))) return "앱 파일을 기다리는 동안 제목·검색·사진이 안 보임";
+            await act(); } finally { go(); c.held = null; }
+          return (await waitFor(until, 12000)) ? "" : "앱이 뜬 뒤 이어지지 않음"; };
+        let was, r = await early(async () => { was = await pos(); await ev(`window._img=document.querySelector(".st-l img");document.getElementById("tin").focus();1`); await c.send("Input.insertText", { text: "AAP" }); }, `!!document.querySelector("#acBox .ac-item")`); if (r) return "적던 검색어: " + r;
+        if (await ev(`document.getElementById("tin").value!=="AAP"||document.activeElement.id!=="tin"`)) return "앱이 뜨면서 적던 검색어나 커서가 사라짐";
+        if (!(await ev(`_img.isConnected&&!document.getElementById("hFirst")&&document.querySelectorAll("#app h1").length===1&&document.querySelectorAll("#app .st-top").length===1`))) return "먼저 보이던 화면을 이어 쓰지 않고 새로 그림";
+        const now = await pos(); if (now !== was) return "앱이 뜨면서 화면이 밀림: " + was + " → " + now;
+        r = await early(async () => { await ev(`document.getElementById("tin").focus();1`); await c.send("Input.insertText", { text: "KO" }); await key("Enter", 13, "\r"); }, `state.view==="stock"&&state.symbol==="KO"`); if (r) return "미리 누른 검색: " + r;
+        r = await early(() => clickOn("switchView('news'"), `state.view==="news"`); if (r) return "미리 누른 메뉴: " + r;
+        await clickOn("goHome()"); if (!(await waitFor(`state.view==="home"&&document.querySelectorAll("#app .st-top").length===1&&!!document.querySelector("#idxBoard[data-ready]")`))) return "다른 화면에서 홈으로 돌아오면 첫 화면이 맞지 않음";
+      });
       await flow(`${lang} 내 종목: 옛 토론방 주소 이동·바로 담기·시세·글자 크기`, async () => {
         await nav(pre + "/#board"); // 2026-12-22 토론방 종료 → '내 종목'으로 연결
         if (!(await waitFor(`location.hash==="#my"&&!!document.querySelector(".my-picks button")`))) return "'내 종목' 화면이 안 나옴";
@@ -598,7 +614,7 @@ async function flowChecks() {
       });
       await flow(`${lang} 가격 알림 입력 검증·등록·도달 감지(NVDA)`, async () => {
         await nav(pre + "/stock/NVDA");
-        if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "개요 탭에 목표가 입력칸이 없음";
+        if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "개요 탭에 목표가 입력칸이 없음. 화면: " + (await appText()).replace(/\s+/g, " ").slice(0, 160);
         await setIn("alPrice", "-5"); await clickOn("addAlert('NVDA'"); await sleep(300);
         if (((await LS("alerts")) || []).length) return "음수 목표가가 저장됨";
         const px = await quote("NVDA"); if (!(px > 0)) return "시세를 못 받음";

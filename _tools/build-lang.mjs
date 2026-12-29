@@ -24,6 +24,15 @@ const include = (s) => s.replace(INC, shared);
 const COMMON = ["home.js", "account.js", "track.js", "app.css"], CLOCK = ["js/market-clock.js"];
 export const STAMPS = { "index.html": ["js/app-ko.js", ...COMMON], "en/index.html": ["js/app-en.js", ...COMMON], "market-hours.html": CLOCK, "en/market-hours.html": CLOCK, "tour.html": CLOCK, "en/tour.html": CLOCK };
 
+// 홈의 맨 위 화면: home.js의 <first> 블록을 그대로 실행해 만들고 #app 안에 미리 넣음(앱 스크립트를 받는 동안에도 보이게). 앱이 뜨면 home.js의 renderHome이 이어서 씀
+const MAIN = /(<main id="app">)[\s\S]*?(<\/main>)/;
+export function withFirst(html) { // html: "index.html" | "en/index.html" → 새 내용
+  const block = (read(path.join(R, "home.js")).match(/\/\* <first>[\s\S]*?\/\* <\/first> \*\//) || [])[0], page = read(path.join(R, html)), EN = html.startsWith("en/");
+  if (!block || !MAIN.test(page)) throw new Error("home.js의 <first> 블록이나 " + html + "의 #app을 찾지 못함");
+  const top = new Function("EN", "T", block + "\nreturn firstHome({ p: false, mk: '<span class=\"mk\" data-mk></span>', q: '', dl: '' });")(EN, (ko, en) => (EN ? en : ko));
+  return page.replace(MAIN, (_, a, b) => a + top + '<i id="hFirst" aria-hidden="true"></i>' + b);
+}
+
 export function pick(src, lang) {
   const out = src.replace(/⟦([^⟦⟧¦]*)¦([^⟦⟧¦]*)⟧/g, (_, ko, en) => (lang === "en" ? en : ko));
   const bad = out.search(/[⟦⟧¦]/);
@@ -47,6 +56,7 @@ export function buildLang(check) {
   }
   if (errors.length) throw new Error("한·영 파일 생성 중단\n" + errors.join("\n"));
   if (check && todo.length) throw new Error("원본과 다른 파일(node _tools/stamp-assets.js 필요): " + todo.map((x) => x[2]).join(", "));
+  if (check) for (const h of ["index.html", "en/index.html"]) if (lf(withFirst(h)) !== lf(read(path.join(R, h)))) throw new Error(h + "의 맨 위 화면이 home.js와 다름(node _tools/stamp-assets.js 필요)");
   for (const [p, text, name] of todo) { fs.writeFileSync(p, text); console.log("생성", name); }
   return todo.length;
 }
