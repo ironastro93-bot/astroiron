@@ -772,6 +772,7 @@ let fail = 0, lastGroup = "";
 for (const x of results) {
   if (x.group !== lastGroup) { console.log("\n[" + x.group + "]"); lastGroup = x.group; }
   console.log(`  ${x.warn ? "△" : x.ok ? "✓" : "✗"} ${x.name}${x.detail ? "  — " + x.detail : ""}`);
+  if (process.env.GITHUB_ACTIONS && !x.ok && !x.warn) console.log("::error title=" + x.name.replace(/[,:\n]/g, " ").slice(0, 120) + "::" + String(x.detail || "").slice(0, 900).replace(/%/g, "%25").replace(/\r?\n/g, "%0A")); // 로그인하지 않아도 이유를 볼 수 있게
   if (!x.ok) fail++;
 }
 console.log(`\n결과: ${results.length - fail}/${results.length} 통과${fail ? ` · 실패 ${fail}` : ""}`);
