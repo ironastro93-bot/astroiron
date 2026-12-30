@@ -1,7 +1,7 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/portfolio.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 3eeaf06965)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/portfolio.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 781b33aa72)
 // ═══ 뷰: 포트폴리오 ═══
 // 예전 앱이 이 새 파일을 받았으면 이 화면을 그릴 때 한 번 새로고침(paper.js와 같음)
-function pfOldApp(){try{if(window.APPV==="43a13676f6"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");setTimeout(()=>location.reload(),0);return true}catch(e){return false}}
+function pfOldApp(){try{if(window.APPV==="7955e3d308"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");setTimeout(()=>location.reload(),0);return true}catch(e){return false}}
 function pfChatHtml(){var h=window._pfChat||[];if(!h.length)return "";return '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">'+h.map(function(m){if(m.role==="user")return '<div style="align-self:flex-end;max-width:85%;background:var(--steel);color:#fff;padding:8px 12px;border-radius:14px 14px 4px 14px;font-size:13px;line-height:1.6">'+esc(m.text)+'</div>';return '<div style="align-self:flex-start;max-width:90%;background:var(--soft);padding:9px 13px;border-radius:14px 14px 14px 4px;font-size:13px;line-height:1.7;white-space:pre-wrap">'+esc(m.text)+'</div>'}).join("")+'</div>'}
 window.clearPfChat=function(){window._pfChat=[];var out=document.getElementById("pqOut");if(out)out.innerHTML="";render()};
 function portfolioQAbox(){

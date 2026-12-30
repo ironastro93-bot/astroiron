@@ -943,10 +943,10 @@ function updateQuoteCells(items){
   });
 }
 // 30초 실시간 폴링 (홈에서만)
-async function pollHome(){
+async function pollHome(now){ // now: 이용자가 직접 누름
   if(state.view!=="home"||document.hidden)return;
   window._pollTick=(window._pollTick||0)+1;
-  if(mktIdle()&&window._pollTick%4!==0)return;
+  if(mktIdle()&&window._pollTick%4!==0&&!now&&!window._pulseFail&&!document.querySelector("#app .h-empty[data-fail],#app .hc-empty[data-fail]"))return; // 장이 쉬는 때는 1분마다. 받지 못한 칸이 있으면 건너뛰지 않음
   updatePulse("refreshing");
   try{
     const [idx,cry]=await Promise.all([finApi("indices"),finApi("crypto")]);
@@ -1074,7 +1074,7 @@ function renderHome(){
   ${morningBriefCardHtml()}
   <div id="idxBoard" class="idxgrid"><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div><div class="qcell idxc" aria-hidden="true"><span class="skel" style="height:14px;width:55%"></span><span class="skel" style="height:24px;width:70%;margin-top:12px"></span><span class="skel" style="height:52px;margin:12px -16px 0;border-radius:0"></span></div></div>
   <div id="pulseStrip" class="pstrip"><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div><div class="pcell"><div class="skel" style="height:14px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:16px;width:80%"></div></div></div>
-  <div id="pulseStatus" role="button" tabindex="0" onclick="pollHome()" title="⟦지금 새로고침¦Refresh now⟧" style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint);margin:-6px 0 14px;cursor:pointer"><span class="live-dot" style="background:var(--faint)"></span> ⟦시세를 불러오는 중…¦Loading quotes…⟧</div>
+  <div id="pulseStatus" role="button" tabindex="0" onclick="pollHome(1)" title="⟦지금 새로고침¦Refresh now⟧" style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint);margin:-6px 0 14px;cursor:pointer"><span class="live-dot" style="background:var(--faint)"></span> ⟦시세를 불러오는 중…¦Loading quotes…⟧</div>
   <div style="font-size:12px;font-weight:800;color:var(--sub);letter-spacing:.02em;margin:2px 2px 9px">⟦주요 기능 바로가기¦Quick links⟧</div>
   <div class="qagrid">
     ${[["news","⟦뉴스¦News⟧"],["cal","⟦캘린더¦Calendar⟧"],["watchlist","⟦관심종목¦Watchlist⟧"],["portfolio","⟦포트폴리오¦Portfolio⟧"],["paper","⟦모의투자¦Paper trading⟧"],["map","⟦세계지도¦Global map⟧"]].map(f=>`<button class="qa" onclick="switchView('${f[0]}')"><div style="height:24px;display:flex;align-items:center;justify-content:center;color:var(--steel)">${navIcon(f[0])}</div><div style="font-weight:700;font-size:12.5px;margin-top:9px;color:var(--ink)">${f[1]}</div></button>`).join("")}

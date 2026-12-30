@@ -351,7 +351,7 @@ async function flowChecks() {
         const fails = (n) => waitFor(`document.querySelectorAll("#app [data-fail]").length>=${n}&&!/undefined|NaN/.test(document.getElementById("app").innerText)`, 9000);
         try {
           await nav(pre + "/"); if (!(await fails(5))) return "실패한 칸이 알리지 않음: " + (await ev(`document.querySelectorAll("#app [data-fail]").length`)); // 차트·급등락·섹터·인기 종목·뉴스
-          await ev(`window._down=0;pollHome();1`); if (!(await waitFor(`!document.querySelector("#app .h-empty[data-fail],#app .hc-empty[data-fail]")&&document.querySelectorAll("#hMovers .mv").length>3&&document.querySelectorAll("#dashSectors .sec").length>5&&document.querySelectorAll("#hNews a").length>2&&!!document.querySelector("#homeHero svg")`, 15000))) return "서버가 돌아왔는데 칸이 채워지지 않음";
+          await ev(`(()=>{const P=ppSession;window.ppSession=n=>n?P(n):{...P(),k:"night"};window._pollTick=0;window._pulseFail=0;window._down=0;pollHome()})();1`); /* 장이 쉬는 밤에도 다음 갱신 때 바로 */ if (!(await waitFor(`!document.querySelector("#app .h-empty[data-fail],#app .hc-empty[data-fail]")&&document.querySelectorAll("#hMovers .mv").length>3&&document.querySelectorAll("#dashSectors .sec").length>5&&document.querySelectorAll("#hNews a").length>2&&!!document.querySelector("#homeHero svg")`, 15000))) return "서버가 돌아왔는데 칸이 채워지지 않음";
           await nav(pre + "/?f=1#news"); if (!(await waitFor(`!!window._newsFail||(window._news||[]).length>0`, 9000))) return "뉴스 화면이 멈춤";
           await ev(`Object.keys(localStorage).filter(k=>/^(en_)?c_/.test(k)).forEach(k=>localStorage.removeItem(k));window._news=null;loadNews(true);1`);
           if (!(await waitFor(`!!document.querySelector('#app .empty [onclick*="loadNews"]')`, 9000))) return "뉴스를 못 받았는데 알리지 않음";
@@ -643,7 +643,7 @@ async function flowChecks() {
         if (r !== "JP") return "늦게 온 앞 나라의 뉴스가 화면을 덮음: " + r;
       });
       await flow(`${lang} 가격 알림 입력 검증·등록·도달 감지(NVDA)`, async () => {
-        await nav(pre + "/stock/NVDA");
+        await nav(pre + "/tour.html"); await nav(pre + "/stock/NVDA"); // 앞 흐름이 같은 주소를 열어 두었으면 새로고침이 되어 보던 탭이 남음
         if (!(await waitFor(`!!document.getElementById("alPrice")`))) return "개요 탭에 목표가 입력칸이 없음. 화면: " + (await appText()).replace(/\s+/g, " ").slice(0, 160);
         await setIn("alPrice", "-5"); await clickOn("addAlert('NVDA'"); await sleep(300);
         if (((await LS("alerts")) || []).length) return "음수 목표가가 저장됨";
