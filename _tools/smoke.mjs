@@ -323,10 +323,10 @@ async function flowChecks() {
 
       await flow(`${lang} 홈: 앱 파일이 오기 전에도 제목·검색·사진이 보이고, 그때 누르고 적은 것이 이어짐`, async () => {
         const pos = () => ev(`JSON.stringify(["h1",".h-search",".st-l",".h-hero"].map(s=>{const r=document.querySelector("#app "+s).getBoundingClientRect();return [r.left,r.top,r.width].map(Math.round)}))`);
-        const early = async (act, until) => { let go; c.held = new Promise((r) => (go = r));
+        const early = async (act, until) => { let go; c.held = new Promise((r) => (go = r)); await c.send("Network.setCacheDisabled", { cacheDisabled: true }); // 운영은 앱 파일이 1년 캐시라 늦출 틈이 없음
           try { await c.send("Page.navigate", { url: BASE + pre + "/?f=" + (0 | Math.random() * 1e6) });
             if (!(await waitFor(`!window._bootT&&!!document.querySelector("#tin")&&document.querySelector(".st-l img").naturalWidth>0`, 9000))) return "앱 파일을 기다리는 동안 제목·검색·사진이 안 보임";
-            await act(); } finally { go(); c.held = null; }
+            await act(); } finally { go(); c.held = null; await c.send("Network.setCacheDisabled", { cacheDisabled: false }); }
           return (await waitFor(until, 12000)) ? "" : "앱이 뜬 뒤 이어지지 않음"; };
         let was, r = await early(async () => { was = await pos(); await ev(`window._img=document.querySelector(".st-l img");document.getElementById("tin").focus();1`); await c.send("Input.insertText", { text: "AAP" }); }, `!!document.querySelector("#acBox .ac-item")`); if (r) return "적던 검색어: " + r;
         if (await ev(`document.getElementById("tin").value!=="AAP"||document.activeElement.id!=="tin"`)) return "앱이 뜨면서 적던 검색어나 커서가 사라짐";
