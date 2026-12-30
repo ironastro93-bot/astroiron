@@ -117,6 +117,7 @@ async function guard() {
   { // 화면 오류 기록: 개인 정보가 지워지고, 많이 보내도 넘치지 않음
     const { cleanErr, saveErr, readErr } = await import("../api/_errlog.js"), E = (m, x) => cleanErr(JSON.stringify({ m, f: "app-ko.js:12", w: "home", l: "ko", b: "chrome", v: "abc123", ...x }));
     const got = [E("Cannot read properties of null (reading 'price')"), E('Unexpected token, "내 비밀 메모 010-1234-5678" is not valid JSON'), E("fail https://astroiron.com/?q=secret a@b.com 01012345678"), E("x", { f: "../../etc/passwd", w: "<b>", b: "me", v: "a b" }), String(cleanErr("not json")), String(cleanErr(JSON.stringify({ m: "x".repeat(3000) }))), String(E(""))];
+    const word = E("No match for 'TSLA', \"삼성\""); if (/TSLA|삼성/.test(word)) got.push("이용자가 친 말이 남음: " + word);
     const want = ["app-ko.js:12 | Cannot read properties of null (reading 'price') | home/ko | chrome | abc123", 'app-ko.js:12 | Unexpected token, "…" is not valid JSON | home/ko | chrome | abc123', "app-ko.js:12 | fail <주소> <메일> # | home/ko | chrome | abc123", "? | x | ?/ko | ? | ?", "null", "null", "null"];
     rec("화면 오류 기록에서 적은 글·주소·메일·긴 숫자를 지움", JSON.stringify(got) === JSON.stringify(want) ? "" : got.join("\n"));
     const H = {}; let ex = 0; const store = async ([c, k, f, n]) => { const h = (H[k] ||= {}); return c === "HLEN" ? Object.keys(h).length : c === "HEXISTS" ? +(f in h) : c === "HINCRBY" ? (h[f] = (h[f] || 0) + n) : c === "EXPIRE" ? (ex = +f) : c === "HGETALL" ? Object.entries(h).flat() : null; }, cw = console.warn; console.warn = () => {};

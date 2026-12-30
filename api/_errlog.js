@@ -10,7 +10,7 @@ export function cleanErr(body) {
   if (!b || typeof b !== "object" || typeof b.m !== "string") return null;
   const m = b.m.slice(0, 600)
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, "<주소>").replace(/\S+@\S+/g, "<메일>")
-    .replace(/"[^"]*"?|'[^']*'?|`[^`]*`?/g, (q) => (/^["'`][\w$.\[\]-]{0,40}["'`]$/.test(q) ? q : '"…"')) // 따옴표 안은 코드 이름일 때만 남김
+    .replace(/"[^"]*"?|'[^']*'?|`[^`]*`?/g, (q, i, s) => (/^["'`][\w$.\[\]-]{0,40}["'`]$/.test(q) && /(reading|setting|property|evaluating) $/.test(s.slice(0, i)) ? q : '"…"')) // 따옴표 안은 코드 이름이 오는 자리에서만 남김(이용자가 친 말이 섞이지 않게)
     .replace(/[^\x20-\x7e가-힣<>…]+/g, " ").replace(/\d{4,}/g, "#").replace(/\s+/g, " ").trim().slice(0, 140);
   if (!m) return null;
   const pick = (v, re) => (typeof v === "string" && re.test(v) ? v : "?");
