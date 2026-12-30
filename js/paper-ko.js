@@ -1,7 +1,7 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 8980f817d7)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 58bf5d987e)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 // 배포 전에 열어 둔 탭(예전 앱)이 이 새 파일을 받으면 서로 맞지 않으므로, 이 화면을 그릴 때 한 번 새로고침해 새 앱으로 엶(주소가 이 화면으로 바뀐 뒤에. 그사이 옮겨 간 다른 화면에서 쓰던 글은 지우지 않음)
-function ppOldApp(){try{if(window.APPV==="c025b0d50c"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");window._ppLoad=1;setTimeout(()=>location.reload(),120);return true}catch(e){return false}} // 120: 종목 화면에서 누른 '모의 매수'가 90 뒤에 여는 주문 창을 적어 둘 시간
+function ppOldApp(){try{if(window.APPV==="43a13676f6"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");window._ppLoad=1;setTimeout(()=>location.reload(),120);return true}catch(e){return false}} // 120: 종목 화면에서 누른 '모의 매수'가 90 뒤에 여는 주문 창을 적어 둘 시간
 function ppReopen(){try{const v=JSON.parse(sessionStorage.getItem("ppOpen")||"null");sessionStorage.removeItem("ppOpen");if(v&&Date.now()-v[2]<6e4)setTimeout(()=>openSheet(v[0],v[1]),90)}catch(e){}}
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000206; // SEC 매도 수수료 100만 달러당 $20.60(2026-04-04부터). 요율: sec.gov/rules-regulations/fee-rate-advisories
@@ -120,7 +120,7 @@ function ppSeen(){try{return JSON.parse(localStorage.getItem("paperSeen")||"{}")
 const ppSig=t=>{var p=ppPos().find(x=>x.ticker===t);return p?[p.qty,p.avg,p.sl||0,p.tp||0].join("|"):""};
 function ppMark(ts,px){var s=ppSeen(),n={},live=new Set(ppPos().concat(ppPending()).map(x=>x.ticker)),now=Date.now();live.forEach(t=>{var q=paperQ[t];if(ts.includes(t)&&!(t in _ppHold))n[t]=[now,(px||{})[t]||(q&&q.price>0?q.price:(s[t]||[])[1]||null),ppSig(t)];else if(s[t])n[t]=s[t]});try{localStorage.setItem("paperSeen",JSON.stringify(n))}catch(e){}}
 // 사거나 고치기 전에: 되짚지 않은 구간이 있으면 되짚기부터 끝내고, 분할로 멈춘 종목은 반영할지 먼저 고르게 함
-const ppStale=t=>{var s=ppSeen()[t];return !!s&&Date.now()-s[0]>9e4&&ppPos().concat(ppPending()).some(x=>x.ticker===t)};
+const ppStale=t=>{var s=ppSeen()[t];return !!s&&(Date.now()-s[0]>9e4||_ppWait.has(t))&&ppPos().concat(ppPending()).some(x=>x.ticker===t)};
 const ppReady=async t=>{if(ppStale(t))await refreshPaper();if(!(t in _ppHold))return true;toast("액면분할을 반영할지 모의투자 화면에서 먼저 골라 주세요");return false};
 // 한 봉 안에서 체결되는 가격. 시가가 이미 조건을 넘었으면 시가, 아니면 정한 가격. 한 봉 안의 앞뒤는 알 수 없으므로 확실한 것만
 function ppBarPx(o,b){
@@ -154,12 +154,13 @@ async function ppCatchUp(){
   var far=t=>ppFar((paperQ[t]||{}).price,seen[t][1]),need=held.filter(t=>seen[t]&&!(t in _ppHold)&&((cond.has(t)&&now-seen[t][0]>9e4)||far(t)));_ppWait=new Set(need.filter(far)); // 값이 20% 넘게 달라졌으면 방금 확인했어도 봉과 대조
   var one=async t=>{
     if(now-(_ppTry[t]||0)<6e4){miss.push(t);return} // 못 받은 종목은 1분에 한 번만 다시 물음
-    var from=seen[t][0],px=seen[t][1],gap=now-from,i=from>=open?0:gap<5184e5?1:gap<2e9?2:gap<72576e5?3:4,c=[],old; // 되짚을 기간을 덮는 가장 촘촘한 봉
+    var from=seen[t][0],px=seen[t][1],gap=now-from,i=from>=open?0:gap<5184e5?1:gap<2e9?2:gap<72576e5?3:4,c=[],old,
+      odd=()=>{var L=c.filter(b=>b.t*1000<=from&&b.t*1000>from-4e8);return px&&L.length&&L.every(b=>px>b.h*1.2||px<b.l/1.2)}; // 되짚을 기간을 덮는 가장 촘촘한 봉
     try{
-      for(;i<5;i++){c=((await finApi("candle",{symbol:t,resolution:["1m","5m","15m","1h","1d"][i]})).candles||[]).filter(b=>b.t>0&&b.o>0&&b.l>0&&b.h>0);if(!c.length||c[0].t*1000<=from)break}
+      for(;i<5;i++){c=((await finApi("candle",{symbol:t,resolution:["1m","5m","15m","1h","1d"][i]})).candles||[]).filter(b=>b.t>0&&b.o>0&&b.l>0&&b.h>0);if(!c.length||(c[0].t*1000<=from&&!(i===0&&odd())))break}
       if(!c.length||(c[c.length-1].t*1000<open&&now-open>9e5))throw 0; // 빈 답이나 멈춘 자료: 확인한 것으로 치지 않음
       old=c.filter(b=>b.t*1000<=from).pop();
-      if(px&&old&&c.filter(b=>b.t*1000<=from).slice(-2).every(b=>px>b.h*1.2||px<b.l/1.2)){_ppHold[t]={k:ppSplitK(px/old.c),s:JSON.stringify([seen[t],ppSig(t)])};return} // 같은 때의 값이 크게 다름: 그사이 분할·병합으로 과거 값이 바뀐 것
+      if(old&&odd()){_ppWait.delete(t);_ppHold[t]={k:ppSplitK(px/old.c),s:JSON.stringify([seen[t],ppSig(t)])};return} // 그 앞 며칠의 봉이 모두 그때 본 값과 크게 다름: 그사이 분할·병합으로 과거 값이 바뀐 것(실제 급변이면 앞의 봉은 그때 값과 같음)
       _ppWait.delete(t);bars[t]=c.filter(b=>b.t*1000>=from);last[t]=c[c.length-1].c;
     }catch(e){_ppTry[t]=now;miss.push(t)}
   };
@@ -176,6 +177,7 @@ window.ppSplit=(t,yes)=>{var H=_ppHold[t],s=ppSeen(),k=H&&H.k,n=v=>v?+(v/k).toFi
 function ppLateHTML(){
   var h=Object.keys(_ppHold),L=PP.late||[],w=t=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(t);
   return (L.length?'<div class="ppLate" role="status"><b>화면을 닫은 동안 체결된 주문</b>'+L.slice(-5).reverse().map(r=>"<span>"+w(r[0])+" · "+esc(r[2])+" "+(r[1]==="buy"?"매수":"매도")+" "+ppN(r[3])+"주 · $"+fmtP(r[4])+"</span>").join("")+(L.length>5?"<span>외 "+(L.length-5)+"건</span>":"")+"</div>":"")+
+    (_ppWait.size?'<div class="ppLate" role="status"><b>'+[..._ppWait].map(esc).join(", ")+" · 값이 크게 달라 확인하고 있어요</b><span>차트로 확인될 때까지 이 종목의 자동 체결을 잠시 멈췄어요. 1분마다 다시 확인해요.</span></div>":"")+
     h.map(t=>{var k=_ppHold[t].k,x=k>=1?ppN(k)+":1":"1:"+ppN(1/k),B=(y,s)=>'<button type="button" class="ppRefBtn" onclick="ppSplit(\''+esc(t)+"',"+y+')">'+s+"</button>";return '<div class="ppLate" role="status"><b>'+esc(t)+" · 자동 체결을 멈췄어요</b><span>"+(k?"그사이 "+x+" 액면분할(병합)이 있었던 것으로 보여요. 반영하면 수량은 "+ppN(k)+"배, 평단과 주문 가격은 그만큼 나눠져요.":"그사이 분할이나 병합이 있었던 것 같지만 비율을 확인하지 못했어요.")+" 그대로 두면 지금 평단을 기준으로 손절·익절이 바로 체결될 수 있어요."+'</span><span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+(k?B(1,"분할 반영"):"")+B(0,"그대로 두기")+"</span></div>"}).join("");
 }
 // 보유·예약·오늘 거래한 종목의 시세를 한 번에. 묶음에서 빠진 종목만 하나씩 다시 받음

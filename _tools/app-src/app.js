@@ -1142,8 +1142,8 @@ async function loadDashboard(retry){
   // 변동성 지수
   if(state.homeMore)(async()=>{try{const d=cGet("dash_vol")||await macroApi("vol");cSetL("dash_vol",d,"items");if(okL(d.items)||!okL(collected.vol))collected.vol=d.items;paintPulse()}catch(e){if(window.paintAssets)paintAssets()}})();
   // 달러+원자재 (시장 상세)
-  if(state.homeMore)(async()=>{try{let er;const one=(k,g)=>Promise.resolve(cGet(k)||macroApi(g)).catch(e=>{er=e;return {items:[]}}),[dol,com]=await Promise.all([one("dash_fxg","fx"),one("dash_com","commodity")]);if(er&&!dol.items.length&&!com.items.length)throw er;
-    if(!okL(dol.items)&&okL(collected.dollar))dol.items=collected.dollar;if(!okL(com.items)&&okL(collected.commodity))com.items=collected.commodity;cSetL("dash_fxg",dol,"items");cSetL("dash_com",com,"items");
+  if(state.homeMore)(async()=>{try{let er;const one=(k,g)=>Promise.resolve(cGet(k)||macroApi(g)).catch(e=>{er=e;return {items:[]}}),[dol,com]=await Promise.all([one("dash_fxg","fx"),one("dash_com","commodity")]);if(er&&!dol.items.length&&!com.items.length)throw er;cSetL("dash_fxg",dol,"items");cSetL("dash_com",com,"items"); // 받은 그대로일 때만 저장
+    if(!okL(dol.items)&&okL(collected.dollar))dol.items=collected.dollar;if(!okL(com.items)&&okL(collected.commodity))com.items=collected.commodity;
     collected.dollar=dol.items;collected.commodity=com.items;
     const all=[...dol.items,...com.items];
     fill("dashMacro",`<div style="display:flex;flex-wrap:wrap">${all.map(it=>quoteCard(it.name,"",it.latest,it.changePercent,it.spark,it.unit)).join("")}</div>`);maybeSummary(collected);
