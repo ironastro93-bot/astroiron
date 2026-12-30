@@ -683,6 +683,30 @@ async function flowChecks() {
         if (JSON.stringify(p) !== '[1510,100,"ZZZZ",0]') return "포트폴리오 합계·기여도가 맞지 않음: " + JSON.stringify(p);
         await ev(`["portfolio","paperPos","paperOrders","paperPending","paperClosed"].forEach(k=>setList(k,[]));["paperCash","paperRealized"].forEach(k=>localStorage.removeItem(k));1`);
       });
+      await flow(`${lang} 모의투자: 닫은 동안 닿은 예약·손절을 그때 가격으로 체결(정해 둔 봉)`, async () => {
+        await nav(pre + "/#paper"); if (!(await waitFor(`typeof ppReplay==="function"`))) return "모의투자 화면이 안 열림";
+        // 한 봉 = [분, 시, 고, 저, 종]. 손계산: 지정가 매수 98 → 저가 97인 봉에서 98, 시가 95면 95. 손절 5%(98 → 93.1), 같은 봉에서 손절·익절이 다 닿으면 손절
+        const r = await ev(`(()=>{const T0=Date.now()-864e5,B=a=>a.map(x=>({t:Math.floor(T0/1000)+x[0]*60,o:x[1],h:x[2],l:x[3],c:x[4]})),O=x=>Object.assign({id:Math.random(),ts:T0-2000,ticker:"AAPL",side:"buy",qty:10},x);
+          const go=(pos,pend,bars,cash=1e5)=>{setList("paperPos",pos);setList("paperPending",pend);setList("paperOrders",[]);setList("paperClosed",[]);paperSetCash(cash);const x=ppReplay(bars);return [x.rows.map(r=>[(r[0]-Math.floor(T0/1000)*1000)/6e4,r[1],r[2],r[4]].join(":")).join(" "),ppPos().map(p=>p.ticker+p.qty+"@"+p.avg).join(),ppPending().length,x.drop.length].join("|")};
+          const P=(sl,tp)=>[{ticker:"AAPL",qty:10,avg:100,sl,tp}],out=[
+            go([],[O({otype:"limit",limit:98,sl:5})],{AAPL:B([[0,100,101,99,100],[5,99,100,97,99],[10,98,99,92,94]])}),
+            go([],[O({otype:"limit",limit:98})],{AAPL:B([[0,95,96,94,95]])}),
+            go([],[O({otype:"stop",stop:105})],{AAPL:B([[0,100,104,99,100],[5,103,106,102,105]])}),
+            go([],[O({otype:"stoplimit",stop:105,limit:104})],{AAPL:B([[0,100,106,99,105.5],[5,105,106,103,104]])}),
+            go(P(5,10),[],{AAPL:B([[0,100,111,94,100]])}), go(P(5,10),[],{AAPL:B([[0,112,113,111,112]])}), go(P(5,10),[],{AAPL:B([[0,100,109,96,100]])}),
+            go(P(0,0),[O({side:"sell",otype:"limit",limit:103,qty:4})],{AAPL:B([[0,100,104,99,101]])}),
+            go([],[O({otype:"limit",limit:98,ts:T0+3e5+1})],{AAPL:B([[0,99,99,97,98],[5,99,99,97,98]])}),
+            go([],[O({ticker:"KO",otype:"limit",limit:50}),O({otype:"limit",limit:98})],{AAPL:B([[5,97,98,96,97]]),KO:B([[0,49,50,48,49]])},1000)];
+          return out.join("\\n")})()`);
+        const want = ["5:buy:AAPL:98 10:sell:AAPL:93.1||0|0", "0:buy:AAPL:95|AAPL10@95|0|0", "5:buy:AAPL:105|AAPL10@105|0|0", "5:buy:AAPL:104|AAPL10@104|0|0", "0:sell:AAPL:95||0|0", "0:sell:AAPL:112||0|0", "|AAPL10@100|0|0", "0:sell:AAPL:103|AAPL6@100|0|0", "|" + "|1|0", "0:buy:KO:49|KO10@49|0|1"].join("\n");
+        if (r !== want) return "손계산과 다름:\n" + r;
+        // 화면을 닫았다 여는 전체 흐름: 이틀 전에 마지막으로 확인한 종목. 분할로 값이 크게 달라진 종목은 멈춤
+        const w = await ev(`(async()=>{const now=Date.now(),t=x=>Math.floor((now-x*36e5)/1000),bar=(h,p,l)=>({t:t(h),o:p,h:p+1,l:l||p-1,c:p});window.finApi=async(k,p={})=>k==="quotes"?{quotes:Object.fromEntries(p.symbols.split(",").map(s=>[s,{price:s==="KO"?5:100,changePercent:0}]))}:k==="candle"?{candles:p.symbol==="KO"?[bar(60,5),bar(20,5)]:[bar(60,100),bar(20,100,88),bar(1,100)]}:{};
+          setList("paperPos",[{ticker:"AAPL",qty:10,avg:100,sl:10},{ticker:"KO",qty:2,avg:50,sl:10}]);setList("paperPending",[]);setList("paperOrders",[]);localStorage.setItem("paperSeen",JSON.stringify({AAPL:[now-48*36e5,100],KO:[now-48*36e5,50]}));_ppHold={};PP.late=null;
+          await refreshPaper();render();const o=getList("paperOrders")[0]||{},s=JSON.parse(localStorage.getItem("paperSeen"));return [o.ticker,o.price,o.type,Math.round((now-o.ts)/36e5),ppPos().map(p=>p.ticker).join(),Object.keys(_ppHold).join(),document.querySelectorAll(".ppLate").length,s.KO[1]].join()})()`);
+        if (w !== "AAPL,90,sl,20,KO,KO,2,50") return "닫은 동안의 체결이 맞지 않음: " + w; if (await ev(`/undefined|NaN|Invalid/.test(document.getElementById("app").innerText)||document.documentElement.scrollWidth>innerWidth+2`)) return "안내가 깨지거나 넘침";
+        await ev(`["paperPos","paperOrders","paperPending","paperClosed"].forEach(k=>setList(k,[]));["paperCash","paperRealized","paperSeen"].forEach(k=>localStorage.removeItem(k));1`); await nav(pre + "/tour.html"); // 바꿔 둔 함수를 버림
+      });
       await flow(`${lang} 모의투자 매수 2주·매도 1주 금액 계산(AAPL)`, async () => {
         await nav(pre + "/#paper");
         if (!(await waitFor(`typeof openSheet==="function"`))) return "모의투자 화면이 안 열림";

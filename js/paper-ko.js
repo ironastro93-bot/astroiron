@@ -1,7 +1,7 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 f0e69c1010)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 d5c8f906e7)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 // 배포 전에 열어 둔 탭(예전 앱)이 이 새 파일을 받으면 서로 맞지 않으므로, 이 화면을 그릴 때 한 번 새로고침해 새 앱으로 엶(주소가 이 화면으로 바뀐 뒤에. 그사이 옮겨 간 다른 화면에서 쓰던 글은 지우지 않음)
-function ppOldApp(){try{if(window.APPV==="b7a10a6e61"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");window._ppLoad=1;setTimeout(()=>location.reload(),120);return true}catch(e){return false}} // 120: 종목 화면에서 누른 '모의 매수'가 90 뒤에 여는 주문 창을 적어 둘 시간
+function ppOldApp(){try{if(window.APPV==="433112e6a0"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");window._ppLoad=1;setTimeout(()=>location.reload(),120);return true}catch(e){return false}} // 120: 종목 화면에서 누른 '모의 매수'가 90 뒤에 여는 주문 창을 적어 둘 시간
 function ppReopen(){try{const v=JSON.parse(sessionStorage.getItem("ppOpen")||"null");sessionStorage.removeItem("ppOpen");if(v&&Date.now()-v[2]<6e4)setTimeout(()=>openSheet(v[0],v[1]),90)}catch(e){}}
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000206; // SEC 매도 수수료 100만 달러당 $20.60(2026-04-04부터). 요율: sec.gov/rules-regulations/fee-rate-advisories
@@ -37,7 +37,7 @@ window.ppAIComment=async()=>{var el=document.getElementById("ppAIComment");if(el
 function ppSLTPHTML(){return '<div style="display:flex;gap:8px;margin-bottom:12px"><div style="flex:1"><label class="ppL">손절(-%) · 선택</label><input class="ppNum" inputmode="decimal" value="'+(PP.sl||"")+'" oninput="ppField(\'sl\',this.value)" placeholder="예: 5"></div><div style="flex:1"><label class="ppL">익절(+%) · 선택</label><input class="ppNum" inputmode="decimal" value="'+(PP.tp||"")+'" oninput="ppField(\'tp\',this.value)" placeholder="예: 10"></div></div>'}
 function ppClickSound(){try{if(localStorage.getItem("ppMute")==="1")return;var A=window.AudioContext||window.webkitAudioContext;if(!A)return;ppAC=ppAC||new A();var t=ppAC.currentTime;var o=ppAC.createOscillator(),g=ppAC.createGain();o.type="triangle";o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(320,t+0.09);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.22,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+0.14);o.connect(g);g.connect(ppAC.destination);o.start(t);o.stop(t+0.15)}catch(e){}}
 window.ppMute=()=>{try{localStorage.setItem("ppMute",localStorage.getItem("ppMute")==="1"?"0":"1")}catch(e){}render()};
-function ppEvalOCO(){var acts=[];ppPos().slice().forEach(p=>{var q=paperQ[p.ticker];var px=(q&&q.price>0)?q.price:null;if(px==null)return;var k=p.tp>0&&px>=p.avg*(1+p.tp/100)?"tp":p.sl>0&&px<=p.avg*(1-p.sl/100)?"sl":"";if(!k)return;if(ppFill("sell",p.ticker,p.qty,px,k).ok)acts.push(p.ticker+(k==="tp"?" 익절 +"+p.tp:" 손절 -"+p.sl)+"%")});return acts}
+function ppEvalOCO(){var acts=[];ppPos().slice().forEach(p=>{if(_ppHold[p.ticker])return;var q=paperQ[p.ticker];var px=(q&&q.price>0)?q.price:null;if(px==null)return;var k=p.tp>0&&px>=p.avg*(1+p.tp/100)?"tp":p.sl>0&&px<=p.avg*(1-p.sl/100)?"sl":"";if(!k)return;if(ppFill("sell",p.ticker,p.qty,px,k).ok)acts.push(p.ticker+(k==="tp"?" 익절 +"+p.tp:" 손절 -"+p.sl)+"%")});return acts}
 function ppDonut(pos,eq){var segs=pos.map(p=>{var q=paperQ[p.ticker];var cur=(q&&q.price!=null)?q.price:p.avg;return{label:p.ticker,val:cur*p.qty}});segs.push({label:"현금",val:eq.cash});segs.sort((a,b)=>b.val-a.val);var total=segs.reduce((a,b)=>a+b.val,0)||1;var pal=["#4EA8FF","#6C4CE0","#00B4D8","#7C5CFF","#2DD4BF","#5B8DEF","#F59E0B","#8B5CF6"];var r=54,c=2*Math.PI*r,off=0,arcs="",leg="";segs.forEach((seg,i)=>{var frac=seg.val/total;var col=seg.label==="현금"?"#94A3B8":pal[i%pal.length];var len=frac*c;arcs+='<circle cx="70" cy="70" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="18" stroke-dasharray="'+len.toFixed(2)+' '+(c-len).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" transform="rotate(-90 70 70)"/>';off+=len;leg+='<div class="lgItem"><span class="lgDot" style="background:'+col+'"></span>'+esc(seg.label)+' <b>'+fmt(frac*100,0)+'%</b></div>'});return '<div class="donutBox"><svg viewBox="0 0 140 140" width="140" height="140">'+arcs+'<text x="70" y="66" text-anchor="middle" font-size="10" fill="var(--faint)">총자산</text><text x="70" y="82" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--ink)">$'+fmt(eq.equity,0)+'</text></svg><div class="ppLg">'+leg+'</div></div>'}
 function ppRangeBtns(){var opts=[["1d","오늘"],["1w","1주"],["1m","1개월"],["3m","3개월"],["1y","1년"],["all","전체"]];var r=PP.range||"all";return '<div class="rangeBtns">'+opts.map(o=>'<button class="'+(r===o[0]?"on":"")+'" onclick="ppSetRange(\''+o[0]+'\')">'+o[1]+'</button>').join("")+'</div>'}
 window.ppSetRange=(r)=>{PP.range=r;render()};
@@ -70,7 +70,7 @@ function paperSnapEquity(equity){
     h.push({t:now,eq:Math.round(equity)});if(h.length>240)h=h.slice(h.length-240);setListLocal("paperEquityHist",h);
   }
 }
-function ppFill(side,ticker,qty,px,otype){
+function ppFill(side,ticker,qty,px,otype,at){
   var pos=ppPos();var idx=pos.findIndex(x=>x.ticker===ticker);var fee=estFee(side,px*qty);
   if(side==="buy"){
     var cost=px*qty+fee,cash=paperCash();
@@ -84,10 +84,10 @@ function ppFill(side,ticker,qty,px,otype){
     paperSetCash(paperCash()+px*qty-fee);
     pos[idx].qty-=qty;if(pos[idx].qty<=1e-9)pos.splice(idx,1);
     paperSetNum("paperRealized",paperGetNum("paperRealized",0)+realized);
-    var cl=ppClosed();cl.unshift({ts:Date.now(),ticker:ticker,qty:qty,pnl:realized,ret:avg?(px-avg)/avg:0});setList("paperClosed",cl.slice(0,300));
+    var cl=ppClosed();cl.unshift({ts:at||Date.now(),ticker:ticker,qty:qty,pnl:realized,ret:avg?(px-avg)/avg:0});setList("paperClosed",cl.slice(0,300));
   }
   setList("paperPos",pos);
-  var ords=getList("paperOrders");ords.unshift({ts:Date.now(),side:side,ticker:ticker,qty:qty,price:px,fee:fee,type:otype||"market",status:"filled"});setList("paperOrders",ords.slice(0,200));
+  var ords=getList("paperOrders");ords.unshift({ts:at||Date.now(),side:side,ticker:ticker,qty:qty,price:px,fee:fee,type:otype||"market",status:"filled"});setList("paperOrders",ords.slice(0,200));
   return {ok:true};
 }
 // 스탑리밋은 스탑가에 한 번 닿으면(armed) 그 뒤로는 지정가 주문처럼 기다림
@@ -102,7 +102,7 @@ function ppEvalPending(){
   var pend=ppPending();if(!pend.length)return {n:0,drop:[]};var n=0,drop=[],keep=[],was=JSON.stringify(pend);
   pend.slice().reverse().forEach(o=>{
     var q=paperQ[o.ticker];var px=(q&&q.price>0)?q.price:null;
-    if(px==null||!ppTriggers(o,px)){keep.unshift(o);return}
+    if(px==null||_ppHold[o.ticker]||!ppTriggers(o,px)){keep.unshift(o);return}
     var r=ppFill(o.side,o.ticker,o.qty,px,o.otype);
     if(!r.ok){drop.push(o.ticker+" · "+r.msg);return}
     n++;if(o.side==="buy")ppSetCond(o.ticker,o.sl,o.tp);
@@ -111,6 +111,55 @@ function ppEvalPending(){
   return {n:n,drop:drop};
 }
 function ppSetCond(t,sl,tp){if(!sl&&!tp)return;var pos=ppPos(),p=pos.find(x=>x.ticker===t);if(!p)return;if(sl)p.sl=sl;if(tp)p.tp=tp;setList("paperPos",pos)}
+// ── 화면을 닫은 동안: 마지막으로 확인한 뒤의 정규장 봉을 시간순으로 되짚어, 조건에 닿은 주문을 그때의 가격과 시각으로 체결 ──
+// paperSeen(이 기기에만, 계정에 올리지 않음) = {종목: [마지막으로 확인한 시각, 그때 가격]}. 기록이 없는 종목은 지금부터 셈
+let _ppHold={},_ppBusy=null; // _ppHold: 액면분할로 보여 자동 체결을 멈춘 종목
+function ppSeen(){try{return JSON.parse(localStorage.getItem("paperSeen")||"{}")||{}}catch(e){return {}}}
+function ppMark(ts){ts.forEach(t=>{delete _ppHold[t]});var s=ppSeen(),n={},live=new Set(ppPos().concat(ppPending()).map(x=>x.ticker)),now=Date.now();live.forEach(t=>{var q=paperQ[t];if(ts.includes(t))n[t]=[now,q&&q.price>0?q.price:(s[t]||[])[1]||null];else if(s[t])n[t]=s[t]});try{localStorage.setItem("paperSeen",JSON.stringify(n))}catch(e){}}
+// 한 봉 안에서 체결되는 가격. 시가가 이미 조건을 넘었으면 시가, 아니면 정한 가격. 한 봉 안의 앞뒤는 알 수 없으므로 확실한 것만
+function ppBarPx(o,b){
+  var buy=o.side==="buy",lim=p=>buy?p<=o.limit:p>=o.limit,stp=p=>buy?p>=o.stop:p<=o.stop,good=buy?b.l:b.h,far=buy?b.h:b.l,L=()=>lim(b.o)?b.o:lim(good)?o.limit:null;
+  if(o.otype==="limit")return L();if(o.otype==="stop")return stp(b.o)?b.o:stp(far)?o.stop:null;
+  if(o.armed||stp(b.o)){o.armed=true;return L()}if(!stp(far))return null;o.armed=true;return lim(o.stop)?o.stop:null; // 봉 중간에 스탑에 닿음: 그 가격이 지정가 안이면 체결, 아니면 다음 봉부터 기다림
+}
+// 손절·익절. 한 봉에서 둘 다 닿았으면 어느 쪽이 먼저인지 알 수 없어 손절로 봄
+function ppBarCond(p,b){var s=p.sl>0?+(p.avg*(1-p.sl/100)).toFixed(4):0,t=p.tp>0?+(p.avg*(1+p.tp/100)).toFixed(4):0;return s&&b.o<=s?[b.o,"sl"]:t&&b.o>=t?[b.o,"tp"]:s&&b.l<=s?[s,"sl"]:t&&b.h>=t?[t,"tp"]:null}
+// bars = {종목: [{t(초),o,h,l,c}]}: 종목이 여럿이어도 현금은 하나이므로 모두 시간순으로
+function ppReplay(bars){
+  var out={rows:[],drop:[]},born={},pend=ppPending(),was=JSON.stringify(pend),ev=[];
+  Object.keys(bars).forEach(t=>bars[t].forEach(b=>ev.push([b.t*1000,t,b])));ev.sort((a,b)=>a[0]-b[0]);
+  ev.forEach(([at,t,b])=>{
+    pend.slice().reverse().forEach(o=>{
+      if(o.ticker!==t||at<o.ts)return;var px=ppBarPx(o,b);if(px==null)return;
+      pend.splice(pend.indexOf(o),1);var r=ppFill(o.side,t,o.qty,px,o.otype,at);
+      if(!r.ok){out.drop.push(t+" · "+r.msg);return}
+      if(o.side==="buy"){ppSetCond(t,o.sl,o.tp);born[t]=at}out.rows.push([at,o.side,t,o.qty,px]);
+    });
+    var p=ppPos().find(x=>x.ticker===t);if(!p||!(p.sl||p.tp)||born[t]===at)return;var c=ppBarCond(p,b);
+    if(c&&ppFill("sell",t,p.qty,c[0],c[1],at).ok)out.rows.push([at,"sell",t,p.qty,c[0]]);
+  });
+  if(JSON.stringify(pend)!==was)setList("paperPending",pend);return out;
+}
+async function ppCatchUp(){
+  var now=Date.now(),seen=ppSeen(),need=[...new Set(ppPending().concat(ppPos().filter(p=>p.sl||p.tp)).map(x=>x.ticker))].filter(t=>seen[t]&&now-seen[t][0]>9e4),bars={},miss=[];
+  var one=async t=>{
+    var from=seen[t][0],px=seen[t][1],gap=now-from,res=from>=ppSessStart(now)?"1m":gap<5184e5?"5m":gap<23328e5?"15m":gap<72576e5?"1h":"1d"; // 되짚을 기간을 덮는 가장 촘촘한 봉
+    try{var c=((await finApi("candle",{symbol:t,resolution:res})).candles||[]).filter(b=>b.t>0&&b.o>0&&b.l>0&&b.h>0),old=c.filter(b=>b.t*1000<=from).pop();
+      if(px&&old&&(old.c/px>1.5||old.c/px<.67)){_ppHold[t]=1;return} // 같은 때의 값이 크게 다름: 그사이 액면분할로 과거 값이 바뀐 것
+      bars[t]=c.filter(b=>b.t*1000>=from);
+    }catch(e){miss.push(t)}
+  };
+  for(var i=0;i<need.length;i+=4)await Promise.all(need.slice(i,i+4).map(one));
+  var r=ppReplay(bars);if(r.rows.length)PP.late=r.rows;
+  if(r.rows.length)toast("화면을 닫은 동안 "+r.rows.length+"건이 체결됐어요");
+  if(r.drop.length)toast("예약 주문 취소 · "+r.drop.join(" / "));
+  return miss;
+}
+function ppLateHTML(){
+  var h=Object.keys(_ppHold),L=PP.late||[],w=t=>new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(t);
+  return (L.length?'<div class="ppLate" role="status"><b>화면을 닫은 동안 체결된 주문</b>'+L.slice(-5).reverse().map(r=>"<span>"+w(r[0])+" · "+esc(r[2])+" "+(r[1]==="buy"?"매수":"매도")+" "+ppN(r[3])+"주 · $"+fmtP(r[4])+"</span>").join("")+(L.length>5?"<span>외 "+(L.length-5)+"건</span>":"")+"</div>":"")+
+    (h.length?'<div class="ppLate" role="status"><b>자동 체결을 멈춘 종목: '+h.map(esc).join(", ")+"</b><span>그사이 액면분할이나 병합이 있었던 것으로 보여요. 보유 수량·평단과 주문 가격을 확인해 주세요.</span></div>":"");
+}
 // 보유·예약·오늘 거래한 종목의 시세를 한 번에. 묶음에서 빠진 종목만 하나씩 다시 받음
 async function ppLoadAll(){
   var from=ppSessStart(),s=new Set(ppPos().concat(ppPending(),getList("paperOrders").filter(o=>o.ts>=from)).map(x=>x.ticker)),ks=[...s];if(!ks.length)return;
@@ -122,10 +171,11 @@ function ppSettle(){
   var r=ppEvalPending(),oco=ppEvalOCO();
   if(r.n)toast("예약 주문 "+r.n+"건이 체결됐어요");if(oco.length)toast("자동 체결 · "+oco.join(", "));if(r.drop.length)toast("예약 주문 취소 · "+r.drop.join(" / "));
 }
-window.refreshPaper=async()=>{
+window.refreshPaper=()=>_ppBusy||(_ppBusy=ppRefreshNow().finally(()=>{_ppBusy=null}));
+async function ppRefreshNow(){
   var b=document.getElementById("ppRefresh");if(b){b.disabled=true;b.textContent="갱신 중…"}
-  await ppLoadAll();ppSettle();if(state.view==="paper")render();
-};
+  await ppLoadAll();const miss=await ppCatchUp();ppSettle();ppMark(Object.keys(paperQ).filter(t=>paperQ[t].price>0&&!miss.includes(t)&&!_ppHold[t]));if(state.view==="paper")render();
+}
 function ppStartPoll(){ppStopPoll();_ppPoll=setInterval(()=>{if(state.view!=="paper"||document.hidden||(!ppPos().length&&!ppPending().length))return;refreshPaper()},20000)}
 function ppStopPoll(){if(_ppPoll){clearInterval(_ppPoll);_ppPoll=null}}
 window.paperReset=()=>{
@@ -301,7 +351,7 @@ window.ppSubmit=async()=>{
     }else{
       var pend=ppPending().filter(o=>o.id!==edit);if(pend.length>=60){toast("예약 주문은 60건까지예요");return}
       pend.unshift({id:Date.now(),ts:Date.now(),side:side,ticker:ticker,qty:q,otype:otype,limit:otype==="stop"?null:lim,stop:otype==="limit"?null:stp,sl:sl,tp:tp,status:"pending"});
-      setList("paperPending",pend);PP.tab="orders";
+      setList("paperPending",pend);ppMark([ticker]);PP.tab="orders";
       ppSuccess(ticker+" "+ppN(q)+"주 예약 등록");setTimeout(refreshPaper,300);
     }
     PP.editId=null;closeSheet();try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}ppClickSound();if(state.view==="paper")render();
@@ -318,7 +368,7 @@ window.ppCond=t=>{var p=ppPos().find(x=>x.ticker===t);if(!p)return;var m=documen
   m.className="ppSheetBg show";m.style.zIndex="70";m.style.alignItems="center";m.setAttribute("onclick","if(event.target===this)this.classList.remove('show')");
   m.innerHTML='<div class="modal" role="dialog" aria-label="손절·익절" style="max-width:360px"><div style="font-size:15px;font-weight:800;margin-bottom:4px">'+esc(t)+' 손절·익절</div><div style="font-size:12px;color:var(--sub);margin-bottom:12px">평단 $'+fmtP(p.avg)+' 기준. 비우면 해제돼요.</div><div style="display:flex;gap:8px;margin-bottom:14px"><div style="flex:1"><label class="ppL" for="pcSl">손절(-%)</label><input id="pcSl" class="ppNum" inputmode="decimal" value="'+(p.sl||"")+'"></div><div style="flex:1"><label class="ppL" for="pcTp">익절(+%)</label><input id="pcTp" class="ppNum" inputmode="decimal" value="'+(p.tp||"")+'"></div></div><button class="ppBig" style="background:var(--fill)" onclick="ppCondSave(\''+jsq(t)+'\')">저장</button></div>'};
 window.ppCondSave=t=>{var g=id=>Math.abs(ppF(document.getElementById(id).value)),sl=g("pcSl"),tp=g("pcTp");if(sl>=100){toast("손절은 100%보다 작아야 해요");return}
-  var pos=ppPos(),p=pos.find(x=>x.ticker===t);if(p){if(sl)p.sl=sl;else delete p.sl;if(tp)p.tp=tp;else delete p.tp;setList("paperPos",pos)}document.getElementById("ppConfirmBg").classList.remove("show");render();refreshPaper()};
+  var pos=ppPos(),p=pos.find(x=>x.ticker===t);if(p){if(sl)p.sl=sl;else delete p.sl;if(tp)p.tp=tp;else delete p.tp;setList("paperPos",pos);ppMark([t])}document.getElementById("ppConfirmBg").classList.remove("show");render();refreshPaper()};
 window.ppTab=(t)=>{PP.tab=t;render()};
 function ppEquitySpark(range){
   var h=getList("paperEquityHist");
@@ -353,7 +403,7 @@ function renderPaperReal(){if(ppOldApp())return;ppReopen();
       <div><span>평가손익</span><b style="color:${upl>=0?"var(--up)":"var(--down)"}">${wait?"…":ppS(upl)}</b></div>
     </div>${miss.length&&PP.tried?`<div style="font-size:12px;color:var(--sub);margin-top:10px">시세를 못 받아 매수가로 계산한 종목: ${esc(miss.join(", "))}</div>`:""}
   </div>
-  <div class="ppSeg ppMainSeg">
+  ${ppLateHTML()}<div class="ppSeg ppMainSeg">
     <button class="${tab==="hold"?"on":""}" onclick="ppTab('hold')">보유 ${pos.length?`<i>${pos.length}</i>`:""}</button>
     <button class="${tab==="orders"?"on":""}" onclick="ppTab('orders')">주문내역 ${pend.length?`<i class="pend">${pend.length}</i>`:""}</button>
     <button class="${tab==="stats"?"on":""}" onclick="ppTab('stats')">통계</button>
@@ -379,7 +429,7 @@ function renderPaperReal(){if(ppOldApp())return;ppReopen();
       app+=`<div style="font-size:12.5px;font-weight:800;color:var(--faint);margin:4px 2px 8px">미체결 · 예약 (${pend.length})</div><div class="ppList">`+pend.map(o=>{
         var tl={limit:"지정가",stop:"스탑",stoplimit:"스탑리밋"}[o.otype];var pr=[o.stop?"스탑 $"+fmtP(o.stop):"",o.limit?"지정가 $"+fmtP(o.limit):"",o.sl?"손절 -"+o.sl+"%":"",o.tp?"익절 +"+o.tp+"%":""].filter(Boolean).join(" · "),cq=paperQ[o.ticker];
         return `<div class="ppRow"><div style="flex:1"><div style="font-weight:800;font-family:Inter;font-size:14px"><span style="color:${o.side==="buy"?"var(--up)":"var(--down)"}">${o.side==="buy"?"매수":"매도"}</span> ${o.ticker} <span class="pillTiny">${tl}</span></div><div style="font-size:12px;color:var(--faint)">${ppN(o.qty)}주 · ${pr}${cq&&cq.price?" · 현재 $"+fmtP(cq.price):""} · ${new Date(o.ts).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div></div><div style="display:flex;gap:6px"><button class="ppMini2" onclick="ppEdit(${o.id})">수정</button><button class="ppMini2 sell" onclick="ppCancel(${o.id})">취소</button></div></div>`;
-      }).join("")+`</div><div style="font-size:11.5px;color:var(--sub);margin:8px 2px 0;line-height:1.6">예약·손절·익절은 이 화면을 열어 둔 동안 20초마다 확인해요. 화면을 닫은 사이에 닿았다가 되돌아간 가격은 체결되지 않아요.</div>`;
+      }).join("")+`</div><div style="font-size:11.5px;color:var(--sub);margin:8px 2px 0;line-height:1.6">예약·손절·익절은 이 화면을 열어 둔 동안 20초마다 확인해요. 닫아 둔 동안은 다시 열 때 정규장 차트를 되짚어, 닿은 주문을 그때 가격으로 체결해요. 다음 날 크게 뛰거나 떨어져 시작했으면 그 시작 가격이에요.</div>`;
     }
     app+=`<div style="font-size:12.5px;font-weight:800;color:var(--faint);margin:${pend.length?"18px":"4px"} 2px 8px">체결 내역</div>`;
     if(!ords.length){app+=`<div style="color:var(--faint);font-size:13px;padding:20px 2px">아직 체결된 주문이 없어요.</div>`;}
@@ -433,6 +483,7 @@ function ppInjectCSS(){
   .ppSeg2>button.on.buy{background:color-mix(in srgb,var(--up) 66%,#000);border-color:transparent;color:#fff}
   .ppSeg2>button.on.sell{background:color-mix(in srgb,var(--down) 66%,#000);border-color:transparent;color:#fff}
   .ppList{display:flex;flex-direction:column;gap:8px}
+  .ppLate{display:flex;flex-direction:column;gap:3px;margin:0 0 12px;padding:12px 15px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:13px;background:var(--card);font-size:12.5px;line-height:1.6;color:var(--sub)}.ppLate b{font-size:13px;color:var(--ink)}
   .ppRow{display:flex;align-items:center;gap:10px;padding:13px 15px;background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 2px 10px rgba(20,30,60,.04)}
   .ppMini2{border:1px solid var(--line-d);background:var(--card);color:var(--ink);font-size:11.5px;font-weight:800;padding:5px 11px;border-radius:8px;cursor:pointer;transition:.12s}
   .ppCondB{margin-top:6px;min-height:28px;padding:3px 9px;border:1px solid var(--line-d);border-radius:8px;background:none;color:var(--sub);font-size:11.5px;font-weight:700;cursor:pointer}
