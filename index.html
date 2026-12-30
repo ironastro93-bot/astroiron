@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"/><meta name="theme-color" content="#14161A" media="(prefers-color-scheme: dark)"/>
 <script>(function(){try{var d=document.documentElement,p=localStorage.getItem("themePref")||localStorage.getItem("theme")||"dark";var b=p==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):(p==="light"||p==="mono-light")?"light":"dark";d.setAttribute("data-theme",b);if(p==="oled")d.setAttribute("data-skin","oled");else if(p.indexOf("mono")===0)d.setAttribute("data-skin","mono");var a=localStorage.getItem("accent");if(a&&a!=="blue")d.setAttribute("data-accent",a);var z=localStorage.getItem("textSize");if(z&&z!=="md")d.setAttribute("data-size",z)}catch(e){}})();</script>
 <script>/* 종목·뉴스 등으로 바로 들어오면 앱이 뜨기 전에 홈 글이 잠깐 보이던 것을 가림. 앱이 그리면 풀리고, 앱을 못 불러와도 8초 뒤 풀림 */(function(){var m=/^\/stock\/([A-Za-z0-9.]{1,6})\/?$/.exec(location.pathname),d=document.documentElement;if(!m&&location.hash.length<2)return;d.classList.add("rt");if(m)document.title=m[1].toUpperCase()+" 주가 | ASTRO IRON";setTimeout(function(){d.classList.remove("rt")},8000)})()</script>
-<script>/* 앱이 뜨기 전에 누른 단추(검색·메뉴)는 기억했다가 앱이 뜨자마자 눌러 줌(app.js의 _boot) */(function(){function k(e,b){if(window._bootT||!b)return;e.preventDefault();e.stopImmediatePropagation();window._tap=b}document.addEventListener("click",function(e){k(e,e.target.closest&&e.target.closest("button[onclick],[role=button][onclick],[role=link][onclick]"))},true);document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.id==="tin")k(e,e.target.nextElementSibling)},true)})()</script>
+<script>/* 앱이 뜨기 전에 누른 단추(검색·메뉴)는 기억했다가 앱이 뜨자마자 눌러 줌(app.js의 _boot) */(function(){function k(e,b){if(window._bootT||!b)return;e.preventDefault();e.stopImmediatePropagation();window._tap=b;window._tapT=Date.now()}document.addEventListener("click",function(e){k(e,e.target.closest&&e.target.closest("button[onclick]:not(.skip),[role=button][onclick],[role=link][onclick]"))},true);document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.id==="tin")k(e,e.target.nextElementSibling)},true)})()</script>
 <link rel="manifest" href="/manifest.webmanifest"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="mobile-web-app-capable" content="yes"/>
@@ -56,7 +56,7 @@
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
-<link rel="preload" href="/js/app-ko.js?v=1b9077e646" as="script"/>
+<link rel="preload" href="/js/app-ko.js?v=4e08e97e6f" as="script"/>
 <link rel="alternate" type="application/rss+xml" title="ASTRO IRON 미국주식 가이드" href="https://astroiron.com/rss.xml"></head>
 <body>
 <div id="sky"><div class="neb"></div><svg id="stars" style="position:absolute;top:0;left:0;width:100%;height:400px" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"></svg><div id="particles"></div></div>
@@ -128,7 +128,7 @@
   </div>
 </div>
 
-<script src="/js/app-ko.js?v=1b9077e646"></script>
+<script src="/js/app-ko.js?v=4e08e97e6f"></script>
 <script>
 /* ═══ 계정·Premium 서버 동기화 + Lemon Squeezy(MoR) 결제 — 설정 시 활성, 미설정 시 기존 방식 유지 ═══ */
 /* 운영자: Lemon Squeezy에서 상품 생성 후 'Buy link'를 아래에 붙여넣으면 계정 화면에 결제 버튼이 생깁니다. 비우면 Premium 소개로 폴백. */
@@ -222,7 +222,7 @@ function openAcct(){
 function closeAcct(){var m=document.getElementById("acctModal");if(m)m.classList.remove("show")}
 window.openAcct=openAcct; window.closeAcct=closeAcct; window.syncPremiumFromServer=syncPremiumFromServer;
 </script>
-<script src="/home.js?v=cf956b4dea"></script>
+<script src="/home.js?v=44a51d70b8"></script>
 <script src="/account.js?v=b525bf2e17"></script>
 <script src="/consent.js"></script>
 <script src="/track.js?v=192e57b3b6"></script>

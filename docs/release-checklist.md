@@ -32,6 +32,8 @@
 - [ ] 결과를 QA에, 상태를 TASKS와 PROJECT-STATUS에 적었다
 
 ## 되돌리기
+심각도를 나누는 기준과 기록하는 틀은 [문제가 생겼을 때의 순서](incident.md).
+
 1. 이용자가 막혔으면 원인을 찾기 전에 되돌리기를 먼저 제안한다.
 2. `git revert <커밋>` → 핵심 검사 → 승인 → `git push origin HEAD:main`.
 3. 급하면 소유자가 Vercel의 Deployments에서 바로 앞 배포를 다시 올린다.

@@ -27,6 +27,7 @@
   // 탭 묶음에서는 방향키·Home·End로 옆 탭으로 옮겨 감(누르는 것은 Enter·Space). 종목 화면의 탭은 app.js가 방향키로 바로 바꿈
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Tab") document.documentElement.classList.add("kb"); // 키보드로 다니면 화면 밖 구역도 미리 그려 초점이 제자리에 멈추게
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return; // Alt+←(뒤로 가기) 같은 브라우저 단축키
     var t = ev.target, box = t && t.closest && t.closest("[role=tablist]"), d = { ArrowRight: 1, ArrowLeft: -1, Home: "a", End: "z" }[ev.key];
     if (!d || !box || t.getAttribute("role") !== "tab" || box.classList.contains("sd-tabs")) return;
     var L = [].filter.call(box.querySelectorAll("[role=tab]"), function (x) { return x.offsetWidth; }), i = L.indexOf(t); if (i < 0) return;
@@ -214,13 +215,13 @@
   window.homeRetry = function () {
     if (state.view !== "home") return;
     var n = window._rankShow, rk;
-    loadDashboard(); // 받아 둔 자료는 그대로 쓰고 빠진 것만 다시 요청
+    loadDashboard(1); // 받아 둔 자료는 그대로 쓰고 빠진 것만 다시 요청
     if (n > 6 && (rk = cGet("dash_rank"))) { window._rankShow = n; renderRank(rk.ranking); }
     if (document.querySelector("#hNews [data-fail]")) loadHomeNews();
     if (document.querySelector("#homeHero [data-fail]")) mountHero();
     if (window._relFail && window.relRetry) relRetry();
   };
-  // 저절로 다시 받기: 1분 뒤부터, 계속 실패하면 간격을 두 배씩 16분까지
+  // 저절로 다시 받기: 다음 시세 갱신 때 바로, 그 뒤로는 1분부터 간격을 두 배씩 16분까지
   window.homeHeal = function () {
     if (!document.querySelector("#app [data-fail]")) { window._healN = 0; return; }
     var now = Date.now(), n = window._healN || 0; if (n && now < window._healAt) return;
@@ -1160,7 +1161,7 @@
         REL = (d && d.events) || []; REL.forEach(function (e) { has[kind(e)] = 1; });
         if (part && cached && cached.events) REL = REL.concat(cached.events.filter(function (e) { return !has[kind(e)]; })); // 출처 한 곳이 잠깐 끊긴 목록: 전에 받은 일정으로 채우고 저장하지 않음
         if (REL.length && !part) { try { localStorage.setItem("relCal", JSON.stringify({ ts: Date.now(), events: REL, world: d.world || [] })); } catch (x) {} }
-        window._relFail = !REL.length; mergeWorld(d && d.world); mergeRel(REL);
+        window._relFail = !REL.length || !!(part && !(cached && cached.events)); mergeWorld(d && d.world); mergeRel(REL);
       } catch (x) { window._relFail = !(cached && cached.events); if (cached && cached.events) { REL = cached.events; mergeWorld(cached.world); } mergeRel(REL); }
     }
     window.relRetry = function () { return loadRel(); };

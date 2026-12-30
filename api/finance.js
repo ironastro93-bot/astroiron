@@ -289,7 +289,7 @@ async function serve(req, res) {
       case "keyword_news":
         return res.status(200).json({ news: await keywordNews(String(query || "SpaceX").trim().slice(0, 60)) });
       case "worldnews":
-        { const w = await worldNews(country || "US"); res.setHeader("Cache-Control", !w.news.length ? "no-store" : w.partial ? "public, max-age=60, s-maxage=60" : "public, max-age=120, s-maxage=300, stale-while-revalidate=900"); return res.status(200).json({ news: w.news, country: String(country || "US").toUpperCase() }); }
+        { const w = await worldNews(country || "US"); res.setHeader("Cache-Control", !w.news.length ? "no-store" : w.partial ? "public, max-age=60, s-maxage=60" : "public, max-age=120, s-maxage=300, stale-while-revalidate=900"); return res.status(200).json({ news: w.news, country: String(country || "US").toUpperCase(), partial: w.partial || undefined }); }
       case "worldheat": {
         const h = await worldHeat();
         res.setHeader("Cache-Control", h.failed ? "public, max-age=60, s-maxage=60" : "public, max-age=300, s-maxage=480");

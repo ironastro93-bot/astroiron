@@ -358,6 +358,12 @@ async function flowChecks() {
           await ev(`window._down=0;document.querySelector('#app .empty [onclick*="loadNews"]').click();1`); if (!(await waitFor(`document.querySelectorAll("#app .ncard").length>3`, 9000))) return "뉴스 '다시 시도'가 듣지 않음";
           await ev(`localStorage.removeItem("relCal");1`); await nav(pre + "/?f=2#cal"); if (!(await waitFor(`!!document.querySelector(".cv-fail button")`, 9000))) return "캘린더가 못 받은 일정을 알리지 않음";
           await ev(`window._down=0;document.querySelector(".cv-fail button").click();1`); if (!(await waitFor(`!document.querySelector(".cv-fail")&&ECON_EVENTS.some(e=>e.rid)`, 9000))) return "캘린더 '다시 시도'가 듣지 않음";
+          // 200인데 값이 모두 비어 있는 답: 저장하지 않고 '다시 시도'가 실제로 다시 묻고, 이미 보이던 값은 지우지 않음
+          await nav(pre + "/tour.html"); await ev(`Object.keys(localStorage).filter(k=>/^(en_)?c_/.test(k)).forEach(k=>localStorage.removeItem(k));1`); await nav(pre + "/?f=3"); await ev(`window._down=0;1`);
+          const nul = await ev(`(async()=>{const z=ms=>new Promise(r=>setTimeout(r,ms)),F=finApi,n={};window.finApi=async(k,p)=>{n[k]=(n[k]||0)+1;return k==="movers"?{movers:[{symbol:"A",price:null,changePercent:null}]}:k==="sectors"?{sectors:[{symbol:"XLK",price:null,changePercent:null}]}:k==="ranking"?{ranking:[]}:F(k,p)};
+            await loadDashboard();await z(1500);const a=n.movers;homeRetry();await z(1500);const b=n.movers,bad=!!document.querySelector("#dashSectors [data-fail]");window.finApi=F;homeRetry();await z(6000);const good=document.querySelectorAll("#dashSectors .sec").length>5&&document.querySelectorAll("#dashRank button").length>3;
+            window.finApi=async(k,p)=>/movers|sectors|ranking/.test(k)?Promise.reject(Error("x")):F(k,p);Object.keys(localStorage).filter(k=>/^(en_)?c_/.test(k)).forEach(k=>localStorage.removeItem(k));homeRetry();await z(1500);window.finApi=F;return [b>a,bad,good,document.querySelectorAll("#dashSectors .sec").length>5,!document.querySelector("#dashRank [data-fail]")].join()})()`);
+          if (nul !== "true,true,true,true,true") return "값이 빈 답의 처리(다시 물음·알림·채워짐·섹터 유지·순위 유지): " + nul;
         } finally { await c.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }); }
       });
       await flow(`${lang} 내 종목: 옛 토론방 주소 이동·바로 담기·시세·글자 크기`, async () => {
@@ -696,15 +702,27 @@ async function flowChecks() {
             go(P(5,10),[],{AAPL:B([[0,100,111,94,100]])}), go(P(5,10),[],{AAPL:B([[0,112,113,111,112]])}), go(P(5,10),[],{AAPL:B([[0,100,109,96,100]])}),
             go(P(0,0),[O({side:"sell",otype:"limit",limit:103,qty:4})],{AAPL:B([[0,100,104,99,101]])}),
             go([],[O({otype:"limit",limit:98,ts:T0+3e5+1})],{AAPL:B([[0,99,99,97,98],[5,99,99,97,98]])}),
-            go([],[O({ticker:"KO",otype:"limit",limit:50}),O({otype:"limit",limit:98})],{AAPL:B([[5,97,98,96,97]]),KO:B([[0,49,50,48,49]])},1000)];
+            go([],[O({ticker:"KO",otype:"limit",limit:50}),O({otype:"limit",limit:98})],{AAPL:B([[5,97,98,96,97]]),KO:B([[0,49,50,48,49]])},1000),
+            go(P(5,0),[O({side:"sell",otype:"limit",limit:110})],{AAPL:B([[0,100,111,94,100]])}), go(P(5,0),[O({side:"sell",otype:"limit",limit:110})],{AAPL:B([[0,111,112,94,100]])})];
           return out.join("\\n")})()`);
-        const want = ["5:buy:AAPL:98 10:sell:AAPL:93.1||0|0", "0:buy:AAPL:95|AAPL10@95|0|0", "5:buy:AAPL:105|AAPL10@105|0|0", "5:buy:AAPL:104|AAPL10@104|0|0", "0:sell:AAPL:95||0|0", "0:sell:AAPL:112||0|0", "|AAPL10@100|0|0", "0:sell:AAPL:103|AAPL6@100|0|0", "|" + "|1|0", "0:buy:KO:49|KO10@49|0|1"].join("\n");
+        const want = ["5:buy:AAPL:98 10:sell:AAPL:93.1||0|0", "0:buy:AAPL:95|AAPL10@95|0|0", "5:buy:AAPL:105|AAPL10@105|0|0", "5:buy:AAPL:104|AAPL10@104|0|0", "0:sell:AAPL:95||0|0", "0:sell:AAPL:112||0|0", "|AAPL10@100|0|0", "0:sell:AAPL:103|AAPL6@100|0|0", "|" + "|1|0", "0:buy:KO:49|KO10@49|0|1", "0:sell:AAPL:95||0|1", "0:sell:AAPL:111||0|0"].join("\n");
         if (r !== want) return "손계산과 다름:\n" + r;
-        // 화면을 닫았다 여는 전체 흐름: 이틀 전에 마지막으로 확인한 종목. 분할로 값이 크게 달라진 종목은 멈춤
-        const w = await ev(`(async()=>{const now=Date.now(),t=x=>Math.floor((now-x*36e5)/1000),bar=(h,p,l)=>({t:t(h),o:p,h:p+1,l:l||p-1,c:p});window.finApi=async(k,p={})=>k==="quotes"?{quotes:Object.fromEntries(p.symbols.split(",").map(s=>[s,{price:s==="KO"?5:100,changePercent:0}]))}:k==="candle"?{candles:p.symbol==="KO"?[bar(60,5),bar(20,5)]:[bar(60,100),bar(20,100,88),bar(1,100)]}:{};
-          setList("paperPos",[{ticker:"AAPL",qty:10,avg:100,sl:10},{ticker:"KO",qty:2,avg:50,sl:10}]);setList("paperPending",[]);setList("paperOrders",[]);localStorage.setItem("paperSeen",JSON.stringify({AAPL:[now-48*36e5,100],KO:[now-48*36e5,50]}));_ppHold={};PP.late=null;
-          await refreshPaper();render();const o=getList("paperOrders")[0]||{},s=JSON.parse(localStorage.getItem("paperSeen"));return [o.ticker,o.price,o.type,Math.round((now-o.ts)/36e5),ppPos().map(p=>p.ticker).join(),Object.keys(_ppHold).join(),document.querySelectorAll(".ppLate").length,s.KO[1]].join()})()`);
-        if (w !== "AAPL,90,sl,20,KO,KO,2,50") return "닫은 동안의 체결이 맞지 않음: " + w; if (await ev(`/undefined|NaN|Invalid/.test(document.getElementById("app").innerText)||document.documentElement.scrollWidth>innerWidth+2`)) return "안내가 깨지거나 넘침";
+        // 화면을 닫았다 여는 전체 흐름(이틀 전에 마지막으로 확인). 봉: 60시간 전 100, 20시간 전 저가 88, 1시간 전 100. KO는 50 → 5로 10:1 분할
+        const w = await ev(`(async()=>{const now=Date.now(),H=36e5,bar=(h,p,l)=>({t:Math.floor((now-h*H)/1000),o:p,h:p+(p>9?1:.1),l:l||p-(p>9?1:.1),c:p}),old=now-48*H,out=[],set=(k,v)=>localStorage.setItem(k,JSON.stringify(v));let cd="ok",qd=1;window._cn=0;
+          window.finApi=async(k,p={})=>{if(k==="quotes"||k==="quote"){if(!qd)throw 0;return k==="quote"?{price:100,changePercent:0}:{quotes:Object.fromEntries(p.symbols.split(",").map(s=>[s,{price:s==="KO"?5:100,changePercent:0}]))}}if(k==="candle"){_cn++;if(cd==="err")throw 0;if(cd==="empty")return {candles:[]};return {candles:p.symbol==="KO"?[bar(60,5),bar(20,5),bar(0,5)]:[bar(60,100),bar(20,100,88),bar(1,100),bar(0,100)]}}return {}};
+          const go=async(name,pos,pend,seen,f)=>{setList("paperPos",pos);setList("paperPending",pend);setList("paperOrders",[]);paperSetCash(1e5);set("paperSeen",seen);_ppHold={};_ppTry={};paperQ={};PP.late=null;cd="ok";qd=1;if(f)await f();else await refreshPaper();out.push(name+": "+getList("paperOrders").map(o=>[o.type,o.ticker,o.price,Math.round((now-o.ts)/H)].join(" ")).join(" + ")+" | "+ppPos().map(p=>p.ticker+p.qty+"@"+p.avg).join())};
+          const A=(x)=>Object.assign({ticker:"AAPL",qty:10,avg:100},x),sig="10|100|10|0",sn=(s,p=100)=>({AAPL:[old,p,s]}),lim={id:1,ts:old,side:"buy",ticker:"AAPL",qty:10,otype:"limit",limit:100.5,sl:10};
+          await go("닫기 전부터 있던 손절",[A({sl:10})],[],sn(sig));
+          await go("팔았다가 지금 다시 삼",[A({sl:10})],[],sn("5|80|10|0"));
+          await go("지금 막 손절을 고침",[A({sl:10})],[],sn("10|100|0|0"));
+          await go("봉을 한 번 못 받음",[],[lim],sn(""),async()=>{cd="err";await refreshPaper();cd="ok";_ppTry={};await refreshPaper()});
+          await go("빈 봉 뒤에 다시 받음",[A({sl:10})],[],sn(sig),async()=>{cd="empty";await refreshPaper();const k=ppPos().length;cd="ok";_ppTry={};await refreshPaper();if(!k)out.push("빈 봉으로 체결")});
+          await go("시세가 끊긴 동안은 확인으로 치지 않음",[A({sl:10})],[],sn(sig),async()=>{paperQ.AAPL={price:100};qd=0;cd="err";await refreshPaper();if(ppSeen().AAPL[0]!==old)out.push("확인 시각이 옮겨짐")});
+          await go("두 탭",[A({sl:10})],[],sn(sig),async()=>{const f=finApi;window.finApi=async(k,p)=>{const r=await f(k,p);if(k==="candle")set("paperSeen",{AAPL:[now-9,100,sig]});return r};await refreshPaper();window.finApi=f});
+          await go("분할",[{ticker:"KO",qty:2,avg:50,sl:10}],[{id:2,ts:old,side:"buy",ticker:"KO",qty:1,otype:"limit",limit:40}],{KO:[old,50,"2|50|10|0"]},async()=>{await refreshPaper();render();out.push(document.querySelectorAll(".ppLate").length+" "+ppSeen().KO[1]+" "+ppPos()[0].qty+" "+(/undefined|NaN|Invalid/.test(document.getElementById("app").innerText)||document.documentElement.scrollWidth>innerWidth+2?"깨짐":"ok"));ppSplit("KO",1);await refreshPaper();out.push(ppPending()[0].limit+" "+ppPending()[0].qty)});
+          return out.join("\\n")})()`);
+        const wantW = ["닫기 전부터 있던 손절: sl AAPL 90 20 | ", "팔았다가 지금 다시 삼:  | AAPL10@100", "지금 막 손절을 고침:  | AAPL10@100", "봉을 한 번 못 받음: limit AAPL 100 0 | AAPL10@100", "빈 봉 뒤에 다시 받음: sl AAPL 90 20 | ", "시세가 끊긴 동안은 확인으로 치지 않음:  | AAPL10@100", "두 탭:  | AAPL10@100", "1 50 2 ok", "4 10", "분할:  | KO20@5"].join("\n");
+        if (w !== wantW) return "닫은 동안의 체결이 맞지 않음:\n" + w;
         await ev(`["paperPos","paperOrders","paperPending","paperClosed"].forEach(k=>setList(k,[]));["paperCash","paperRealized","paperSeen"].forEach(k=>localStorage.removeItem(k));1`); await nav(pre + "/tour.html"); // 바꿔 둔 함수를 버림
       });
       await flow(`${lang} 모의투자 매수 2주·매도 1주 금액 계산(AAPL)`, async () => {

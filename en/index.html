@@ -12,7 +12,7 @@
 <script>window.EN_SITE=true;</script>
 <script>(function(){try{var d=document.documentElement,p=localStorage.getItem("themePref")||localStorage.getItem("theme")||"dark";var b=p==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):(p==="light"||p==="mono-light")?"light":"dark";d.setAttribute("data-theme",b);if(p==="oled")d.setAttribute("data-skin","oled");else if(p.indexOf("mono")===0)d.setAttribute("data-skin","mono");var a=localStorage.getItem("accent");if(a&&a!=="blue")d.setAttribute("data-accent",a);var z=localStorage.getItem("textSize");if(z&&z!=="md")d.setAttribute("data-size",z)}catch(e){}})();</script>
 <script>/* Direct links to a stock or view: hide the static home text until the app draws (or 8 seconds if it cannot load) */(function(){var m=/^\/en\/stock\/([A-Za-z0-9.]{1,6})\/?$/.exec(location.pathname),d=document.documentElement;if(!m&&location.hash.length<2)return;d.classList.add("rt");if(m)document.title=m[1].toUpperCase()+" Stock Price | ASTRO IRON";setTimeout(function(){d.classList.remove("rt")},8000)})()</script>
-<script>/* 앱이 뜨기 전에 누른 단추(검색·메뉴)는 기억했다가 앱이 뜨자마자 눌러 줌(app.js의 _boot) */(function(){function k(e,b){if(window._bootT||!b)return;e.preventDefault();e.stopImmediatePropagation();window._tap=b}document.addEventListener("click",function(e){k(e,e.target.closest&&e.target.closest("button[onclick],[role=button][onclick],[role=link][onclick]"))},true);document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.id==="tin")k(e,e.target.nextElementSibling)},true)})()</script>
+<script>/* 앱이 뜨기 전에 누른 단추(검색·메뉴)는 기억했다가 앱이 뜨자마자 눌러 줌(app.js의 _boot) */(function(){function k(e,b){if(window._bootT||!b)return;e.preventDefault();e.stopImmediatePropagation();window._tap=b;window._tapT=Date.now()}document.addEventListener("click",function(e){k(e,e.target.closest&&e.target.closest("button[onclick]:not(.skip),[role=button][onclick],[role=link][onclick]"))},true);document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.id==="tin")k(e,e.target.nextElementSibling)},true)})()</script>
 <link rel="manifest" href="/en/manifest.webmanifest"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="mobile-web-app-capable" content="yes"/>
@@ -57,7 +57,7 @@
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
-<link rel="preload" href="/js/app-en.js?v=c9423ad677" as="script"/>
+<link rel="preload" href="/js/app-en.js?v=5c7efa622d" as="script"/>
 </head>
 <body>
 <div id="sky"><div class="neb"></div><svg id="stars" style="position:absolute;top:0;left:0;width:100%;height:400px" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"></svg><div id="particles"></div></div>
@@ -119,7 +119,7 @@
   </div>
 </div>
 
-<script src="/js/app-en.js?v=c9423ad677"></script>
+<script src="/js/app-en.js?v=5c7efa622d"></script>
 <script>
 /* ═══ 계정·Premium 서버 동기화 + Lemon Squeezy(MoR) 결제 — 설정 시 활성, 미설정 시 기존 방식 유지 ═══ */
 /* 운영자: Lemon Squeezy에서 상품 생성 후 'Buy link'Paste it below to add a payment button to the account page. Leave blank to fall back to the Premium overview. */
@@ -213,7 +213,7 @@ function openAcct(){
 function closeAcct(){var m=document.getElementById("acctModal");if(m)m.classList.remove("show")}
 window.openAcct=openAcct; window.closeAcct=closeAcct; window.syncPremiumFromServer=syncPremiumFromServer;
 </script>
-<script src="/home.js?v=cf956b4dea"></script>
+<script src="/home.js?v=44a51d70b8"></script>
 <script src="/account.js?v=b525bf2e17"></script>
 <script src="/consent.js"></script>
 <script src="/track.js?v=192e57b3b6"></script>
