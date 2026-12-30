@@ -1,7 +1,7 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 7b587ed10a)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 c37e2d53f5)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 // 배포 전에 열어 둔 탭(예전 앱)이 이 새 파일을 받으면 서로 맞지 않으므로, 이 화면을 그릴 때 한 번 새로고침해 새 앱으로 엶(주소가 이 화면으로 바뀐 뒤에. 그사이 옮겨 간 다른 화면에서 쓰던 글은 지우지 않음)
-function ppOldApp(){try{if(window.APPV==="8623fcfbb4"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");window._ppLoad=1;setTimeout(()=>location.reload(),120);return true}catch(e){return false}} // 120: 종목 화면에서 누른 '모의 매수'가 90 뒤에 여는 주문 창을 적어 둘 시간
+function ppOldApp(){try{if(window.APPV==="b7a10a6e61"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");window._ppLoad=1;setTimeout(()=>location.reload(),120);return true}catch(e){return false}} // 120: 종목 화면에서 누른 '모의 매수'가 90 뒤에 여는 주문 창을 적어 둘 시간
 function ppReopen(){try{const v=JSON.parse(sessionStorage.getItem("ppOpen")||"null");sessionStorage.removeItem("ppOpen");if(v&&Date.now()-v[2]<6e4)setTimeout(()=>openSheet(v[0],v[1]),90)}catch(e){}}
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000206; // SEC 매도 수수료 100만 달러당 $20.60(2026-04-04부터). 요율: sec.gov/rules-regulations/fee-rate-advisories
@@ -368,7 +368,7 @@ function renderPaperReal(){if(ppOldApp())return;ppReopen();
         var pl=cur!=null?(cur-p.avg)*p.qty:null;var plp=cur!=null?(cur-p.avg)/p.avg*100:null;
         var wt=eq.equity?val/eq.equity*100:0;var col=pl>=0?"var(--up)":"var(--down)";
         return `<div class="ppRow">
-          <div style="flex:1;min-width:0;cursor:pointer" onclick="loadStock('${p.ticker}')"><div style="font-weight:800;font-family:Inter;font-size:15px">${p.ticker} <span style="font-size:10.5px;color:var(--faint);font-weight:600">Allocation ${fmt(wt,0)}%</span></div><div style="font-size:12px;color:var(--faint)">${ppN(p.qty)} shares · Avg. cost $${fmtP(p.avg)}${cur!=null?" · Current $"+fmtP(cur):""}</div><button class="ppCondB" onclick="event.stopPropagation();ppCond('${p.ticker}')">${p.sl||p.tp?[p.sl?"Stop $"+fmtP(p.avg*(1-p.sl/100)):"",p.tp?"Target $"+fmtP(p.avg*(1+p.tp/100)):""].filter(Boolean).join(" · "):"＋ Stop / target"}</button></div>
+          <div style="flex:1;min-width:0;cursor:pointer" onclick="loadStock('${p.ticker}')"><div style="font-weight:800;font-family:Inter;font-size:15px"><button type="button" class="tkb" onclick="event.stopPropagation();loadStock('${p.ticker}')">${p.ticker}</button> <span style="font-size:10.5px;color:var(--faint);font-weight:600">Allocation ${fmt(wt,0)}%</span></div><div style="font-size:12px;color:var(--faint)">${ppN(p.qty)} shares · Avg. cost $${fmtP(p.avg)}${cur!=null?" · Current $"+fmtP(cur):""}</div><button class="ppCondB" onclick="event.stopPropagation();ppCond('${p.ticker}')">${p.sl||p.tp?[p.sl?"Stop $"+fmtP(p.avg*(1-p.sl/100)):"",p.tp?"Target $"+fmtP(p.avg*(1+p.tp/100)):""].filter(Boolean).join(" · "):"＋ Stop / target"}</button></div>
           <div style="text-align:right;min-width:0">${cur!=null?`<div style="font-weight:800;color:${col};font-family:Inter;font-size:14px">${ppS(pl)}</div><div style="font-size:11.5px;font-weight:700;color:${col}">${chgS(plp)}</div>`:`<div style="font-weight:800;font-family:Inter">$${fmt(val,0)}</div><div style="font-size:11px;color:var(--faint)">Current price needs updating</div>`}</div>
           <div style="display:flex;flex-direction:column;gap:5px;margin-left:10px"><button class="ppMini2 buy" onclick="openSheet('buy','${p.ticker}')">Buy</button><button class="ppMini2 sell" onclick="openSheet('sell','${p.ticker}')">Sell</button></div>
         </div>`;

@@ -24,6 +24,14 @@
     var t = ev.target; if ((ev.key !== "Enter" && ev.key !== " ") || !t || !t.matches || !t.matches("div[role=button][onclick],div[role=link][onclick]") || t.hasAttribute("onkeydown")) return;
     ev.preventDefault(); t.click();
   });
+  // 탭 묶음에서는 방향키·Home·End로 옆 탭으로 옮겨 감(누르는 것은 Enter·Space). 종목 화면의 탭은 app.js가 방향키로 바로 바꿈
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Tab") document.documentElement.classList.add("kb"); // 키보드로 다니면 화면 밖 구역도 미리 그려 초점이 제자리에 멈추게
+    var t = ev.target, box = t && t.closest && t.closest("[role=tablist]"), d = { ArrowRight: 1, ArrowLeft: -1, Home: "a", End: "z" }[ev.key];
+    if (!d || !box || t.getAttribute("role") !== "tab" || box.classList.contains("sd-tabs")) return;
+    var L = [].filter.call(box.querySelectorAll("[role=tab]"), function (x) { return x.offsetWidth; }), i = L.indexOf(t); if (i < 0) return;
+    ev.preventDefault(); ev.stopPropagation(); L[d === "a" ? 0 : d === "z" ? L.length - 1 : (i + d + L.length) % L.length].focus();
+  }, true);
   function hue(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
   function logo(sym, size) {
     sym = String(sym || "?").toUpperCase(); size = size || 36;
@@ -123,7 +131,11 @@
       head(last);
       draw(plot, d, per === "1D" ? base : null, function (pt) { if (pt) head(pt.v, pt.l); else head(box._live != null && per === "1D" ? box._live : last); });
       if (o.compact) plot.querySelector(".hc-tip") && (plot.onpointermove = (function (prev) { return function (ev) { prev(ev); var t = plot.querySelector(".hc-tip"); var i = Math.round(Math.max(0, Math.min(1, (ev.clientX - plot.getBoundingClientRect().left) / plot.getBoundingClientRect().width)) * (d.length - 1)); t.textContent = d[i].l + " · " + money(d[i].v); }; })(plot.onpointermove));
-    }).catch(function () { plot.innerHTML = '<div class="hc-empty">' + T("차트를 불러오지 못했어요", "Couldn't load the chart") + "</div>"; });
+    }).catch(function () {
+      if (box.dataset.sym !== sym || !document.body.contains(plot)) return;
+      plot.innerHTML = '<div class="hc-empty" data-fail>' + T("차트를 불러오지 못했어요.", "Couldn't load the chart.") + ' <button type="button" class="btn-g">' + T("다시 시도", "Try again") + "</button></div>";
+      plot.querySelector("button").onclick = function () { mountChart(id, sym, o); };
+    });
   }
   window.mountChart = mountChart;
 
@@ -197,6 +209,24 @@
     return '<div class="gauge"><svg viewBox="0 0 200 112" aria-hidden="true">' + arcs + '<g id="hNeedle" class="g-needle"><line x1="100" y1="100" x2="100" y2="34"/><circle cx="100" cy="100" r="7"/></g></svg><div class="g-val num" id="hGaugeV">–</div></div>';
   }
 
+  /* ---------- 받지 못한 칸: 이유와 '다시 시도'. 서버가 돌아오면 다음 갱신 때 저절로 채움 ---------- */
+  function failBox(t) { return '<div class="h-empty" data-fail>' + t + ' <button type="button" class="btn-g" onclick="homeRetry()">' + T("다시 시도", "Try again") + "</button></div>"; }
+  window.homeRetry = function () {
+    if (state.view !== "home") return;
+    var n = window._rankShow, rk;
+    loadDashboard(); // 받아 둔 자료는 그대로 쓰고 빠진 것만 다시 요청
+    if (n > 6 && (rk = cGet("dash_rank"))) { window._rankShow = n; renderRank(rk.ranking); }
+    if (document.querySelector("#hNews [data-fail]")) loadHomeNews();
+    if (document.querySelector("#homeHero [data-fail]")) mountHero();
+    if (window._relFail && window.relRetry) relRetry();
+  };
+  // 저절로 다시 받기: 1분 뒤부터, 계속 실패하면 간격을 두 배씩 16분까지
+  window.homeHeal = function () {
+    if (!document.querySelector("#app [data-fail]")) { window._healN = 0; return; }
+    var now = Date.now(), n = window._healN || 0; if (n && now < window._healAt) return;
+    window._healN = Math.min(n + 1, 5); window._healAt = now + 60000 * Math.pow(2, window._healN - 1); homeRetry();
+  };
+
   /* ---------- movers & sectors (wrap renderHeat) ---------- */
   function spark(v, up) { if (!v || v.length < 2) return ""; var W = 80, H = 28, mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), rg = mx - mn || 1; return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + v.map(function (x, i) { return (i / (v.length - 1) * W).toFixed(1) + "," + (2 + (1 - (x - mn) / rg) * (H - 4)).toFixed(1); }).join(" ") + '" style="fill:none;stroke:' + (up ? "var(--up)" : "var(--down)") + ';stroke-width:1.6;vector-effect:non-scaling-stroke"/></svg>'; }
   window.mvTab = function (t) { window._mvTab = t; document.querySelectorAll(".mv-tab").forEach(function (b) { b.classList.toggle("on", b.dataset.t === t); b.setAttribute("aria-selected", b.dataset.t === t); }); paintMovers(); };
@@ -204,7 +234,7 @@
     if (items) window._movers = items;
     var el = document.getElementById("hMovers"), all = (window._movers || []).filter(function (x) { return x && x.changePercent != null; });
     if (!el) return;
-    if (!all.length) { el.innerHTML = '<div class="h-empty">' + T("데이터를 불러오지 못했어요", "Couldn't load data") + "</div>"; return; }
+    if (!all.length) { el.innerHTML = failBox(T("데이터를 불러오지 못했어요.", "Couldn't load data.")); return; }
     var up = (window._mvTab || "up") === "up";
     var list = all.slice().sort(function (a, b) { return up ? b.changePercent - a.changePercent : a.changePercent - b.changePercent; }).slice(0, 8);
     el.innerHTML = list.map(function (x) {
@@ -214,7 +244,7 @@
   function paintSectors(items) {
     var el = document.getElementById("dashSectors"); if (!el) return;
     var a = (items || []).filter(function (x) { return x; }).sort(function (p, q) { return (q.changePercent || 0) - (p.changePercent || 0); });
-    if (!a.length) { el.innerHTML = '<div class="h-empty">' + T("데이터를 불러오지 못했어요", "Couldn't load data") + "</div>"; return; }
+    if (!a.length) { el.innerHTML = failBox(T("데이터를 불러오지 못했어요.", "Couldn't load data.")); return; }
     el.innerHTML = '<div class="sec-grid">' + a.map(function (x) {
       var p = x.changePercent, has = p != null, k = has ? Math.min(1, Math.abs(p) / 3) : 0, pc = Math.round(k * 70 + 10);
       var bg = has ? "color-mix(in srgb," + (p >= 0 ? "var(--up)" : "var(--down)") + " " + pc + "%,var(--card))" : "var(--soft)";
@@ -242,15 +272,15 @@
     var el = document.getElementById("hNews"); if (!el) return;
     var c = typeof cGet === "function" ? cGet("h_news") : null;
     (c ? Promise.resolve(c) : finApi("market_news")).then(function (r) {
-      if (typeof cSet === "function" && !c) cSet("h_news", r);
       var n = ((r && r.news) || []).filter(function (x) { return x && x.title && x.url; }).slice(0, 5);
+      if (typeof cSet === "function" && !c && n.length) cSet("h_news", r);
       if (!document.getElementById("hNews")) return;
-      if (!n.length) { el.innerHTML = '<div class="h-empty">' + T("뉴스를 불러오지 못했어요", "Couldn't load news") + "</div>"; return; }
+      if (!n.length) { el.innerHTML = failBox(T("뉴스를 불러오지 못했어요.", "Couldn't load news.")); return; }
       var top = n[0];
       el.innerHTML = '<a class="nw-top" href="' + e(top.url) + '" target="_blank" rel="noreferrer">' + (pic(top) ? '<img src="' + e(pic(top)) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : "") + '<span class="nw-meta">' + e(top.source || "") + " · " + rel(top.datetime) + '</span><span class="nw-t">' + e(top.title) + "</span></a>" +
         n.slice(1).map(function (x) { return '<a class="nw-row" href="' + e(x.url) + '" target="_blank" rel="noreferrer"><span class="nw-txt"><span class="nw-t2">' + e(x.title) + '</span><span class="nw-meta">' + e(x.source || "") + " · " + rel(x.datetime) + "</span></span>" + (pic(x) ? '<img src="' + e(pic(x)) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : typeof newsMark === "function" ? newsMark(x, 40) : "") + "</a>"; }).join("");
       stampAll();
-    }).catch(function () { el.innerHTML = '<div class="h-empty">' + T("뉴스를 불러오지 못했어요", "Couldn't load news") + "</div>"; });
+    }).catch(function () { el.innerHTML = failBox(T("뉴스를 불러오지 못했어요.", "Couldn't load news.")); });
   }
 
   /* ---------- 출처 · 지연 · 기준 시각 (every home card) ---------- */
@@ -336,7 +366,7 @@
       return '<section class="ast-g" data-g="' + g.id + '"><h3>' + g.t + "</h3>" + (g.rows.length ? g.rows.map(function (r) {
         var ch = tapeChg(r);
         return '<div class="ast-r"><span class="ast-n">' + e(r.n) + '</span><span class="ast-s">' + (r.sp && r.sp.length ? spark(r.sp, r.sp[r.sp.length - 1] >= r.sp[0]) : "") + '</span><span class="ast-v num">' + e(r.v) + '</span><span class="ast-c num ' + ch.cls + '">' + (ch.t || "—") + "</span></div>";
-      }).join("") + '<p class="ast-src">' + e(g.src) + "</p>" : late ? '<p class="ast-src">' + T("지금은 불러오지 못했어요", "Couldn't load right now") + "</p>" : '<div class="skel" style="height:96px"></div>') + "</section>";
+      }).join("") + '<p class="ast-src">' + e(g.src) + "</p>" : late ? '<p class="ast-src" data-fail>' + T("지금은 불러오지 못했어요", "Couldn't load right now") + "</p>" : '<div class="skel" style="height:96px"></div>') + "</section>";
     }).join("");
     if (el._h !== h) { el._h = h; el.innerHTML = h; }
   };
@@ -402,7 +432,7 @@
   function paintHomeCal() {
     var el = document.getElementById("hCal"); if (!el) return;
     var rows = calRows();
-    if (!rows.length) { el.innerHTML = '<div class="h-empty">' + T("예정된 일정이 없어요", "Nothing scheduled") + "</div>"; return; }
+    if (!rows.length) { el.innerHTML = window._relFail ? failBox(T("일정을 불러오지 못했어요.", "Couldn't load the schedule.")) : '<div class="h-empty">' + T("예정된 일정이 없어요", "Nothing scheduled") + "</div>"; return; }
     el.innerHTML = rows.map(function (x) {
       var dd = calDays(x.d), dt = dd <= 0 ? T("오늘", "Today") : dd === 1 ? T("내일", "D-1") : "D-" + dd;
       var tm = x.at ? dfmt(x.at, LOCALE, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) : "";
@@ -507,7 +537,7 @@
     return '<a class="card h-wi" data-st="whatif" href="' + (EN ? "/en" : "") + '/what-if?s=NVDA"><span><b>' + T("5년 전 엔비디아에 100만원을 넣었다면?", "What if you had put $1,000 in Nvidia 5 years ago?") + "</b><small>" + T("종목과 날짜를 골라 지금 얼마인지 확인해 보세요", "Pick any stock and date to see what it would be worth now") + '</small></span><span class="h-wi-go">' + T("계산하기", "Calculate") + " →</span></a>";
   }
   function storiesMore() {
-    return '<section class="st st-more" aria-labelledby="stM"><div class="st-h"><h2 id="stM">' + T("더 읽어보기", "Keep reading") + '</h2><a href="' + BP + '">' + T("글 전체 보기", "All articles") + ' →</a></div><div class="st-r">' + stories().slice(4).map(stCard).join("") + "</div></section>";
+    return '<section class="st st-more" aria-label="' + T("더 읽어보기", "Keep reading") + '"><div class="st-h"><h2>' + T("더 읽어보기", "Keep reading") + '</h2><a href="' + BP + '">' + T("글 전체 보기", "All articles") + ' →</a></div><div class="st-r">' + stories().slice(4).map(stCard).join("") + "</div></section>";
   }
   // 큰 카드의 숫자·문장: 화면에 이미 받은 시세와 공식 일정으로만 만듦(AI 아님)
   function paintStory() {
@@ -895,6 +925,7 @@
       app.innerHTML = '<div class="cv">' +
         '<div class="cv-top"><div><div class="cv-kick">' + T("경제 캘린더", "Economic calendar") + '</div><h1>' + title() + '</h1><p>' + T("금리 결정·물가·고용 같은 주요 지표, 미국 증시 휴장일, 관심종목 실적을 한눈에 확인하세요.", "Rate decisions, inflation, jobs data, market holidays and your watchlist earnings — all in one place.") + '</p></div>' +
         '<div class="cv-nav"><button onclick="calNav(-1)" aria-label="' + T("이전 달", "Previous month") + '">‹</button>' + (isNow ? "" : '<button class="cv-tod" onclick="calToday()">' + T("오늘", "Today") + '</button>') + '<button onclick="calNav(1)" aria-label="' + T("다음 달", "Next month") + '">›</button></div></div>' +
+        (window._relFail ? '<p class="cv-fail" role="status">' + T("공식 발표 일정을 불러오지 못해 일부가 빠져 있을 수 있어요.", "The official release schedule didn't load, so some events may be missing.") + ' <button type="button" class="btn-g" onclick="relRetry()">' + T("다시 시도", "Try again") + "</button></p>" : "") +
         hero +
         '<div class="cv-bar"><div class="seg" role="group" aria-label="' + T("보기 방식", "View") + '">' + [["month", T("월", "Month")], ["week", T("이번 주", "This week")], ["list", T("목록", "List")]].map(function (v) { return '<button type="button" class="' + (view === v[0] ? "on" : "") + '" aria-pressed="' + (view === v[0]) + '" onclick="calView(\'' + v[0] + '\')">' + v[1] + '</button>'; }).join("") + '</div>' +
         '<div class="cv-legend" role="group" aria-label="' + T("보일 종류", "Event types") + '">' + KINDS.map(function (k) { return '<button type="button" aria-pressed="' + on(k[0]) + '" onclick="calKind(\'' + k[0] + '\')"><i class="' + k[0] + '"></i>' + k[1] + '</button>'; }).join("") + '</div></div>' +
@@ -1129,9 +1160,10 @@
         REL = (d && d.events) || []; REL.forEach(function (e) { has[kind(e)] = 1; });
         if (part && cached && cached.events) REL = REL.concat(cached.events.filter(function (e) { return !has[kind(e)]; })); // 출처 한 곳이 잠깐 끊긴 목록: 전에 받은 일정으로 채우고 저장하지 않음
         if (REL.length && !part) { try { localStorage.setItem("relCal", JSON.stringify({ ts: Date.now(), events: REL, world: d.world || [] })); } catch (x) {} }
-        mergeWorld(d && d.world); mergeRel(REL);
-      } catch (x) { if (cached && cached.events) { REL = cached.events; mergeWorld(cached.world); mergeRel(REL); } }
+        window._relFail = !REL.length; mergeWorld(d && d.world); mergeRel(REL);
+      } catch (x) { window._relFail = !(cached && cached.events); if (cached && cached.events) { REL = cached.events; mergeWorld(cached.world); } mergeRel(REL); }
     }
+    window.relRetry = function () { return loadRel(); };
 
     // 알림: '주요 발표 알림'을 켰거나, 캘린더에서 그 날짜에 🔔를 눌렀으면 대상
     function relOn() { try { return localStorage.getItem("relAlert") === "1"; } catch (x) { return false; } }

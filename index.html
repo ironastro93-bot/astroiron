@@ -51,22 +51,23 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Noto+Sans+KR:wght@400..700&display=swap"/></noscript>
 <meta name="google-adsense-account" content="ca-pub-9617531470345660"/>
 <link rel="stylesheet" href="/ds.css">
-<link rel="stylesheet" href="/app.css?v=02a6d8e3a0">
+<link rel="stylesheet" href="/app.css?v=dc21bfaba3">
 <!-- Vercel Web Analytics + Speed Insights (정적 HTML용 · npm 설치 불필요, 대시보드에서 기능 켜면 자동 동작) -->
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
-<link rel="preload" href="/js/app-ko.js?v=b7666f5dcc" as="script"/>
+<link rel="preload" href="/js/app-ko.js?v=0c47a8d0bc" as="script"/>
 <link rel="alternate" type="application/rss+xml" title="ASTRO IRON 미국주식 가이드" href="https://astroiron.com/rss.xml"></head>
 <body>
 <div id="sky"><div class="neb"></div><svg id="stars" style="position:absolute;top:0;left:0;width:100%;height:400px" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"></svg><div id="particles"></div></div>
 
+<button type="button" class="skip" onclick="var a=document.getElementById('app');a.tabIndex=-1;a.focus();a.scrollIntoView()">본문으로 건너뛰기</button>
 <nav>
   <div class="navin">
     <div role="link" tabindex="0" aria-label="ASTRO IRON 홈" onclick="goHome()" style="display:flex;align-items:center;gap:10px;cursor:pointer" title="홈으로"><div class="logo logo-mark"><img src="/favicon.svg" alt="" width="32" height="32"/></div><span class="brand">ASTRO IRON</span></div>
     <a id="mktPill" data-mk href="/market-hours" aria-label="미국 시장 상태"></a>
     <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
-      <button class="icon-btn" id="bellBtn" title="가격 알림" aria-label="가격 알림" onclick="switchView('alerts')" style="position:relative"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="bellDot" style="display:none;position:absolute;top:3px;right:3px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:var(--up);color:#fff;font-size:9px;font-weight:800;line-height:15px;text-align:center;font-family:'Inter',sans-serif;box-shadow:0 0 0 2px var(--card)"></span></button><button class="icon-btn" id="installBtn" title="앱 설치" aria-label="앱으로 설치" onclick="pwaInstall()" style="display:none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></button><a id="langLink" href="/en/" onclick="var p=location.pathname;this.href=p.indexOf('/stock/')===0?'/en/stock/'+p.slice(7):'/en/'+location.hash" hreflang="en" lang="en" class="icon-btn" style="width:auto;padding:0 10px;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center" title="English">EN</a>
+      <button class="icon-btn" id="bellBtn" title="가격 알림" aria-label="가격 알림" onclick="switchView('alerts')" style="position:relative"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="bellDot" style="display:none;position:absolute;top:3px;right:3px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:var(--up);color:#fff;font-size:9px;font-weight:800;line-height:15px;text-align:center;font-family:'Inter',sans-serif;box-shadow:0 0 0 2px var(--card)"></span></button><button class="icon-btn" id="installBtn" title="앱 설치" aria-label="앱으로 설치" onclick="pwaInstall()" style="display:none"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></button><a id="langLink" href="/en/" onclick="var p=location.pathname;this.href=p.indexOf('/stock/')===0?'/en/stock/'+p.slice(7):'/en/'+location.hash" hreflang="en" lang="en" class="icon-btn" style="width:auto;padding:0 10px;font-size:12px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center" title="English">EN</a>
       <button class="icon-btn" id="themeBtn" title="다크/라이트 전환" aria-label="다크/라이트 모드 전환" onclick="toggleTheme()">◐</button>
       <button id="authBtn" class="icon-btn" style="display:none;width:auto;padding:0 10px;font-size:12px;font-weight:700"></button>
       <button id="quotaBtn"></button>
@@ -76,11 +77,11 @@
 </nav>
 
 <div id="bnav" role="tablist" aria-label="하단 메뉴">
-  <button data-view="home" role="tab" aria-label="홈" onclick="switchView('home')"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>홈</button>
-  <button data-view="news" role="tab" aria-label="뉴스" onclick="switchView('news')"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8.5h7M7 12h7M7 15.5h5"/></svg>뉴스</button>
-  <button data-view="map" role="tab" aria-label="세계 지도" onclick="switchView('map')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 3 2.6 15 0 18M12 3c-2.6 3-2.6 15 0 18"/></svg>지도</button>
-  <button data-view="cal" role="tab" aria-label="캘린더" onclick="switchView('cal')"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>캘린더</button>
-  <button data-view="my" role="tab" aria-label="내 종목" onclick="switchView('my')"><svg viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.6l6.1-.8z"/></svg>내 종목</button>
+  <button data-view="home" role="tab" aria-label="홈" onclick="switchView('home')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>홈</button>
+  <button data-view="news" role="tab" aria-label="뉴스" onclick="switchView('news')"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8.5h7M7 12h7M7 15.5h5"/></svg>뉴스</button>
+  <button data-view="map" role="tab" aria-label="세계 지도" onclick="switchView('map')"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 3 2.6 15 0 18M12 3c-2.6 3-2.6 15 0 18"/></svg>지도</button>
+  <button data-view="cal" role="tab" aria-label="캘린더" onclick="switchView('cal')"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>캘린더</button>
+  <button data-view="my" role="tab" aria-label="내 종목" onclick="switchView('my')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.6l6.1-.8z"/></svg>내 종목</button>
 </div>
 
 <div class="wrap">
@@ -127,7 +128,7 @@
   </div>
 </div>
 
-<script src="/js/app-ko.js?v=b7666f5dcc"></script>
+<script src="/js/app-ko.js?v=0c47a8d0bc"></script>
 <script>
 /* ═══ 계정·Premium 서버 동기화 + Lemon Squeezy(MoR) 결제 — 설정 시 활성, 미설정 시 기존 방식 유지 ═══ */
 /* 운영자: Lemon Squeezy에서 상품 생성 후 'Buy link'를 아래에 붙여넣으면 계정 화면에 결제 버튼이 생깁니다. 비우면 Premium 소개로 폴백. */
@@ -221,7 +222,7 @@ function openAcct(){
 function closeAcct(){var m=document.getElementById("acctModal");if(m)m.classList.remove("show")}
 window.openAcct=openAcct; window.closeAcct=closeAcct; window.syncPremiumFromServer=syncPremiumFromServer;
 </script>
-<script src="/home.js?v=9184755181"></script>
+<script src="/home.js?v=cf956b4dea"></script>
 <script src="/account.js?v=b525bf2e17"></script>
 <script src="/consent.js"></script>
 <script src="/track.js?v=192e57b3b6"></script>

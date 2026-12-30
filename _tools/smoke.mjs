@@ -336,6 +336,30 @@ async function flowChecks() {
         r = await early(() => clickOn("switchView('news'"), `state.view==="news"`); if (r) return "미리 누른 메뉴: " + r;
         await clickOn("goHome()"); if (!(await waitFor(`state.view==="home"&&document.querySelectorAll("#app .st-top").length===1&&!!document.querySelector("#idxBoard[data-ready]")`))) return "다른 화면에서 홈으로 돌아오면 첫 화면이 맞지 않음";
       });
+      await flow(`${lang} 키보드만으로: 본문 건너뛰기, 방향키로 메뉴 옮기기, 초점이 고정 메뉴 뒤로 숨지 않음`, async () => {
+        await nav(pre + "/?f=3#my"); if (!(await waitFor(`!!document.querySelector("#app .my-picks button")`))) return "'내 종목'이 안 나옴";
+        await key("Tab", 9); if (!(await ev(`document.activeElement.className==="skip"&&document.activeElement.getBoundingClientRect().left>=0`))) return "첫 Tab에 '본문으로 건너뛰기'가 안 나옴";
+        await key("Enter", 13, "\r"); if ((await ev("document.activeElement.id")) !== "app") return "본문으로 건너뛰지 않음";
+        for (let i = 0; i < 26; i++) { await key("Tab", 9); const hid = await ev(`(()=>{const e=document.activeElement,r=e.getBoundingClientRect(),n=document.getElementById("bnav").getBoundingClientRect();return !e.closest("#bnav,nav,.skip")&&e!==document.body&&n.height>0&&getComputedStyle(document.getElementById("bnav")).position==="fixed"&&r.top>=n.top?(e.innerText||e.tagName).slice(0,30):""})()`); if (hid) { await sleep(700); if (await ev(`document.activeElement.getBoundingClientRect().top>=document.getElementById("bnav").getBoundingClientRect().top&&!document.activeElement.closest("#bnav")`)) return "초점이 아래 메뉴 뒤로 숨음: " + hid; } }
+        await ev(`document.querySelector('#bnav [data-view="home"]').focus();1`); await key("ArrowRight", 39); const a = await ev("document.activeElement.dataset.view"); await key("End", 35); const z = await ev("document.activeElement.dataset.view"); await key("ArrowRight", 39); const w = await ev("document.activeElement.dataset.view");
+        if ([a, z, w].join() !== "news,my,home") return "방향키로 메뉴를 옮기지 못함: " + [a, z, w]; if ((await ev("state.view")) !== "my") return "방향키만 눌렀는데 화면이 바뀜";
+        await key("Enter", 13, "\r"); if (!(await waitFor(`state.view==="home"`, 4000))) return "Enter로 메뉴가 열리지 않음";
+      });
+      await flow(`${lang} 서버가 잠깐 멈추면 칸마다 알리고, 돌아오면 저절로 채워짐(홈·뉴스·캘린더)`, async () => {
+        await nav(pre + "/tour.html"); await ev(`Object.keys(localStorage).filter(k=>/^(en_)?c_|^relCal$/.test(k)).forEach(k=>localStorage.removeItem(k));1`);
+        const { identifier } = await c.send("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{const F=window.fetch;window._down=1;window.fetch=(u,o)=>window._down&&/\\/api\\/(finance|macro)/.test(String(u&&u.url||u))?Promise.resolve(new Response('{"error":"x"}',{status:500})):F(u,o)})()` });
+        const fails = (n) => waitFor(`document.querySelectorAll("#app [data-fail]").length>=${n}&&!/undefined|NaN/.test(document.getElementById("app").innerText)`, 9000);
+        try {
+          await nav(pre + "/"); if (!(await fails(5))) return "실패한 칸이 알리지 않음: " + (await ev(`document.querySelectorAll("#app [data-fail]").length`)); // 차트·급등락·섹터·인기 종목·뉴스
+          await ev(`window._down=0;pollHome();1`); if (!(await waitFor(`!document.querySelector("#app .h-empty[data-fail],#app .hc-empty[data-fail]")&&document.querySelectorAll("#hMovers .mv").length>3&&document.querySelectorAll("#dashSectors .sec").length>5&&document.querySelectorAll("#hNews a").length>2&&!!document.querySelector("#homeHero svg")`, 15000))) return "서버가 돌아왔는데 칸이 채워지지 않음";
+          await nav(pre + "/?f=1#news"); if (!(await waitFor(`!!window._newsFail||(window._news||[]).length>0`, 9000))) return "뉴스 화면이 멈춤";
+          await ev(`Object.keys(localStorage).filter(k=>/^(en_)?c_/.test(k)).forEach(k=>localStorage.removeItem(k));window._news=null;loadNews(true);1`);
+          if (!(await waitFor(`!!document.querySelector('#app .empty [onclick*="loadNews"]')`, 9000))) return "뉴스를 못 받았는데 알리지 않음";
+          await ev(`window._down=0;document.querySelector('#app .empty [onclick*="loadNews"]').click();1`); if (!(await waitFor(`document.querySelectorAll("#app .ncard").length>3`, 9000))) return "뉴스 '다시 시도'가 듣지 않음";
+          await ev(`localStorage.removeItem("relCal");1`); await nav(pre + "/?f=2#cal"); if (!(await waitFor(`!!document.querySelector(".cv-fail button")`, 9000))) return "캘린더가 못 받은 일정을 알리지 않음";
+          await ev(`window._down=0;document.querySelector(".cv-fail button").click();1`); if (!(await waitFor(`!document.querySelector(".cv-fail")&&ECON_EVENTS.some(e=>e.rid)`, 9000))) return "캘린더 '다시 시도'가 듣지 않음";
+        } finally { await c.send("Page.removeScriptToEvaluateOnNewDocument", { identifier }); }
+      });
       await flow(`${lang} 내 종목: 옛 토론방 주소 이동·바로 담기·시세·글자 크기`, async () => {
         await nav(pre + "/#board"); // 2026-12-22 토론방 종료 → '내 종목'으로 연결
         if (!(await waitFor(`location.hash==="#my"&&!!document.querySelector(".my-picks button")`))) return "'내 종목' 화면이 안 나옴";
