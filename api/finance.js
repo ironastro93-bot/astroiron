@@ -19,7 +19,8 @@ import { valuation } from "./_metrics.js";
 import { adrCapUsd, earnPage, fxToUsd, listCurrency, nextDiv, nextEarn, stockPage, usdRange } from "./_fin_stock.js";
 import { whatIfJson, whatIfPage } from "./_fin_whatif.js";
 import { compareOgPng, recapOgPng, stockOgPng } from "./_fin_og.js";
-import { allowRead, clientIp, secretOk } from "./_ratelimit.js";
+import { allowRead, clientIp, memIncr, secretOk } from "./_ratelimit.js";
+import { cleanErr, errKey, readErr, saveErr } from "./_errlog.js";
 
 // ── IndexNow 자동 알림 (Vercel Cron, 하루 1번) ──
 // 사이트맵·주간/월간 사이트맵·RSS 주소 중 아직 안 보낸 것만 api.indexnow.org로 전송 → 참여 검색엔진(Bing·네이버 등)에 공유됨.
@@ -100,6 +101,18 @@ async function serve(req, res) {
         if (SNAP_URL && SNAP_TOK) { const ym = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
           await Promise.allSettled([snapCmd(["HINCRBY", "aff:" + ym, a.id, 1], 800), from && snapCmd(["HINCRBY", "affpg:" + ym, a.id + " " + from, 1], 800)]); }
         return res.redirect(302, a.url);
+      }
+      case "err": { // 화면 오류: POST는 한 건 세기, GET은 합계만. 종류까지 보려면 관리용 비밀값
+        res.setHeader("Cache-Control", "no-store");
+        const store = SNAP_URL && SNAP_TOK ? (c) => snapCmd(c, 1500) : null;
+        if (req.method === "POST") {
+          const site = String(req.headers["sec-fetch-site"] || "same-origin"), line = site === "same-origin" ? cleanErr(req.body) : null;
+          if (line && memIncr("err:" + clientIp(req), 3600) <= 20) { if (store) await saveErr(line, store).catch(() => {}); else console.warn("[화면 오류] " + line); } // 한 사람이 한 시간에 20건까지(IP는 이 서버의 메모리에서만 쓰고 저장하지 않음)
+          return res.status(204).end();
+        }
+        if (!store) return res.status(503).json({ error: "no store" });
+        const day = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.day || "")) ? String(req.query.day) : errKey().slice(4), r = await readErr(day, store);
+        return res.status(200).json(secretOk(req) ? r : { day: r.day, total: r.total, kinds: r.kinds });
       }
       case "aff_stats": { // curl -H "Authorization: Bearer $CRON_SECRET" "https://astroiron.com/api/finance?type=aff_stats&m=2027-01"
         res.setHeader("Cache-Control", "no-store");

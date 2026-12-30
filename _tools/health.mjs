@@ -59,6 +59,7 @@ const CHECKS = [
       try { if (!ok(await api(q + "&symbol=" + s))) bad.push(`${s} ${q} 비어 있음`); } catch (e) { bad.push(`${s} ${q} ${e.message}`); }
     }
     need(!bad.length, bad.join(", ")); return S.join(", "); }],
+  ["화면 오류(이용자 화면)", async () => { const at = (d) => new Date(Date.now() + 9 * 36e5 - d * 864e5).toISOString().slice(0, 10), t = await api("err&day=" + at(0)), y = await api("err&day=" + at(1)); need(t.total < 300 && y.total < 300, `오늘 ${t.total}건, 어제 ${y.total}건 (기준 하루 300건)`); return `오늘 ${t.total}건(${t.kinds}종류), 어제 ${y.total}건`; }],
   ["기업 공시(SEC)", async () => atLeast(((await api("filings&symbol=AAPL")).filings || []).length, 1, "공시")],
   ["경제 일정", async () => { const ev = ((await api("release_cal")).events || []).filter((e) => e.at > Date.now()); for (const [k, n] of [["bls-cpi", "CPI"], ["bls-jobs", "고용보고서"], ["bea-pce", "PCE"], ["fomc", "FOMC"]]) need(ev.some((e) => e.id.startsWith(k)), n + " 일정 없음"); return atLeast(ev.length, 3, "앞으로 남은 일정"); }],
   ["중앙은행 일정", async () => { const w = (await api("release_cal")).world || [], g = cbGaps(w); need(!g.length, g.join(", ") + " 없음 — 은행 달력을 보고 api/_cb_dates.js에 더해야 함"); return atLeast(w.filter((e) => Date.parse(e.d) > Date.now()).length, 5, "앞으로 남은 일정"); }],

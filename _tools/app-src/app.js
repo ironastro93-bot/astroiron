@@ -3,8 +3,13 @@
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
 window._rendered=false;
 function _showBootErr(msg){try{if(window._rendered)return;document.documentElement.classList.remove("rt");var a=document.getElementById("app");if(a)a.innerHTML='<div style="padding:26px 18px;font-size:12px;color:#c1121f;font-family:monospace;white-space:pre-wrap;word-break:break-word;line-height:1.5">⟦\u26A0 \uB85C\uB529 \uC624\uB958(\uC774 \uD654\uBA74 \uC2A4\uD06C\uB9B0\uC0F7\uC744 \uBCF4\uB0B4\uC8FC\uC138\uC694):\n\n¦⚠ Loading error (please send us a screenshot of this screen):\n\n⟧'+String(msg).slice(0,500)+'</div>'}catch(e){}}
-window.addEventListener("error",function(ev){_showBootErr((ev&&ev.message||"")+"\n"+((ev&&ev.error&&ev.error.stack)||""))});
-window.addEventListener("unhandledrejection",function(ev){_showBootErr("promise: "+((ev&&ev.reason&&ev.reason.message)||(ev&&ev.reason)||ev))});
+/* 화면 오류를 종류별 횟수로만 보냄(api/_errlog.js). 한 번 열 때 3건까지, 우리 파일에서 난 것만. 주소·검색어·로그인 정보는 넣지 않음 */
+var _errN=0,_errS={};
+function _errFile(s){var m=/\/(js\/[\w.-]+\.js|[\w-]+\.js)(?:\?[^:\s)]*)?:(\d+)/.exec(String(s||"").split(location.origin)[1]||"");return m?m[1].replace("js/","")+":"+m[2]:""}
+function _logErr(msg,at){try{var f=_errFile(at),k=f+msg,u=navigator.userAgent;if(!f||_errS[k]||_errN>=3||!navigator.sendBeacon||!/(^|\.)astroiron\.com$/.test(location.hostname)&&!window._errTest)return;_errS[k]=1;_errN++;
+  navigator.sendBeacon("/api/finance?type=err",JSON.stringify({m:String(msg||"").slice(0,300),f:f,v:window.APPV||"",l:"⟦ko¦en⟧",w:(typeof state!=="undefined"&&state&&state.view)||"boot",b:/KAKAOTALK|Instagram|FBAN|NAVER|Line\//i.test(u)?"inapp":/SamsungBrowser/.test(u)?"samsung":/Edg\//.test(u)?"edge":/Firefox|FxiOS/.test(u)?"firefox":/Chrome|CriOS/.test(u)?"chrome":/Safari/.test(u)?"safari":"other"}))}catch(e){}}
+window.addEventListener("error",function(ev){if(ev&&ev.message)_logErr(ev.message,(ev.error&&ev.error.stack)||(ev.filename+":"+ev.lineno));_showBootErr((ev&&ev.message||"")+"\n"+((ev&&ev.error&&ev.error.stack)||""))});
+window.addEventListener("unhandledrejection",function(ev){var r=ev&&ev.reason;if(r&&r.stack&&!/^(Abort|Timeout)Error$/.test(r.name))_logErr("promise: "+(r.message||r.name),r.stack);_showBootErr("promise: "+((ev&&ev.reason&&ev.reason.message)||(ev&&ev.reason)||ev))});
 const PRO_HASH="c7257f5ae3597dbf5dbfa1fb5c9876ed4cdf6d59f78306eba955dccb1fd0a255";
 // ══ 수익화·분석 설정 (본인 ID/링크 입력 시에만 활성, 비워두면 무시) ══
 const ADSENSE_CLIENT="ca-pub-9617531470345660";

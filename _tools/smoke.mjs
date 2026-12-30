@@ -733,6 +733,14 @@ async function flowChecks() {
         if (w !== wantW) return "닫은 동안의 체결이 맞지 않음:\n" + w;
         await ev(`["paperPos","paperOrders","paperPending","paperClosed"].forEach(k=>setList(k,[]));["paperCash","paperRealized","paperSeen"].forEach(k=>localStorage.removeItem(k));1`); await nav(pre + "/tour.html"); // 바꿔 둔 함수를 버림
       });
+      await flow(`${lang} 화면 오류 기록: 우리 파일의 오류만, 세 건까지, 개인 정보 없이`, async () => {
+        await nav(pre + "/?q=secretword#watch"); if (!(await waitFor(`typeof _logErr==="function"&&window._rendered`))) return "앱이 안 열림";
+        const r = await ev(`(()=>{const S=[];window._errTest=1;_errN=0;_errS={};Object.defineProperty(navigator,"sendBeacon",{configurable:true,value:(u,b)=>{S.push([u,b]);return true}});const at=n=>"Error: x\\n    at f ("+location.origin+"/js/app-ko.js?v=abc:"+n+":7)";
+          _logErr("광고 오류","https://ads.example.com/x.js:1:1");_logErr("a",at(5));_logErr("a",at(5));window.dispatchEvent(new ErrorEvent("error",{message:"b",filename:location.origin+"/home.js?v=1",lineno:9}));_logErr("c",at(6));_logErr("d",at(7));delete navigator.sendBeacon;window._errTest=0;
+          const b=S.map(x=>JSON.parse(x[1]));return JSON.stringify([S.length,S[0][0],b.map(x=>x.m+"@"+x.f).join(),b[0].w===state.view,b[0].l,/secretword|http/.test(JSON.stringify(b)),Object.keys(b[0]).join("")])})()`);
+        const want = JSON.stringify([3, "/api/finance?type=err", "a@app-ko.js:5,b@home.js:9,c@app-ko.js:6", true, lang === "영어" ? "en" : "ko", false, "mfvlwb"]);
+        return r === want ? "" : "보내는 내용이 다름: " + r;
+      });
       await flow(`${lang} 모의투자 매수 2주·매도 1주 금액 계산(AAPL)`, async () => {
         await nav(pre + "/#paper");
         if (!(await waitFor(`typeof openSheet==="function"`))) return "모의투자 화면이 안 열림";

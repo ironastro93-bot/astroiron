@@ -114,6 +114,19 @@ async function guard() {
     const seen = [await at(true, 0), await at(false, 1), await at(false, 6), await at(true, 400), await at(false, 6)].join(" / "); Date.now = now;
     rec("일정 출처 한 곳이 끊겨도 전에 받은 일정을 유지하고 5분 뒤 다시 받음", seen === "0,true,true / 0,true,true / 1,true,false / 1,true,true / 1,true,false" ? "" : seen);
   }
+  { // 화면 오류 기록: 개인 정보가 지워지고, 많이 보내도 넘치지 않음
+    const { cleanErr, saveErr, readErr } = await import("../api/_errlog.js"), E = (m, x) => cleanErr(JSON.stringify({ m, f: "app-ko.js:12", w: "home", l: "ko", b: "chrome", v: "abc123", ...x }));
+    const got = [E("Cannot read properties of null (reading 'price')"), E('Unexpected token, "내 비밀 메모 010-1234-5678" is not valid JSON'), E("fail https://astroiron.com/?q=secret a@b.com 01012345678"), E("x", { f: "../../etc/passwd", w: "<b>", b: "me", v: "a b" }), String(cleanErr("not json")), String(cleanErr(JSON.stringify({ m: "x".repeat(3000) }))), String(E(""))];
+    const want = ["app-ko.js:12 | Cannot read properties of null (reading 'price') | home/ko | chrome | abc123", 'app-ko.js:12 | Unexpected token, "…" is not valid JSON | home/ko | chrome | abc123', "app-ko.js:12 | fail <주소> <메일> # | home/ko | chrome | abc123", "? | x | ?/ko | ? | ?", "null", "null", "null"];
+    rec("화면 오류 기록에서 적은 글·주소·메일·긴 숫자를 지움", JSON.stringify(got) === JSON.stringify(want) ? "" : got.join("\n"));
+    const H = {}; let ex = 0; const store = async ([c, k, f, n]) => { const h = (H[k] ||= {}); return c === "HLEN" ? Object.keys(h).length : c === "HEXISTS" ? +(f in h) : c === "HINCRBY" ? (h[f] = (h[f] || 0) + n) : c === "EXPIRE" ? (ex = +f) : c === "HGETALL" ? Object.entries(h).flat() : null; }, cw = console.warn; console.warn = () => {};
+    for (let i = 0; i < 260; i++) await saveErr("k" + (i % 250), store); const st = await readErr(Object.keys(H)[0].slice(4), store); console.warn = cw;
+    rec("화면 오류는 하루 200종류까지만 남기고 14일 뒤 지움", st.total === 260 && st.kinds === 200 && st.list[0].n === 2 && ex === 1209600 ? "" : JSON.stringify([st.total, st.kinds, ex]));
+    const post = async (body, h = {}) => { let code = 0; const res = { setHeader() {}, status(s) { code = s; return res; }, end() {}, json() {}, send() {} }; await fin({ method: "POST", query: { type: "err" }, url: "/x", headers: { "x-forwarded-for": "2.0.0.8", ...h }, body }, res); return code; }; let seenN = 0; console.warn = () => { seenN++; };
+    const codes2 = []; for (let i = 0; i < 25; i++) codes2.push(await post('{"m":"x","f":"home.js:1"}')); const n1 = seenN; await post('{"m":"x"}', { "sec-fetch-site": "cross-site", "x-forwarded-for": "2.0.0.7" }); console.warn = cw;
+    rec("화면 오류는 한 사람이 한 시간에 20건까지, 다른 사이트에서 보낸 것은 무시", codes2.every((c) => c === 204) && n1 === 20 && seenN === 20 ? "" : JSON.stringify([n1, seenN]));
+    const g = await call(fin, { q: { type: "err" }, ip: "2.0.0.9" }); rec("화면 오류 주소: 저장소가 없으면 503", g.code === 503 ? "" : g.code);
+  }
   m = await many(400, { q: { type: "daily_sitemap" }, ip: "2.0.0.4" }); rec("검색엔진이 읽는 페이지는 1분 400번도 막지 않음", m.ok === 400 ? "" : m.ok + "번에서 막힘");
   plan = (u) => (/finnhub/.test(u) ? J([{ headline: "h", source: "s", url: "https://x.test/" + hits.length, datetime: 1 }]) : J({}));
   const sym = (i) => "T" + String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + Math.floor(i / 26)), codes = []; hits = [];
