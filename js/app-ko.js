@@ -1,4 +1,4 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 b339d98e04)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/app.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 1ed095199c)
 /* 인앱 브라우저(인스타·카톡 등)에서 localStorage 차단 시 메모리로 폴백 → 초기 실행 예외 방지 */
 (function(){try{var _t="__probe__";window.localStorage.setItem(_t,"1");window.localStorage.removeItem(_t)}catch(e){try{var mem={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null},setItem:function(k,v){mem[k]=String(v)},removeItem:function(k){delete mem[k]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},get length(){return Object.keys(mem).length}}})}catch(_){}}})();
 /* 진단: 렌더 전 오류를 화면에 표시(스크린샷용) */
@@ -85,7 +85,7 @@ const PRIVATE={SPACEX:{name:"SpaceX",industry:"우주·발사체 (비상장)",no
 
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const jsq=s=>esc(String(s??"").replace(/\\/g,"\\\\").replace(/'/g,"\\'")); // onclick="f('…')" 안에 넣는 글자: JS 따옴표 → HTML 순으로 이스케이프
-window.APPV="273f7212c5"; // paper·portfolio가 같은 배포의 앱인지 확인할 때 봄
+window.APPV="c025b0d50c"; // paper·portfolio가 같은 배포의 앱인지 확인할 때 봄
 const fmt=(n,d=2)=>n==null||isNaN(n)?"—":Number(n).toLocaleString(undefined,{maximumFractionDigits:d});
 const fmtP=n=>n==null||isNaN(n)?"—":Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:Math.abs(n)<1?4:2}); // 주가·금액: 185.70, 1달러 미만은 0.0484
 const fmt2=(n,d=2)=>n==null||isNaN(n)?"—":Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}); // 등락률: 0.10, 2.00
@@ -1224,13 +1224,13 @@ async function loadDashboard(retry){
   const fill=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
   const errHtml=(msg)=>`<div style="padding:14px 20px;font-size:12.5px;color:var(--faint)">${esc(msg)}</div>`;
   // 지수
-  (async()=>{try{const d=cGet("dash_idx")||await finApi("indices");cSetL("dash_idx",d,"indices");collected.indices=d.indices;
+  (async()=>{try{const d=cGet("dash_idx")||await finApi("indices");cSetL("dash_idx",d,"indices");if(!okL(d.indices)&&okL(collected.indices))return;collected.indices=d.indices; // 다시 받은 답이 비었으면 보이던 값을 둠(아래도 같음)
     // 스파크라인 병렬
     (d.indices||[]).forEach(it=>{if(it.price!=null)(window._lastQ=window._lastQ||{})[it.symbol||it.name]=it.price});
     maybeSummary(collected);renderMarketScore(collected);updatePulse("live");
   }catch(e){fill("dashIdx",errHtml(e.message))}})();
   // 크립토
-  (async()=>{try{const d=cGet("dash_crypto")||await finApi("crypto");cSetL("dash_crypto",d,"crypto");collected.crypto=d.crypto;
+  (async()=>{try{const d=cGet("dash_crypto")||await finApi("crypto");cSetL("dash_crypto",d,"crypto");if(!okL(d.crypto)&&okL(collected.crypto))return;collected.crypto=d.crypto;
     fill("dashCrypto",cryptoRow(d.crypto));(d.crypto||[]).forEach(it=>{if(it.price!=null)(window._lastQ=window._lastQ||{})[it.symbol||it.name]=it.price});maybeSummary(collected);
   }catch(e){fill("dashCrypto",errHtml(e.message))}})();
   // 원/달러 환율(무키·Yahoo)
@@ -1244,13 +1244,14 @@ async function loadDashboard(retry){
   // 섹터 ETF (시장 상세)
   if(state.homeMore)(async()=>{try{const d=cGet("dash_sectors")||await finApi("sectors");cSetL("dash_sectors",d,"sectors");renderHeat("dashSectors",okL(d.sectors)?d.sectors:_good.dash_sectors||[])}catch(e){renderHeat("dashSectors",_good.dash_sectors||[])}})();
   // 국채 (시장 상세)
-  if(state.homeMore)(async()=>{try{const d=cGet("dash_tr")||await macroApi("treasury");cSetL("dash_tr",d,"items");collected.treasury=d.items;
+  if(state.homeMore)(async()=>{try{const d=cGet("dash_tr")||await macroApi("treasury");cSetL("dash_tr",d,"items");if(!okL(d.items)&&okL(collected.treasury))return;collected.treasury=d.items;
     fill("dashTreasury",`<div style="display:flex;flex-wrap:wrap">${d.items.map(it=>quoteCard(it.name,"",it.latest,it.changePercent,it.spark,"%")).join("")}</div>`);maybeSummary(collected);
   }catch(e){fill("dashTreasury",errHtml(e.noKey?"국채 금리는 FRED_API_KEY 등록 후 표시됩니다.":e.message))}})();
   // 변동성 지수
-  if(state.homeMore)(async()=>{try{const d=cGet("dash_vol")||await macroApi("vol");cSetL("dash_vol",d,"items");collected.vol=d.items;paintPulse()}catch(e){if(window.paintAssets)paintAssets()}})();
+  if(state.homeMore)(async()=>{try{const d=cGet("dash_vol")||await macroApi("vol");cSetL("dash_vol",d,"items");if(okL(d.items)||!okL(collected.vol))collected.vol=d.items;paintPulse()}catch(e){if(window.paintAssets)paintAssets()}})();
   // 달러+원자재 (시장 상세)
-  if(state.homeMore)(async()=>{try{const [dol,com]=await Promise.all([cGet("dash_fxg")||macroApi("fx"),cGet("dash_com")||macroApi("commodity")]);cSetL("dash_fxg",dol,"items");cSetL("dash_com",com,"items");
+  if(state.homeMore)(async()=>{try{let er;const one=(k,g)=>Promise.resolve(cGet(k)||macroApi(g)).catch(e=>{er=e;return {items:[]}}),[dol,com]=await Promise.all([one("dash_fxg","fx"),one("dash_com","commodity")]);if(er&&!dol.items.length&&!com.items.length)throw er;
+    if(!okL(dol.items)&&okL(collected.dollar))dol.items=collected.dollar;if(!okL(com.items)&&okL(collected.commodity))com.items=collected.commodity;cSetL("dash_fxg",dol,"items");cSetL("dash_com",com,"items");
     collected.dollar=dol.items;collected.commodity=com.items;
     const all=[...dol.items,...com.items];
     fill("dashMacro",`<div style="display:flex;flex-wrap:wrap">${all.map(it=>quoteCard(it.name,"",it.latest,it.changePercent,it.spark,it.unit)).join("")}</div>`);maybeSummary(collected);
@@ -1643,7 +1644,7 @@ window.refreshWatchAll=async function(){
 // ═══ 포트폴리오: 본체는 /js/portfolio-ko.js (탭을 열 때만 불러옴) ═══
 let pQ={};
 let _pfP=null;
-function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-ko.js?v=b66d7e6efb";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
+function loadPortfolio(){if(typeof renderPortfolioReal==="function")return Promise.resolve();if(_pfP)return _pfP;_pfP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/portfolio-ko.js?v=b2b8008df9";s.onload=()=>ok();s.onerror=()=>{_pfP=null;no(new Error("portfolio"))};document.head.appendChild(s)});return _pfP}
 function renderPortfolio(){if(typeof renderPortfolioReal==="function")return renderPortfolioReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">불러오는 중…</div>';loadPortfolio().then(()=>{if(state.view==="portfolio")window.renderPortfolio()}).catch(()=>{if(state.view==="portfolio")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">포트폴리오를 불러오지 못했어요. 새로고침해 주세요.</div>'})}
 // ═══ 뷰: 계산기 ═══
 const calcIn=(id,name)=>`<label class="calcf"><span>${name}</span><input id="${id}" inputmode="decimal" autocomplete="off"/></label>`;
@@ -2427,7 +2428,7 @@ async function loadEarningsCal(){
 }
 // ═══ 모의투자: 본체는 /js/paper-ko.js (첫 로딩을 가볍게 — 탭을 열 때만 불러옴) ═══
 let _paperP=null;
-function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=3f7555219f";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
+function loadPaper(){if(typeof renderPaperReal==="function")return Promise.resolve();if(_paperP)return _paperP;_paperP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="/js/paper-ko.js?v=064a30ee34";s.onload=()=>ok();s.onerror=()=>{_paperP=null;no(new Error("paper"))};document.head.appendChild(s)});return _paperP}
 function renderPaper(){if(typeof renderPaperReal==="function")return renderPaperReal();const app=document.getElementById("app");app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">불러오는 중…</div>';loadPaper().then(()=>{if(state.view==="paper")window.renderPaper()}).catch(()=>{if(state.view==="paper")app.innerHTML='<div style="padding:60px 0;text-align:center;color:var(--faint)">모의투자를 불러오지 못했어요. 새로고침해 주세요.</div>'})}
 window.paperTradeFrom=(t)=>{switchView("paper");loadPaper().then(()=>setTimeout(()=>openSheet("buy",t),90)).catch(()=>{})};
 function render(){

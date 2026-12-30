@@ -1116,13 +1116,13 @@ async function loadDashboard(retry){
   const fill=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
   const errHtml=(msg)=>`<div style="padding:14px 20px;font-size:12.5px;color:var(--faint)">${esc(msg)}</div>`;
   // 지수
-  (async()=>{try{const d=cGet("dash_idx")||await finApi("indices");cSetL("dash_idx",d,"indices");collected.indices=d.indices;
+  (async()=>{try{const d=cGet("dash_idx")||await finApi("indices");cSetL("dash_idx",d,"indices");if(!okL(d.indices)&&okL(collected.indices))return;collected.indices=d.indices; // 다시 받은 답이 비었으면 보이던 값을 둠(아래도 같음)
     // 스파크라인 병렬
     (d.indices||[]).forEach(it=>{if(it.price!=null)(window._lastQ=window._lastQ||{})[it.symbol||it.name]=it.price});
     maybeSummary(collected);renderMarketScore(collected);updatePulse("live");
   }catch(e){fill("dashIdx",errHtml(e.message))}})();
   // 크립토
-  (async()=>{try{const d=cGet("dash_crypto")||await finApi("crypto");cSetL("dash_crypto",d,"crypto");collected.crypto=d.crypto;
+  (async()=>{try{const d=cGet("dash_crypto")||await finApi("crypto");cSetL("dash_crypto",d,"crypto");if(!okL(d.crypto)&&okL(collected.crypto))return;collected.crypto=d.crypto;
     fill("dashCrypto",cryptoRow(d.crypto));(d.crypto||[]).forEach(it=>{if(it.price!=null)(window._lastQ=window._lastQ||{})[it.symbol||it.name]=it.price});maybeSummary(collected);
   }catch(e){fill("dashCrypto",errHtml(e.message))}})();
   // 원/달러 환율(무키·Yahoo)
@@ -1136,13 +1136,14 @@ async function loadDashboard(retry){
   // 섹터 ETF (시장 상세)
   if(state.homeMore)(async()=>{try{const d=cGet("dash_sectors")||await finApi("sectors");cSetL("dash_sectors",d,"sectors");renderHeat("dashSectors",okL(d.sectors)?d.sectors:_good.dash_sectors||[])}catch(e){renderHeat("dashSectors",_good.dash_sectors||[])}})();
   // 국채 (시장 상세)
-  if(state.homeMore)(async()=>{try{const d=cGet("dash_tr")||await macroApi("treasury");cSetL("dash_tr",d,"items");collected.treasury=d.items;
+  if(state.homeMore)(async()=>{try{const d=cGet("dash_tr")||await macroApi("treasury");cSetL("dash_tr",d,"items");if(!okL(d.items)&&okL(collected.treasury))return;collected.treasury=d.items;
     fill("dashTreasury",`<div style="display:flex;flex-wrap:wrap">${d.items.map(it=>quoteCard(it.name,"",it.latest,it.changePercent,it.spark,"%")).join("")}</div>`);maybeSummary(collected);
   }catch(e){fill("dashTreasury",errHtml(e.noKey?"⟦국채 금리는 FRED_API_KEY 등록 후 표시됩니다.¦Treasury yields appear after you set up FRED_API_KEY.⟧":e.message))}})();
   // 변동성 지수
-  if(state.homeMore)(async()=>{try{const d=cGet("dash_vol")||await macroApi("vol");cSetL("dash_vol",d,"items");collected.vol=d.items;paintPulse()}catch(e){if(window.paintAssets)paintAssets()}})();
+  if(state.homeMore)(async()=>{try{const d=cGet("dash_vol")||await macroApi("vol");cSetL("dash_vol",d,"items");if(okL(d.items)||!okL(collected.vol))collected.vol=d.items;paintPulse()}catch(e){if(window.paintAssets)paintAssets()}})();
   // 달러+원자재 (시장 상세)
-  if(state.homeMore)(async()=>{try{const [dol,com]=await Promise.all([cGet("dash_fxg")||macroApi("fx"),cGet("dash_com")||macroApi("commodity")]);cSetL("dash_fxg",dol,"items");cSetL("dash_com",com,"items");
+  if(state.homeMore)(async()=>{try{let er;const one=(k,g)=>Promise.resolve(cGet(k)||macroApi(g)).catch(e=>{er=e;return {items:[]}}),[dol,com]=await Promise.all([one("dash_fxg","fx"),one("dash_com","commodity")]);if(er&&!dol.items.length&&!com.items.length)throw er;
+    if(!okL(dol.items)&&okL(collected.dollar))dol.items=collected.dollar;if(!okL(com.items)&&okL(collected.commodity))com.items=collected.commodity;cSetL("dash_fxg",dol,"items");cSetL("dash_com",com,"items");
     collected.dollar=dol.items;collected.commodity=com.items;
     const all=[...dol.items,...com.items];
     fill("dashMacro",`<div style="display:flex;flex-wrap:wrap">${all.map(it=>quoteCard(it.name,"",it.latest,it.changePercent,it.spark,it.unit)).join("")}</div>`);maybeSummary(collected);

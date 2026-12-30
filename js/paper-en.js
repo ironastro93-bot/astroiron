@@ -1,7 +1,7 @@
-// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 bc9798b866)
+// 자동 생성 파일 — 직접 고치지 말고 _tools/app-src/paper.js를 고친 뒤 node _tools/stamp-assets.js 실행 (내용 00a649357a)
 // ═══ 모의투자 (Paper Trading · 교육용 가상거래) — MTS 개편판 ═══
 // 배포 전에 열어 둔 탭(예전 앱)이 이 새 파일을 받으면 서로 맞지 않으므로, 이 화면을 그릴 때 한 번 새로고침해 새 앱으로 엶(주소가 이 화면으로 바뀐 뒤에. 그사이 옮겨 간 다른 화면에서 쓰던 글은 지우지 않음)
-function ppOldApp(){try{if(window.APPV==="273f7212c5"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");window._ppLoad=1;setTimeout(()=>location.reload(),120);return true}catch(e){return false}} // 120: 종목 화면에서 누른 '모의 매수'가 90 뒤에 여는 주문 창을 적어 둘 시간
+function ppOldApp(){try{if(window.APPV==="c025b0d50c"){sessionStorage.removeItem("ppNew");return false}if(sessionStorage.getItem("ppNew"))return false;sessionStorage.setItem("ppNew","1");window._ppLoad=1;setTimeout(()=>location.reload(),120);return true}catch(e){return false}} // 120: 종목 화면에서 누른 '모의 매수'가 90 뒤에 여는 주문 창을 적어 둘 시간
 function ppReopen(){try{const v=JSON.parse(sessionStorage.getItem("ppOpen")||"null");sessionStorage.removeItem("ppOpen");if(v&&Date.now()-v[2]<6e4)setTimeout(()=>openSheet(v[0],v[1]),90)}catch(e){}}
 const PAPER_START=100000;
 const FEE_RATE_SELL=0.0000206; // SEC 매도 수수료 100만 달러당 $20.60(2026-04-04부터). 요율: sec.gov/rules-regulations/fee-rate-advisories
@@ -37,7 +37,7 @@ window.ppAIComment=async()=>{var el=document.getElementById("ppAIComment");if(el
 function ppSLTPHTML(){return '<div style="display:flex;gap:8px;margin-bottom:12px"><div style="flex:1"><label class="ppL">Stop loss (-%) · Optional</label><input class="ppNum" inputmode="decimal" value="'+(PP.sl||"")+'" oninput="ppField(\'sl\',this.value)" placeholder="Example: 5"></div><div style="flex:1"><label class="ppL">Take profit (+%) · Optional</label><input class="ppNum" inputmode="decimal" value="'+(PP.tp||"")+'" oninput="ppField(\'tp\',this.value)" placeholder="Example: 10"></div></div>'}
 function ppClickSound(){try{if(localStorage.getItem("ppMute")==="1")return;var A=window.AudioContext||window.webkitAudioContext;if(!A)return;ppAC=ppAC||new A();var t=ppAC.currentTime;var o=ppAC.createOscillator(),g=ppAC.createGain();o.type="triangle";o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(320,t+0.09);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.22,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+0.14);o.connect(g);g.connect(ppAC.destination);o.start(t);o.stop(t+0.15)}catch(e){}}
 window.ppMute=()=>{try{localStorage.setItem("ppMute",localStorage.getItem("ppMute")==="1"?"0":"1")}catch(e){}render()};
-function ppEvalOCO(){var acts=[];ppPos().slice().forEach(p=>{if(p.ticker in _ppHold)return;var q=paperQ[p.ticker];var px=(q&&q.price>0)?q.price:null;if(px==null)return;var k=p.tp>0&&px>=p.avg*(1+p.tp/100)?"tp":p.sl>0&&px<=p.avg*(1-p.sl/100)?"sl":"";if(!k)return;if(ppFill("sell",p.ticker,p.qty,px,k).ok)acts.push(p.ticker+(k==="tp"?" Take profit +"+p.tp:" Stop loss -"+p.sl)+"%")});return acts}
+function ppEvalOCO(){var acts=[];ppPos().slice().forEach(p=>{if(ppOff(p.ticker))return;var q=paperQ[p.ticker];var px=(q&&q.price>0)?q.price:null;if(px==null)return;var k=p.tp>0&&px>=p.avg*(1+p.tp/100)?"tp":p.sl>0&&px<=p.avg*(1-p.sl/100)?"sl":"";if(!k)return;if(ppFill("sell",p.ticker,p.qty,px,k).ok)acts.push(p.ticker+(k==="tp"?" Take profit +"+p.tp:" Stop loss -"+p.sl)+"%")});return acts}
 function ppDonut(pos,eq){var segs=pos.map(p=>{var q=paperQ[p.ticker];var cur=(q&&q.price!=null)?q.price:p.avg;return{label:p.ticker,val:cur*p.qty}});segs.push({label:"Cash",val:eq.cash});segs.sort((a,b)=>b.val-a.val);var total=segs.reduce((a,b)=>a+b.val,0)||1;var pal=["#4EA8FF","#6C4CE0","#00B4D8","#7C5CFF","#2DD4BF","#5B8DEF","#F59E0B","#8B5CF6"];var r=54,c=2*Math.PI*r,off=0,arcs="",leg="";segs.forEach((seg,i)=>{var frac=seg.val/total;var col=seg.label==="Cash"?"#94A3B8":pal[i%pal.length];var len=frac*c;arcs+='<circle cx="70" cy="70" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="18" stroke-dasharray="'+len.toFixed(2)+' '+(c-len).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" transform="rotate(-90 70 70)"/>';off+=len;leg+='<div class="lgItem"><span class="lgDot" style="background:'+col+'"></span>'+esc(seg.label)+' <b>'+fmt(frac*100,0)+'%</b></div>'});return '<div class="donutBox"><svg viewBox="0 0 140 140" width="140" height="140">'+arcs+'<text x="70" y="66" text-anchor="middle" font-size="10" fill="var(--faint)">Total assets</text><text x="70" y="82" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--ink)">$'+fmt(eq.equity,0)+'</text></svg><div class="ppLg">'+leg+'</div></div>'}
 function ppRangeBtns(){var opts=[["1d","Today"],["1w","1 week"],["1m","1 month"],["3m","3 months"],["1y","1 year"],["all","All"]];var r=PP.range||"all";return '<div class="rangeBtns">'+opts.map(o=>'<button class="'+(r===o[0]?"on":"")+'" onclick="ppSetRange(\''+o[0]+'\')">'+o[1]+'</button>').join("")+'</div>'}
 window.ppSetRange=(r)=>{PP.range=r;render()};
@@ -102,7 +102,7 @@ function ppEvalPending(){
   var pend=ppPending();if(!pend.length)return {n:0,drop:[]};var n=0,drop=[],keep=[],was=JSON.stringify(pend);
   pend.slice().reverse().forEach(o=>{
     var q=paperQ[o.ticker];var px=(q&&q.price>0)?q.price:null;
-    if(px==null||o.ticker in _ppHold||!ppTriggers(o,px)){keep.unshift(o);return}
+    if(px==null||ppOff(o.ticker)||!ppTriggers(o,px)){keep.unshift(o);return}
     var r=ppFill(o.side,o.ticker,o.qty,px,o.otype);
     if(!r.ok){drop.push(o.ticker+" · "+r.msg);return}
     n++;if(o.side==="buy")ppSetCond(o.ticker,o.sl,o.tp);
@@ -114,12 +114,14 @@ function ppSetCond(t,sl,tp){if(!sl&&!tp)return;var pos=ppPos(),p=pos.find(x=>x.t
 // ── 화면을 닫은 동안: 마지막으로 확인한 뒤의 정규장 봉을 시간순으로 되짚어, 조건에 닿은 주문을 그때의 가격과 시각으로 체결 ──
 // paperSeen(이 기기에만) = {종목: [마지막으로 확인한 시각, 그때 가격, 그때의 보유 모양]}. 기록이 없는 종목은 지금부터 셈.
 // 보유 모양(수량·평단·손절·익절)이 기록과 다르면 그사이 사거나 고친 것이므로, 그 앞의 봉으로 손절·익절하지 않음
-let _ppHold={},_ppTry={},_ppBusy=null; // _ppHold: 액면분할로 보여 자동 체결을 멈춘 종목 {종목: 1주가 몇 주로(모르면 0)}
+let _ppHold={},_ppWait=new Set(),_ppTry={},_ppBusy=null; // _ppHold: 액면분할로 보여 멈춘 종목 {종목: {k: 1주가 몇 주로(모르면 0), s: 그때의 기록}}, _ppWait: 값이 크게 달라 봉으로 확인하는 중
+const ppOff=t=>t in _ppHold||_ppWait.has(t),ppFar=(a,b)=>a>0&&b>0&&(a/b>1.2||b/a>1.2);
 function ppSeen(){try{return JSON.parse(localStorage.getItem("paperSeen")||"{}")||{}}catch(e){return {}}}
 const ppSig=t=>{var p=ppPos().find(x=>x.ticker===t);return p?[p.qty,p.avg,p.sl||0,p.tp||0].join("|"):""};
-function ppMark(ts,px){var s=ppSeen(),n={},live=new Set(ppPos().concat(ppPending()).map(x=>x.ticker)),now=Date.now();live.forEach(t=>{var q=paperQ[t];if(ts.includes(t))n[t]=[now,(px||{})[t]||(q&&q.price>0?q.price:(s[t]||[])[1]||null),ppSig(t)];else if(s[t])n[t]=s[t]});try{localStorage.setItem("paperSeen",JSON.stringify(n))}catch(e){}}
-// 아직 되짚지 않은 구간이 있는 종목을 사거나 고치기 전에는 되짚기부터 끝냄
-const ppFresh=async t=>{var s=ppSeen()[t];if(s&&Date.now()-s[0]>9e4&&ppPos().concat(ppPending()).some(x=>x.ticker===t))await refreshPaper()};
+function ppMark(ts,px){var s=ppSeen(),n={},live=new Set(ppPos().concat(ppPending()).map(x=>x.ticker)),now=Date.now();live.forEach(t=>{var q=paperQ[t];if(ts.includes(t)&&!(t in _ppHold))n[t]=[now,(px||{})[t]||(q&&q.price>0?q.price:(s[t]||[])[1]||null),ppSig(t)];else if(s[t])n[t]=s[t]});try{localStorage.setItem("paperSeen",JSON.stringify(n))}catch(e){}}
+// 사거나 고치기 전에: 되짚지 않은 구간이 있으면 되짚기부터 끝내고, 분할로 멈춘 종목은 반영할지 먼저 고르게 함
+const ppStale=t=>{var s=ppSeen()[t];return !!s&&Date.now()-s[0]>9e4&&ppPos().concat(ppPending()).some(x=>x.ticker===t)};
+const ppReady=async t=>{if(ppStale(t))await refreshPaper();if(!(t in _ppHold))return true;toast("Please choose whether to apply the stock split on the paper trading screen first");return false};
 // 한 봉 안에서 체결되는 가격. 시가가 이미 조건을 넘었으면 시가, 아니면 정한 가격. 한 봉 안의 앞뒤는 알 수 없으므로 확실한 것만
 function ppBarPx(o,b){
   var buy=o.side==="buy",lim=p=>buy?p<=o.limit:p>=o.limit,stp=p=>buy?p>=o.stop:p<=o.stop,good=buy?b.l:b.h,far=buy?b.h:b.l,L=()=>lim(b.o)?b.o:lim(good)?o.limit:null;
@@ -144,10 +146,12 @@ function ppReplay(bars,ok){
   });
   if(JSON.stringify(pend)!==was)setList("paperPending",pend);return out;
 }
-// 분할 비율: 흔한 비율과 4% 안으로 맞을 때만
-function ppSplitK(r){var k=[1.25,4/3,1.5,2,2.5,3,4,5,6,7,8,9,10,12,15,16,18,20,25,30,35,40,50,60,75,80,100,150,200,250].find(k=>Math.abs((r>1?r:1/r)/k-1)<.04);return k?(r>1?k:1/k):0}
+// 분할 비율: 흔한 비율 가운데 가장 가까운 것이 4% 안일 때만
+function ppSplitK(r){var k=[1.25,4/3,1.5,2,2.5,3,4,5,6,7,8,9,10,12,15,16,18,20,25,30,35,40,50,60,75,80,100,150,200,250].map(k=>[Math.abs((r>1?r:1/r)/k-1),k]).sort((a,b)=>a[0]-b[0])[0];return k[0]<.04?(r>1?k[1]:1/k[1]):0}
 async function ppCatchUp(){
-  var now=Date.now(),open=ppSessStart(now),seen=ppSeen(),need=[...new Set(ppPending().concat(ppPos().filter(p=>p.sl||p.tp)).map(x=>x.ticker))].filter(t=>seen[t]&&now-seen[t][0]>9e4),bars={},last={},miss=[];
+  var now=Date.now(),open=ppSessStart(now),seen=ppSeen(),cond=new Set(ppPending().concat(ppPos().filter(p=>p.sl||p.tp)).map(x=>x.ticker)),held=[...new Set(ppPos().concat(ppPending()).map(x=>x.ticker))],bars={},last={},miss=[];
+  Object.keys(_ppHold).forEach(t=>{if(!held.includes(t)||_ppHold[t].s!==JSON.stringify([seen[t],ppSig(t)]))delete _ppHold[t]}); // 다 팔았거나 다른 탭에서 이미 고름
+  var far=t=>ppFar((paperQ[t]||{}).price,seen[t][1]),need=held.filter(t=>seen[t]&&!(t in _ppHold)&&((cond.has(t)&&now-seen[t][0]>9e4)||far(t)));_ppWait=new Set(need.filter(far)); // 값이 20% 넘게 달라졌으면 방금 확인했어도 봉과 대조
   var one=async t=>{
     if(now-(_ppTry[t]||0)<6e4){miss.push(t);return} // 못 받은 종목은 1분에 한 번만 다시 물음
     var from=seen[t][0],px=seen[t][1],gap=now-from,i=from>=open?0:gap<5184e5?1:gap<2e9?2:gap<72576e5?3:4,c=[],old; // 되짚을 기간을 덮는 가장 촘촘한 봉
@@ -155,8 +159,8 @@ async function ppCatchUp(){
       for(;i<5;i++){c=((await finApi("candle",{symbol:t,resolution:["1m","5m","15m","1h","1d"][i]})).candles||[]).filter(b=>b.t>0&&b.o>0&&b.l>0&&b.h>0);if(!c.length||c[0].t*1000<=from)break}
       if(!c.length||(c[c.length-1].t*1000<open&&now-open>9e5))throw 0; // 빈 답이나 멈춘 자료: 확인한 것으로 치지 않음
       old=c.filter(b=>b.t*1000<=from).pop();
-      if(px&&old&&(px>old.h*1.2||px<old.l/1.2)){_ppHold[t]=ppSplitK(px/old.c);return} // 같은 때의 값이 크게 다름: 그사이 분할·병합으로 과거 값이 바뀐 것
-      bars[t]=c.filter(b=>b.t*1000>=from);last[t]=c[c.length-1].c;
+      if(px&&old&&c.filter(b=>b.t*1000<=from).slice(-2).every(b=>px>b.h*1.2||px<b.l/1.2)){_ppHold[t]={k:ppSplitK(px/old.c),s:JSON.stringify([seen[t],ppSig(t)])};return} // 같은 때의 값이 크게 다름: 그사이 분할·병합으로 과거 값이 바뀐 것
+      _ppWait.delete(t);bars[t]=c.filter(b=>b.t*1000>=from);last[t]=c[c.length-1].c;
     }catch(e){_ppTry[t]=now;miss.push(t)}
   };
   for(var i=0;i<need.length;i+=4)await Promise.all(need.slice(i,i+4).map(one));
@@ -166,12 +170,13 @@ async function ppCatchUp(){
   if(r.drop.length)toast("Scheduled order canceled · "+r.drop.join(" / "));
   return miss;
 }
-// 분할·병합 반영: 수량 ×k, 평단과 주문 가격 ÷k. yes=0이면 그대로 두고 자동 체결만 다시 켬
-window.ppSplit=(t,yes)=>{var k=_ppHold[t],n=v=>v?+(v/k).toFixed(4):v;if(yes&&k){setList("paperPos",ppPos().map(p=>p.ticker===t?Object.assign(p,{qty:+(p.qty*k).toFixed(6),avg:p.avg/k}):p));setList("paperPending",ppPending().map(o=>o.ticker===t?Object.assign(o,{qty:+(o.qty*k).toFixed(6),limit:n(o.limit),stop:n(o.stop)}):o))}delete _ppHold[t];ppMark([t]);render();refreshPaper()};
+// 분할·병합 반영: 수량 ×k, 평단과 주문 가격 ÷k, 닫은 동안은 바뀐 값으로 다시 되짚음. yes=0이면 그대로 두고 자동 체결만 다시 켬
+window.ppSplit=(t,yes)=>{var H=_ppHold[t],s=ppSeen(),k=H&&H.k,n=v=>v?+(v/k).toFixed(4):v;delete _ppHold[t];if(!H||H.s!==JSON.stringify([s[t],ppSig(t)])){render();refreshPaper();return} // 다른 탭에서 이미 고름
+  if(yes&&k){setList("paperPos",ppPos().map(p=>p.ticker===t?Object.assign(p,{qty:+(p.qty*k).toFixed(6),avg:p.avg/k}):p));setList("paperPending",ppPending().map(o=>o.ticker===t?Object.assign(o,{qty:+(o.qty*k).toFixed(6),limit:n(o.limit),stop:n(o.stop)}):o));s=ppSeen();s[t]=[s[t][0],s[t][1]/k,ppSig(t)];try{localStorage.setItem("paperSeen",JSON.stringify(s))}catch(e){}}else ppMark([t]);render();refreshPaper()};
 function ppLateHTML(){
   var h=Object.keys(_ppHold),L=PP.late||[],w=t=>new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(t);
   return (L.length?'<div class="ppLate" role="status"><b>Filled while this screen was closed</b>'+L.slice(-5).reverse().map(r=>"<span>"+w(r[0])+" ET · "+esc(r[2])+" "+(r[1]==="buy"?"Buy":"Sell")+" "+ppN(r[3])+" sh · $"+fmtP(r[4])+"</span>").join("")+(L.length>5?"<span>+"+(L.length-5)+" more</span>":"")+"</div>":"")+
-    h.map(t=>{var k=_ppHold[t],x=k>=1?ppN(k)+":1":"1:"+ppN(1/k),B=(y,s)=>'<button type="button" class="ppRefBtn" onclick="ppSplit(\''+esc(t)+"',"+y+')">'+s+"</button>";return '<div class="ppLate" role="status"><b>'+esc(t)+" · automatic fills paused</b><span>"+(k?"It looks like there was a "+x+" stock split. Applying it multiplies shares by "+ppN(k)+" and divides cost and order prices by the same.":"There may have been a stock split, but the ratio couldn’t be confirmed.")+'</span><span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+(k?B(1,"Apply split"):"")+B(0,"Keep as is")+"</span></div>"}).join("");
+    h.map(t=>{var k=_ppHold[t].k,x=k>=1?ppN(k)+":1":"1:"+ppN(1/k),B=(y,s)=>'<button type="button" class="ppRefBtn" onclick="ppSplit(\''+esc(t)+"',"+y+')">'+s+"</button>";return '<div class="ppLate" role="status"><b>'+esc(t)+" · automatic fills paused</b><span>"+(k?"It looks like there was a "+x+" stock split. Applying it multiplies shares by "+ppN(k)+" and divides cost and order prices by the same.":"There may have been a stock split, but the ratio couldn’t be confirmed.")+" If you keep it as is, stops and targets may fill right away based on your current average cost."+'</span><span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+(k?B(1,"Apply split"):"")+B(0,"Keep as is")+"</span></div>"}).join("");
 }
 // 보유·예약·오늘 거래한 종목의 시세를 한 번에. 묶음에서 빠진 종목만 하나씩 다시 받음
 async function ppLoadAll(){
@@ -187,7 +192,7 @@ function ppSettle(){
 window.refreshPaper=()=>_ppBusy||(_ppBusy=ppRefreshNow().finally(()=>{_ppBusy=null}));
 async function ppRefreshNow(){
   var b=document.getElementById("ppRefresh");if(b){b.disabled=true;b.textContent="Updating…"}
-  const got=await ppLoadAll(),miss=await ppCatchUp();ppSettle();ppMark([...got].filter(t=>!miss.includes(t)&&!(t in _ppHold)));if(state.view==="paper")render();
+  const got=await ppLoadAll(),miss=await ppCatchUp();ppSettle();ppMark([...got].filter(t=>!miss.includes(t)));if(state.view==="paper")render();
 }
 function ppStartPoll(){ppStopPoll();_ppPoll=setInterval(()=>{if(state.view!=="paper"||document.hidden||(!ppPos().length&&!ppPending().length))return;refreshPaper()},20000)}
 function ppStopPoll(){if(_ppPoll){clearInterval(_ppPoll);_ppPoll=null}}
@@ -349,7 +354,7 @@ window.ppSubmit=async()=>{
     cb.classList.remove("show");
     var q=ppF(PP.qty),side=PP.side,ticker=PP.ticker,otype=PP.otype,edit=PP.editId,lim=ppF(PP.limit)||null,stp=ppF(PP.stop)||null;
     var pc=v=>{var n=Math.abs(ppF(v));return n>0?n:null},sl=side==="buy"?pc(PP.sl):null,tp=side==="buy"?pc(PP.tp):null;if(sl>=100)sl=null; // '-5'로 적어도 5% 손절
-    if(!(q>0)||!ppRefPrice())return;await ppFresh(ticker);
+    if(!(q>0)||!ppRefPrice())return;if(!(await ppReady(ticker)))return;const old=ppStale(ticker); // 되짚지 못한 구간이 남았으면 확인한 것으로 적지 않음
     if(edit&&!ppPending().some(o=>o.id===edit)){toast("That order was already filled or canceled");closeSheet();render();return}
     if(otype==="market"){
       // 주문창을 오래 열어 뒀을 수 있어 누른 순간의 시세를 다시 받음
@@ -359,12 +364,12 @@ window.ppSubmit=async()=>{
       if(side==="buy"&&px*q>paperFree()&&px*q<paperFree()*1.03)q=Math.floor(paperFree()/px); // '최대'로 담은 뒤 값이 조금 오른 경우
       var r=q>0?ppFill(side,ticker,q,px,"market"):{ok:false,msg:"Not enough cash"};if(!r.ok){toast(r.msg);return}
       if(edit)setList("paperPending",ppPending().filter(o=>o.id!==edit));
-      ppSetCond(ticker,sl,tp);ppMark([ticker]);PP.tab="hold";
+      ppSetCond(ticker,sl,tp);if(!old)ppMark([ticker]);PP.tab="hold";
       ppSuccess(ticker+" "+ppN(q)+" shares "+(side==="buy"?"bought":"sold")+" · $"+fmtP(px));
     }else{
       var pend=ppPending().filter(o=>o.id!==edit);if(pend.length>=60){toast("You can have up to 60 scheduled orders");return}
       pend.unshift({id:Date.now(),ts:Date.now(),side:side,ticker:ticker,qty:q,otype:otype,limit:otype==="stop"?null:lim,stop:otype==="limit"?null:stp,sl:sl,tp:tp,status:"pending"});
-      setList("paperPending",pend);ppMark([ticker]);PP.tab="orders";
+      setList("paperPending",pend);if(!old)ppMark([ticker]);PP.tab="orders";
       ppSuccess(ticker+" "+ppN(q)+" shares · order placed");setTimeout(refreshPaper,300);
     }
     PP.editId=null;closeSheet();try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}ppClickSound();if(state.view==="paper")render();
@@ -380,8 +385,8 @@ window.ppEdit=(id)=>{var o=ppPending().find(x=>x.id===id);if(!o)return;openSheet
 window.ppCond=t=>{var p=ppPos().find(x=>x.ticker===t);if(!p)return;var m=document.getElementById("ppConfirmBg");if(!m){m=document.createElement("div");m.id="ppConfirmBg";document.body.appendChild(m)}
   m.className="ppSheetBg show";m.style.zIndex="70";m.style.alignItems="center";m.setAttribute("onclick","if(event.target===this)this.classList.remove('show')");
   m.innerHTML='<div class="modal" role="dialog" aria-label="Stop loss and take profit" style="max-width:360px"><div style="font-size:15px;font-weight:800;margin-bottom:4px">'+esc(t)+' stop loss · take profit</div><div style="font-size:12px;color:var(--sub);margin-bottom:12px">Avg. cost $'+fmtP(p.avg)+' basis. Leave blank to turn off.</div><div style="display:flex;gap:8px;margin-bottom:14px"><div style="flex:1"><label class="ppL" for="pcSl">Stop loss (-%)</label><input id="pcSl" class="ppNum" inputmode="decimal" value="'+(p.sl||"")+'"></div><div style="flex:1"><label class="ppL" for="pcTp">Take profit (+%)</label><input id="pcTp" class="ppNum" inputmode="decimal" value="'+(p.tp||"")+'"></div></div><button class="ppBig" style="background:var(--fill)" onclick="ppCondSave(\''+jsq(t)+'\')">Save</button></div>'};
-window.ppCondSave=async t=>{var g=id=>Math.abs(ppF(document.getElementById(id).value)),sl=g("pcSl"),tp=g("pcTp");if(sl>=100){toast("Stop loss must be below 100%");return}await ppFresh(t);
-  var pos=ppPos(),p=pos.find(x=>x.ticker===t);if(p){if(sl)p.sl=sl;else delete p.sl;if(tp)p.tp=tp;else delete p.tp;setList("paperPos",pos);ppMark([t])}document.getElementById("ppConfirmBg").classList.remove("show");render();refreshPaper()};
+window.ppCondSave=async t=>{var g=id=>Math.abs(ppF(document.getElementById(id).value)),sl=g("pcSl"),tp=g("pcTp");if(sl>=100){toast("Stop loss must be below 100%");return}if(!(await ppReady(t)))return;const old=ppStale(t);
+  var pos=ppPos(),p=pos.find(x=>x.ticker===t);if(p){if(sl)p.sl=sl;else delete p.sl;if(tp)p.tp=tp;else delete p.tp;setList("paperPos",pos);if(!old)ppMark([t])}document.getElementById("ppConfirmBg").classList.remove("show");render();refreshPaper()};
 window.ppTab=(t)=>{PP.tab=t;render()};
 function ppEquitySpark(range){
   var h=getList("paperEquityHist");
